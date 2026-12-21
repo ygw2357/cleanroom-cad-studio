@@ -371,11 +371,16 @@
   }
 
   function guessCategoryFromLegacy(obj) {
-    var txt = ((obj.name || '') + ' ' + (obj.part || '')).toLowerCase();
+    var part = (obj.part || '');
+    var name = (obj.name || '');
     if (obj.type === 'zone') return 'zone';
-    if (/pm|ppd|먼지|sdp|차압|mq|dht|온습|ntc|bh1750|조도|초음파|rfid|카메라/.test(txt)) return 'sensor';
-    if (/팬|hepa|필터|펠티어|제습|재가열|가습|물통|병|서보|led/.test(txt)) return 'actuator';
-    if (/제어|리본|주름관|호스|관|mega|pi|mosfet/.test(txt)) return 'control';
+    if (/^S\d+\s|^18\s/.test(part) && !/받침대|포트/.test(name)) return 'sensor';
+    if (/^22\s/.test(part) && /카메라 보드/.test(name)) return 'sensor';
+    if (/^23\s|^24\s|^25\s|^2\s|^6\s/.test(part)) return 'control';
+    if (/^(1|3|4|4-1|4-3|7|8|8-1|9|10|11|12|14|20)\s/.test(part)) {
+      if (/팬 판|벽|통로|칼라|덧판|받침/.test(name)) return 'structure';
+      return 'actuator';
+    }
     return 'structure';
   }
 
@@ -402,49 +407,165 @@
     return 'wall';
   }
 
+  function guessPinFromPart(part) {
+    var m = (part || '').match(/(?:서보\s*)?(D\d+|A\d+)/);
+    return m ? m[1] : '';
+  }
+
+  function convertV35ToItems(jsonData) {
+    if (!jsonData || !Array.isArray(jsonData.objects)) return null;
+    // Skip blade cylinders that are merged into interactive single-piece fan models
+    var skipIds = { o116: true, o129: true, o131: true, o168: true };
+    var out = [];
+    jsonData.objects.forEach(function (o, idx) {
+      if (skipIds[o.id]) return;
+
+      // Replace FFU fan plate o127 with real cutout-editable panel matching the two flush 12x12cm fans
+      if (o.id === 'o127') {
+        out.push(C('floor_panel', {
+          id: 'o127',
+          name: '팬 판 (포맥스 5T · 12×12×2 타공)',
+          x: Number(o.x) || 13,
+          y: Number(o.y) || 43.25,
+          z: Number(o.z) || 0,
+          sx: Number(o.sx) || 25.6,
+          sy: Number(o.sy) || 0.5,
+          sz: Number(o.sz) || 25.6,
+          material: 'formax_white_5t',
+          color: o.color || '#d5d9de',
+          rotOrder: 'XYZ',
+          part: o.part || '',
+          cutouts: [
+            { id: 'c_ffu_1', shape: 'circle', u: -6, v: 0, diameter: 11.5, label: 'P12 Pro #1 홀' },
+            { id: 'c_ffu_2', shape: 'circle', u:  6, v: 0, diameter: 11.5, label: 'P12 Pro #2 홀' }
+          ],
+          memo: (o.dim ? o.dim + ' · ' : '') + (o.part || '') + ' (두 팬 밀착 배치)'
+        }));
+        return;
+      }
+
+      // FFU P12 Pro #1 & #2 -> two flush 12x12cm fans touching at X=13, directly draggable
+      if (o.id === 'o128') {
+        out.push(C('fan_120', {
+          id: 'fan_ffu_1',
+          name: 'P12 Pro #1 (FFU 좌 · 12×12cm)',
+          x: 7, y: Number(o.y) || 44.25, z: Number(o.z) || 0,
+          sx: 12, sy: 2.5, sz: 12,
+          color: o.color || '#1f5fb0',
+          rotOrder: 'XYZ',
+          pin: 'D11 PWM',
+          part: o.part || '',
+          memo: 'FFU P12 Pro #1 (12×12cm · #2와 밀착) · 클릭/드래그로 위치 이동 가능'
+        }));
+        return;
+      }
+      if (o.id === 'o130') {
+        out.push(C('fan_120', {
+          id: 'fan_ffu_2',
+          name: 'P12 Pro #2 (FFU 우 · 12×12cm)',
+          x: 19, y: Number(o.y) || 44.25, z: Number(o.z) || 0,
+          sx: 12, sy: 2.5, sz: 12,
+          color: o.color || '#1f5fb0',
+          rotOrder: 'XYZ',
+          pin: 'D12 PWM',
+          part: o.part || '',
+          memo: 'FFU P12 Pro #2 (12×12cm · #1과 밀착) · 클릭/드래그로 위치 이동 가능'
+        }));
+        return;
+      }
+
+      // Airshower vertical wall-mounted P12 Pro fan (exact v3.5 position)
+      if (o.id === 'o167') {
+        out.push(C('fan_120', {
+          id: 'fan_airshower',
+          name: '에어샤워 팬 P12 Pro (12×12cm)',
+          x: Number(o.x) || 33, y: Number(o.y) || 14, z: Number(o.z) || -11.7,
+          sx: 12, sy: 2.5, sz: 12,
+          rx: 90,
+          color: o.color || '#1f5fb0',
+          opacity: 1,
+          rotOrder: 'XYZ',
+          pin: 'D12 PWM',
+          part: o.part || '',
+          memo: o.part || '20 에어샤워 팬 P12 Pro (문 높이 · 12/02)'
+        }));
+        return;
+      }
+
+      // Humidifier 80mm vertical fan (exact v3.5 position)
+      if (o.id === 'o115') {
+        out.push(C('fan_80', {
+          id: 'fan_humid',
+          name: '가습실 5V 팬 (80×80mm)',
+          x: Number(o.x) || 1.5, y: Number(o.y) || 61.5, z: Number(o.z) || 0,
+          sx: 8, sy: 2.0, sz: 8,
+          rz: 90,
+          color: o.color || '#1f5fb0',
+          rotOrder: 'XYZ',
+          pin: 'D6 MOSFET',
+          part: o.part || '',
+          memo: o.part || '10 가습실 5V 팬 (80mm)'
+        }));
+        return;
+      }
+
+      var cat = guessCategoryFromLegacy(o);
+      var isZone = o.type === 'zone';
+      var isFov = o.id === 'o191' || (o.name || '').indexOf('촬영 범위') !== -1;
+      var pin = guessPinFromPart(o.part);
+      out.push({
+        id: o.id || ('v35_' + idx),
+        kind: 'v35_prim',
+        shapeType: o.type || 'box',
+        name: o.name || ('부품 ' + (idx + 1)),
+        category: isZone ? 'zone' : cat,
+        part: o.part || '',
+        x: Number(o.x) || 0,
+        y: Number(o.y) || 0,
+        z: Number(o.z) || 0,
+        sx: Math.max(0.05, Number(o.sx) || 1),
+        sy: Math.max(0.05, Number(o.sy) || 1),
+        sz: Math.max(0.05, Number(o.sz) || 1),
+        rx: Number(o.rx) || 0,
+        ry: Number(o.ry) || 0,
+        rz: Number(o.rz) || 0,
+        rotOrder: 'XYZ',
+        material: isZone ? 'zone_tint' : '',
+        color: o.color || '#868e96',
+        opacity: o.op !== undefined ? Number(o.op) : (isZone ? 0.14 : 1),
+        pin: pin,
+        memo: o.dim ? (o.dim + (o.part ? ' · ' + o.part : '')) : (o.part || ''),
+        supportsCutouts: false,
+        ignoreHit: isZone || isFov,
+        visible: true,
+        locked: false
+      });
+    });
+    return out;
+  }
+
+  function buildV35Exact() {
+    if (CRStudio.SEED_V35 && Array.isArray(CRStudio.SEED_V35.objects)) {
+      return convertV35ToItems(CRStudio.SEED_V35);
+    }
+    return buildModularCleanroom();
+  }
+
   CRStudio.Templates = {
     list: [
-      { id: 'modular_cleanroom', label: '표준 3단 클린룸 (40×26×80.5)' },
+      { id: 'v35_exact',         label: 'v3.5 원본 정확 배치 (232개 · FFU 12×12×2)' },
+      { id: 'modular_cleanroom', label: '단순화 3단 클린룸 (벽체 타공 편집용)' },
       { id: 'compact_chamber',   label: '컴팩트 챔버 (40×25×30)' },
       { id: 'empty_workbench',   label: '빈 작업판 (60×60)' }
     ],
     get: function (id) {
+      if (id === 'modular_cleanroom') return buildModularCleanroom();
       if (id === 'compact_chamber') return buildCompactChamber();
       if (id === 'empty_workbench') return buildEmptyWorkbench();
-      return buildModularCleanroom();
+      return buildV35Exact();
     },
     importLegacyV35: function (jsonData) {
-      if (!jsonData || !Array.isArray(jsonData.objects)) return null;
-      return jsonData.objects.map(function (o, idx) {
-        var cat = guessCategoryFromLegacy(o);
-        var kind = guessKindFromLegacy(o);
-        var isZone = o.type === 'zone';
-        return {
-          id: o.id || ('leg_' + idx),
-          kind: kind,
-          name: o.name || ('부품 ' + (idx + 1)),
-          category: cat,
-          x: Number(o.x) || 0,
-          y: Number(o.y) || 0,
-          z: Number(o.z) || 0,
-          sx: Math.max(0.2, Number(o.sx) || 1),
-          sy: Math.max(0.2, Number(o.sy) || 1),
-          sz: Math.max(0.2, Number(o.sz) || 1),
-          rx: Number(o.rx) || 0,
-          ry: Number(o.ry) || 0,
-          rz: Number(o.rz) || 0,
-          material: isZone ? 'zone_tint' : '',
-          color: o.color || '#868e96',
-          opacity: o.op !== undefined ? Number(o.op) : (isZone ? 0.14 : 1),
-          pin: '',
-          memo: o.dim || o.part || '',
-          supportsCutouts: kind === 'wall',
-          cutouts: [],
-          panelPlane: 'xy',
-          visible: true,
-          locked: false
-        };
-      });
+      return convertV35ToItems(jsonData);
     }
   };
 })(window);

@@ -87,7 +87,7 @@
   A.generateBOM = function (items) {
     var groups = {};
     (items || []).forEach(function (it) {
-      if (it.kind === 'zone' || CRStudio.isPanelItem(it) || it.kind === 'hinge_door' || it.kind === 'gasket_frame') {
+      if (it.kind === 'zone' || it.ignoreHit || it.shapeType === 'zone' || CRStudio.isPanelItem(it) || it.kind === 'hinge_door' || it.kind === 'gasket_frame') {
         return;
       }
       var cat = it.category || 'control';
@@ -103,7 +103,7 @@
           memo: it.memo || ''
         };
       } else {
-        var specKey = it.kind + '||' + round(it.sx, 1) + 'x' + round(it.sy, 1) + 'x' + round(it.sz, 1);
+        var specKey = (it.kind === 'v35_prim' ? (it.kind + '||' + it.name) : it.kind) + '||' + round(it.sx, 1) + 'x' + round(it.sy, 1) + 'x' + round(it.sz, 1);
         if (!groups[specKey]) {
           groups[specKey] = {
             category: CRStudio.CATEGORY_META[cat] ? CRStudio.CATEGORY_META[cat].short : cat,
@@ -143,7 +143,7 @@
     var boxes = [];
 
     (items || []).forEach(function (it) {
-      if (it.visible === false || it.kind === 'zone' || it.kind === 'gasket_frame') return;
+      if (it.visible === false || it.kind === 'zone' || it.ignoreHit || it.shapeType === 'zone' || it.kind === 'gasket_frame') return;
       var obj = meshesById.get(it.id);
       if (!obj) return;
       obj.updateMatrixWorld(true);

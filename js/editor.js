@@ -3,7 +3,7 @@
   'use strict';
 
   var CRStudio = global.CRStudio = global.CRStudio || {};
-  var STORAGE_KEY = 'cr_studio_v1_state';
+  var STORAGE_KEY = 'cr_studio_v2_state';
   var MAX_HISTORY = 50;
 
   function round(v, d) { return CRStudio.round(v, d === undefined ? 2 : d); }
@@ -468,7 +468,7 @@
       if (opts.excludeId && id === opts.excludeId) return;
       var it = this.getItemById(id);
       if (!it) return;
-      if (opts.skipZones && it.kind === 'zone') return;
+      if (opts.skipZones && (it.kind === 'zone' || it.ignoreHit)) return;
       if (opts.skipLocked && it.locked) return;
       if (opts.skipTransparentPanels && CRStudio.isPanelItem(it) && (it.opacity !== undefined ? Number(it.opacity) : 1) < 0.5) return;
       targets.push(group);
@@ -489,7 +489,7 @@
 
     var nonZone = filtered.find(function (h) {
       var it = this.getItemById(h.object.userData.itemId);
-      return it && it.kind !== 'zone';
+      return it && it.kind !== 'zone' && !it.ignoreHit;
     }, this);
     if (nonZone) {
       var fanHit = filtered.find(function (h) {
@@ -1300,7 +1300,7 @@
     if (this.labelMode === 'off') return;
     var self = this;
     this.items.forEach(function (it) {
-      if (it.visible === false || it.kind === 'zone') return;
+      if (it.visible === false || it.kind === 'zone' || it.ignoreHit) return;
       var show = false;
       if (this.labelMode === 'all') show = true;
       else if (this.labelMode === 'sensors') show = (it.category === 'sensor' || it.kind === 'fan_120');

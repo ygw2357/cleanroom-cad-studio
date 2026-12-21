@@ -1011,7 +1011,7 @@
     return { items: next, migrated: true };
   }
 
-  // Initial Load (restore localStorage or default template)
+  // Initial Load (restore localStorage v2 or default exact v3.5 template with dual flush 12x12cm FFU fans)
   renderCatalog();
   var saved = editor.loadFromLocal();
   if (saved && saved.length > 0) {
@@ -1019,7 +1019,7 @@
     editor.loadItems(mig.items, false);
     if (mig.migrated) editor.saveToLocal();
   } else {
-    editor.loadItems(CRStudio.Templates.get('modular_cleanroom'), false);
+    editor.loadItems(CRStudio.Templates.get('v35_exact'), false);
   }
   editor.setView('iso');
 })(window);

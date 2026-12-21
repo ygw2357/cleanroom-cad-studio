@@ -595,14 +595,66 @@
     }
 
     group.position.set(Number(item.x) || 0, Number(item.y) || 0, Number(item.z) || 0);
-    group.rotation.order = 'YXZ';
+    group.rotation.order = item.rotOrder || 'YXZ';
     group.rotation.set(
       ((Number(item.rx) || 0) * Math.PI) / 180,
       ((Number(item.ry) || 0) * Math.PI) / 180,
       ((Number(item.rz) || 0) * Math.PI) / 180
     );
 
-    if (CRStudio.isPanelItem(item)) {
+    if (item.kind === 'v35_prim') {
+      var st = item.shapeType || 'box';
+      var vOp = item.opacity !== undefined ? Number(item.opacity) : 1;
+      var vTrans = vOp < 0.999;
+      var vMatOpts = {
+        opacity: vOp,
+        transparent: vTrans,
+        metalness: 0.08,
+        roughness: 0.55
+      };
+      if (st === 'zone') {
+        var vz = boxMesh(item.sx, item.sy, item.sz, item.color || '#aac4e0', {
+          opacity: vOp,
+          transparent: true,
+          roughness: 0.9
+        }, clippingPlanes);
+        vz.castShadow = false;
+        vz.receiveShadow = false;
+        vz.renderOrder = -1;
+        group.add(vz);
+        addEdges(group, vz.geometry, item.color || '#7db7e8', Math.min(0.65, Math.max(0.28, vOp * 2)), 25, clippingPlanes);
+      } else if (st === 'cyl') {
+        var rTop = Math.max(0.05, Number(item.sx) / 2);
+        var cylG = new THREE.CylinderGeometry(rTop, rTop, Math.max(0.05, Number(item.sy)), 24);
+        var cylM = makeStandardMat(item.color || '#868e96', vMatOpts, clippingPlanes);
+        var cObj = new THREE.Mesh(cylG, cylM);
+        if (item.sz && Math.abs(item.sz - item.sx) > 0.05) {
+          cObj.scale.z = item.sz / Math.max(0.05, item.sx);
+        }
+        cObj.castShadow = !vTrans;
+        cObj.receiveShadow = true;
+        group.add(cObj);
+      } else if (st === 'cone') {
+        var coneG = new THREE.ConeGeometry(Math.max(0.05, Number(item.sx) / 2), Math.max(0.05, Number(item.sy)), 24);
+        var coneM = makeStandardMat(item.color || '#ffd43b', vMatOpts, clippingPlanes);
+        var coObj = new THREE.Mesh(coneG, coneM);
+        coObj.castShadow = false;
+        coObj.receiveShadow = false;
+        group.add(coObj);
+      } else if (st === 'sph') {
+        var sphG = new THREE.SphereGeometry(0.5, 20, 14);
+        var sphM = makeStandardMat(item.color || '#868e96', vMatOpts, clippingPlanes);
+        var sObj = new THREE.Mesh(sphG, sphM);
+        sObj.scale.set(Math.max(0.05, Number(item.sx)), Math.max(0.05, Number(item.sy)), Math.max(0.05, Number(item.sz)));
+        sObj.castShadow = !vTrans;
+        sObj.receiveShadow = true;
+        group.add(sObj);
+      } else {
+        var vb = boxMesh(item.sx, item.sy, item.sz, item.color || '#ced4da', vMatOpts, clippingPlanes);
+        group.add(vb);
+        addEdges(group, vb.geometry, vTrans ? '#6aa8f0' : '#2d3748', vTrans ? 0.35 : 0.25, 25, clippingPlanes);
+      }
+    } else if (CRStudio.isPanelItem(item)) {
       buildPanel(item, group, clippingPlanes);
     } else if (item.kind === 'zone') {
       var zMesh = boxMesh(item.sx, item.sy, item.sz, item.color || '#7db7e8', {
