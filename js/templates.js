@@ -333,29 +333,33 @@
 
   function buildCompactChamber() {
     var items = [];
-    // 40×25×30cm single cleanroom chamber (cleanroom_project_ai.md base spec)
-    items.push(C('floor_panel', { id: 'cw_base', name: '바닥판 (포맥스 5T)', x: 20, y: 0.25, z: 0, sx: 40, sy: 0.5, sz: 25, material: 'formax_dark_5t', color: '#343b46' }));
-    items.push(C('access_floor', { id: 'cw_acc', name: '타공판 Access Floor', x: 20, y: 4.5, z: 0, sx: 39, sy: 0.3, sz: 24, material: 'perforated_3t', color: '#cfd7e0' }));
+    // 24×20×20cm compact cleanroom chamber (two flush 12×12cm FFU fans)
+    items.push(C('floor_panel', { id: 'cw_base', name: '바닥판 (포맥스 5T)', x: 12, y: 0.25, z: 0, sx: 24, sy: 0.5, sz: 20, material: 'formax_dark_5t', color: '#343b46' }));
+    items.push(C('access_floor', { id: 'cw_acc', name: '타공판 Access Floor', x: 12, y: 3.5, z: 0, sx: 23, sy: 0.3, sz: 19, material: 'perforated_3t', color: '#cfd7e0' }));
     items.push(C('floor_panel', {
-      id: 'cw_roof', name: '천장 FFU 판 (팬홀 타공)', x: 20, y: 30, z: 0, sx: 40, sy: 0.5, sz: 25,
+      id: 'cw_roof', name: '천장 FFU 판 (12×12×2 타공)', x: 12, y: 20, z: 0, sx: 24, sy: 0.5, sz: 20,
       material: 'acrylic_3t', color: '#9fd8ff', opacity: 0.35,
-      cutouts: [{ id: 'cc_ffu', shape: 'circle', u: 0, v: 0, diameter: 11.5, label: '120mm FFU 팬홀' }]
+      cutouts: [
+        { id: 'cc_ffu_1', shape: 'circle', u: -6, v: 0, diameter: 11.2, label: '120mm FFU #1' },
+        { id: 'cc_ffu_2', shape: 'circle', u:  6, v: 0, diameter: 11.2, label: '120mm FFU #2' }
+      ]
     }));
-    items.push(C('wall', { id: 'cw_back', name: '뒷벽 (포맥스 5T)', x: 20, y: 15, z: -12.5, sx: 40, sy: 30, sz: 0.5, material: 'formax_white_5t' }));
-    items.push(C('acrylic_wall', { id: 'cw_front', name: '앞벽 (투명 아크릴 3T)', x: 20, y: 15, z: 12.5, sx: 40, sy: 30, sz: 0.3, material: 'acrylic_3t', opacity: 0.2 }));
-    items.push(C('wall', { id: 'cw_left', name: '왼벽 (케이블홀 타공)', x: 0, y: 15, z: 0, sx: 25, sy: 30, sz: 0.5, ry: 90, cutouts: [{ id: 'cc_grom', shape: 'circle', u: -6, v: -6, diameter: 1.6, label: '케이블 그로밋' }] }));
-    items.push(C('wall', { id: 'cw_right', name: '오른벽 (출입문 개구부)', x: 40, y: 15, z: 0, sx: 25, sy: 30, sz: 0.5, ry: 90, cutouts: [{ id: 'cc_door', shape: 'rect', u: 0, v: -5, w: 10, h: 16, label: '출입문 10×16' }] }));
-    items.push(C('hinge_door', { id: 'cw_door', name: '출입문 (경첩)', x: 40.3, y: 10, z: 0, sx: 10, sy: 16, sz: 0.4, ry: -90, openAngle: 20 }));
+    items.push(C('wall', { id: 'cw_back', name: '뒷벽 (포맥스 5T)', x: 12, y: 10, z: -10, sx: 24, sy: 20, sz: 0.5, material: 'formax_white_5t' }));
+    items.push(C('acrylic_wall', { id: 'cw_front', name: '앞벽 (투명 아크릴 3T)', x: 12, y: 10, z: 10, sx: 24, sy: 20, sz: 0.3, material: 'acrylic_3t', opacity: 0.2 }));
+    items.push(C('wall', { id: 'cw_left', name: '왼벽 (케이블홀 타공)', x: 0, y: 10, z: 0, sx: 20, sy: 20, sz: 0.5, ry: 90, cutouts: [{ id: 'cc_grom', shape: 'circle', u: -5, v: -4, diameter: 1.6, label: '케이블 그로밋' }] }));
+    items.push(C('wall', { id: 'cw_right', name: '오른벽 (출입문 개구부)', x: 24, y: 10, z: 0, sx: 20, sy: 20, sz: 0.5, ry: 90, cutouts: [{ id: 'cc_door', shape: 'rect', u: 0, v: -2, w: 9, h: 12, label: '출입문 9×12' }] }));
+    items.push(C('hinge_door', { id: 'cw_door', name: '출입문 (경첩)', x: 24.3, y: 8, z: 0, sx: 9, sy: 12, sz: 0.4, ry: -90, openAngle: 20 }));
 
-    items.push(C('fan_120', { id: 'cw_fan', name: 'FFU 팬 (P12 Pro)', x: 20, y: 31.6, z: 0, pin: 'D11 PWM' }));
-    items.push(C('hepa_filter', { id: 'cw_hepa', name: 'HEPA H11 필터', x: 20, y: 28.4, z: 0, sx: 22, sy: 2.2, sz: 22 }));
+    items.push(C('fan_120', { id: 'cw_fan_1', name: 'FFU 팬 #1 (12×12cm)', x: 6, y: 21.5, z: 0, sx: 12, sy: 2.5, sz: 12, pin: 'D11 PWM' }));
+    items.push(C('fan_120', { id: 'cw_fan_2', name: 'FFU 팬 #2 (12×12cm)', x: 18, y: 21.5, z: 0, sx: 12, sy: 2.5, sz: 12, pin: 'D12 PWM' }));
+    items.push(C('hepa_filter', { id: 'cw_hepa', name: 'HEPA H11 필터', x: 12, y: 18.6, z: 0, sx: 22, sy: 2.0, sz: 18 }));
 
-    items.push(C('pm_g7', { id: 'cw_pm', name: 'PM-G7 미세먼지', x: 14, y: 14, z: -11.4, rx: 90, pin: 'D17' }));
-    items.push(C('sht31', { id: 'cw_sht', name: 'SHT31 온습도', x: 26, y: 16, z: -11.9, pin: 'I2C 0x44' }));
-    items.push(C('sdp810', { id: 'cw_sdp', name: 'SDP810 차압', x: 8, y: 20, z: -11.5, pin: 'I2C D20/21' }));
-    items.push(C('bh1750', { id: 'cw_bh', name: 'BH1750 조도', x: 30, y: 14, z: -11.9, pin: 'I2C 0x23' }));
-    items.push(C('arduino_mega', { id: 'cw_mega', name: 'Arduino Mega 2560', x: 50, y: 1, z: 0 }));
-    items.push(C('rpi4', { id: 'cw_pi', name: 'Raspberry Pi 4', x: 50, y: 1.2, z: -7 }));
+    items.push(C('pm_g7', { id: 'cw_pm', name: 'PM-G7 미세먼지', x: 8, y: 10, z: -8.9, rx: 90, pin: 'D17' }));
+    items.push(C('sht31', { id: 'cw_sht', name: 'SHT31 온습도', x: 15, y: 12, z: -9.4, pin: 'I2C 0x44' }));
+    items.push(C('sdp810', { id: 'cw_sdp', name: 'SDP810 차압', x: 4, y: 14, z: -9.0, pin: 'I2C D20/21' }));
+    items.push(C('bh1750', { id: 'cw_bh', name: 'BH1750 조도', x: 19, y: 10, z: -9.4, pin: 'I2C 0x23' }));
+    items.push(C('arduino_mega', { id: 'cw_mega', name: 'Arduino Mega 2560', x: 34, y: 1, z: 0 }));
+    items.push(C('rpi4', { id: 'cw_pi', name: 'Raspberry Pi 4', x: 34, y: 1.2, z: -7 }));
     return items;
   }
 
@@ -425,31 +429,31 @@
         out.push(C('floor_panel', {
           id: 'o127',
           name: '팬 판 (포맥스 5T · 12×12×2 타공)',
-          x: Number(o.x) || 13,
-          y: Number(o.y) || 43.25,
+          x: Number(o.x) || 12,
+          y: Number(o.y) || 33.25,
           z: Number(o.z) || 0,
-          sx: Number(o.sx) || 25.6,
+          sx: Number(o.sx) || 23.6,
           sy: Number(o.sy) || 0.5,
-          sz: Number(o.sz) || 25.6,
+          sz: Number(o.sz) || 19.6,
           material: 'formax_white_5t',
           color: o.color || '#d5d9de',
           rotOrder: 'XYZ',
           part: o.part || '',
           cutouts: [
-            { id: 'c_ffu_1', shape: 'circle', u: -6, v: 0, diameter: 11.5, label: 'P12 Pro #1 홀' },
-            { id: 'c_ffu_2', shape: 'circle', u:  6, v: 0, diameter: 11.5, label: 'P12 Pro #2 홀' }
+            { id: 'c_ffu_1', shape: 'circle', u: -6, v: 0, diameter: 11.2, label: 'P12 Pro #1 홀' },
+            { id: 'c_ffu_2', shape: 'circle', u:  6, v: 0, diameter: 11.2, label: 'P12 Pro #2 홀' }
           ],
-          memo: (o.dim ? o.dim + ' · ' : '') + (o.part || '') + ' (두 팬 밀착 배치)'
+          memo: (o.dim ? o.dim + ' · ' : '') + (o.part || '') + ' (두 팬 12×12cm 밀착 배치)'
         }));
         return;
       }
 
-      // FFU P12 Pro #1 & #2 -> two flush 12x12cm fans touching at X=13, directly draggable
+      // FFU P12 Pro #1 & #2 -> two flush 12x12cm fans touching at X=12 (total 24cm), directly draggable
       if (o.id === 'o128') {
         out.push(C('fan_120', {
           id: 'fan_ffu_1',
           name: 'P12 Pro #1 (FFU 좌 · 12×12cm)',
-          x: 7, y: Number(o.y) || 44.25, z: Number(o.z) || 0,
+          x: Number(o.x) || 6, y: Number(o.y) || 34.25, z: Number(o.z) || 0,
           sx: 12, sy: 2.5, sz: 12,
           color: o.color || '#1f5fb0',
           rotOrder: 'XYZ',
@@ -463,7 +467,7 @@
         out.push(C('fan_120', {
           id: 'fan_ffu_2',
           name: 'P12 Pro #2 (FFU 우 · 12×12cm)',
-          x: 19, y: Number(o.y) || 44.25, z: Number(o.z) || 0,
+          x: Number(o.x) || 18, y: Number(o.y) || 34.25, z: Number(o.z) || 0,
           sx: 12, sy: 2.5, sz: 12,
           color: o.color || '#1f5fb0',
           rotOrder: 'XYZ',
@@ -474,12 +478,12 @@
         return;
       }
 
-      // Airshower vertical wall-mounted P12 Pro fan (exact v3.5 position)
+      // Airshower vertical wall-mounted P12 Pro fan (exact v3.6 position)
       if (o.id === 'o167') {
         out.push(C('fan_120', {
           id: 'fan_airshower',
           name: '에어샤워 팬 P12 Pro (12×12cm)',
-          x: Number(o.x) || 33, y: Number(o.y) || 14, z: Number(o.z) || -11.7,
+          x: Number(o.x) || 31, y: Number(o.y) || 13, z: Number(o.z) || -8.7,
           sx: 12, sy: 2.5, sz: 12,
           rx: 90,
           color: o.color || '#1f5fb0',
@@ -487,17 +491,17 @@
           rotOrder: 'XYZ',
           pin: 'D12 PWM',
           part: o.part || '',
-          memo: o.part || '20 에어샤워 팬 P12 Pro (문 높이 · 12/02)'
+          memo: o.part || '20 에어샤워 팬 P12 Pro (문 높이)'
         }));
         return;
       }
 
-      // Humidifier 80mm vertical fan (exact v3.5 position)
+      // Humidifier 80mm vertical fan (exact v3.6 position)
       if (o.id === 'o115') {
         out.push(C('fan_80', {
           id: 'fan_humid',
           name: '가습실 5V 팬 (80×80mm)',
-          x: Number(o.x) || 1.5, y: Number(o.y) || 61.5, z: Number(o.z) || 0,
+          x: Number(o.x) || 1.5, y: Number(o.y) || 51.5, z: Number(o.z) || 0,
           sx: 8, sy: 2.0, sz: 8,
           rz: 90,
           color: o.color || '#1f5fb0',
@@ -544,25 +548,25 @@
     return out;
   }
 
-  function buildV35Exact() {
-    if (CRStudio.SEED_V35 && Array.isArray(CRStudio.SEED_V35.objects)) {
-      return convertV35ToItems(CRStudio.SEED_V35);
+  function buildV36Exact() {
+    if (CRStudio.SEED_V36 && Array.isArray(CRStudio.SEED_V36.objects)) {
+      return convertV35ToItems(CRStudio.SEED_V36);
     }
     return buildModularCleanroom();
   }
 
   CRStudio.Templates = {
     list: [
-      { id: 'v35_exact',         label: 'v3.5 원본 정확 배치 (232개 · FFU 12×12×2)' },
+      { id: 'v36_exact',         label: '청정구역 24×20×20 표준 (v3.6 · FFU 12×12×2)' },
       { id: 'modular_cleanroom', label: '단순화 3단 클린룸 (벽체 타공 편집용)' },
-      { id: 'compact_chamber',   label: '컴팩트 챔버 (40×25×30)' },
+      { id: 'compact_chamber',   label: '컴팩트 챔버 (24×20×20)' },
       { id: 'empty_workbench',   label: '빈 작업판 (60×60)' }
     ],
     get: function (id) {
       if (id === 'modular_cleanroom') return buildModularCleanroom();
       if (id === 'compact_chamber') return buildCompactChamber();
       if (id === 'empty_workbench') return buildEmptyWorkbench();
-      return buildV35Exact();
+      return buildV36Exact();
     },
     importLegacyV35: function (jsonData) {
       return convertV35ToItems(jsonData);

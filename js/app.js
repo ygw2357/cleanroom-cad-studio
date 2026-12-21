@@ -1057,7 +1057,7 @@
     return { items: next, migrated: true };
   }
 
-  // Initial Load (restore localStorage v2 or default exact v3.5 template with dual flush 12x12cm FFU fans)
+  // Initial Load (restore localStorage v3 or default 24x20x20 v3.6 template)
   renderCatalog();
   var saved = editor.loadFromLocal();
   if (saved && saved.length > 0) {
@@ -1065,7 +1065,7 @@
     editor.loadItems(mig.items, false);
     if (mig.migrated) editor.saveToLocal();
   } else {
-    editor.loadItems(CRStudio.Templates.get('v35_exact'), false);
+    editor.loadItems(CRStudio.Templates.get('v36_exact'), false);
   }
   editor.setView('iso');
 })(window);
