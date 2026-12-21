@@ -55,6 +55,12 @@
         <option value="all">라벨: 전체</option>
         <option value="off">라벨: 끄기</option>
       </select>
+      <button id="btn-zonedim" class="active" title="각 구역(공간) 가로×세로×높이 치수 표시">공간 치수</button>
+      <div class="unit-pill-group" id="top-unit-group" title="치수 단위 (cm / mm / m)">
+        <button data-unit="cm" class="active">cm</button>
+        <button data-unit="mm">mm</button>
+        <button data-unit="m">m</button>
+      </div>
       <button id="btn-airflow" title="수직 층류 기류 화살표 토글">기류</button>
       <button id="btn-section" title="단면 절개 패널">단면 절개</button>
       <button id="btn-collision" title="부품 간섭 검사">간섭 검사</button>
@@ -123,6 +129,7 @@
       <div class="unit-toggle">
         <button id="unit-cm" class="sm active">cm</button>
         <button id="unit-mm" class="sm">mm</button>
+        <button id="unit-m" class="sm">m</button>
       </div>
     </div>
     <div class="panel-body" id="inspector-body">

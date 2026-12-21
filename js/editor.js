@@ -26,6 +26,7 @@
     this.rotSnap = 15;      // deg
     this.unit = 'cm';
     this.labelMode = 'selected';
+    this.zoneDimVisible = true;
     this.theme = 'dark';
     this.projection = 'persp';
     this.airflowVisible = false;
@@ -60,6 +61,7 @@
     this.measureEnd = null;
     this._collisionHelpers = [];
     this._labelNodes = new Map();
+    this._zoneDimNodes = new Map();
     this._pointerDownPos = null;
     this._directDrag = null;
     this._lastBounds = new THREE.Box3(new THREE.Vector3(0, 0, -15), new THREE.Vector3(45, 82, 15));
@@ -1131,11 +1133,18 @@
   };
 
   P.setUnit = function (unit) {
-    this.unit = unit === 'mm' ? 'mm' : 'cm';
+    this.unit = (unit === 'mm' || unit === 'm') ? unit : 'cm';
+    this._rebuildLabels();
+  };
+
+  P._fmtNum = function (cm) {
+    if (this.unit === 'mm') return String(round(cm * 10, 1));
+    if (this.unit === 'm') return String(round(cm / 100, 3));
+    return String(round(cm, 2));
   };
 
   P._fmtLen = function (cm) {
-    return this.unit === 'mm' ? (round(cm * 10, 1) + 'mm') : (round(cm, 2) + 'cm');
+    return this._fmtNum(cm) + this.unit;
   };
 
   /* --- Camera / Views / Cutaway / Theme --- */
@@ -1194,6 +1203,11 @@
 
   P.setLabelMode = function (mode) {
     this.labelMode = mode;
+    this._rebuildLabels();
+  };
+
+  P.setZoneDimVisible = function (flag) {
+    this.zoneDimVisible = Boolean(flag);
     this._rebuildLabels();
   };
 
@@ -1293,12 +1307,39 @@
   P._clearLabels = function () {
     this._labelNodes.forEach(function (el) { el.remove(); });
     this._labelNodes.clear();
+    this._zoneDimNodes.forEach(function (el) { el.remove(); });
+    this._zoneDimNodes.clear();
   };
 
   P._rebuildLabels = function () {
     this._clearLabels();
-    if (this.labelMode === 'off') return;
     var self = this;
+
+    // 1. Space / Zone dimension badges (cm / mm / m)
+    if (this.zoneDimVisible) {
+      this.items.forEach(function (it) {
+        if (it.visible === false) return;
+        var isZone = it.kind === 'zone' || (it.kind === 'v35_prim' && it.shapeType === 'zone');
+        if (!isZone) return;
+
+        var el = document.createElement('div');
+        el.className = 'dim-pill' + (it.id === this.selectedId ? ' sel' : '');
+        var wStr = this._fmtNum(it.sx);
+        var dStr = this._fmtNum(it.sz);
+        var hStr = this._fmtNum(it.sy);
+        el.textContent = it.name + ' · ' + wStr + '×' + dStr + '×' + hStr + ' ' + this.unit;
+        el.title = '가로 ' + wStr + ' × 세로 ' + dStr + ' × 높이 ' + hStr + ' ' + this.unit;
+        el.addEventListener('click', function (ev) {
+          ev.stopPropagation();
+          self.select(it.id);
+        });
+        this.labelsContainer.appendChild(el);
+        this._zoneDimNodes.set(it.id, el);
+      }, this);
+    }
+
+    // 2. Object / Sensor labels
+    if (this.labelMode === 'off') return;
     this.items.forEach(function (it) {
       if (it.visible === false || it.kind === 'zone' || it.ignoreHit) return;
       var show = false;
@@ -1322,11 +1363,40 @@
   };
 
   P._projectLabels = function () {
-    if (this.labelMode === 'off') return;
     var w = this.container.clientWidth;
     var h = this.container.clientHeight;
     var v = new THREE.Vector3();
     var box = new THREE.Box3();
+
+    if (this.zoneDimVisible) {
+      this._zoneDimNodes.forEach(function (el, id) {
+        var g = this.meshesById.get(id);
+        var it = this.getItemById(id);
+        if (!g || !g.visible || !it) { el.style.display = 'none'; return; }
+        g.updateMatrixWorld(true);
+        box.setFromObject(g);
+        if (box.isEmpty()) { el.style.display = 'none'; return; }
+
+        var nm = it.name || '';
+        if (nm.indexOf('A 상류') !== -1) {
+          v.set(box.min.x, box.max.y + 0.6, box.max.z);
+        } else if (nm.indexOf('D 에어샤워') !== -1 || nm.indexOf('D 먼지') !== -1) {
+          v.set(box.max.x + 0.6, (box.min.y + box.max.y) / 2, box.max.z);
+        } else if (nm.indexOf('분배') !== -1 || nm.indexOf('B 청정') !== -1 || nm.indexOf('C 하부') !== -1) {
+          v.set(box.min.x - 0.6, (box.min.y + box.max.y) / 2, box.max.z);
+        } else {
+          v.set((box.min.x + box.max.x) / 2, box.max.y + 0.6, (box.min.z + box.max.z) / 2);
+        }
+        v.project(this.camera);
+        if (v.z > 1 || v.z < -1) { el.style.display = 'none'; return; }
+        var sx = (v.x * 0.5 + 0.5) * w;
+        var sy = (-v.y * 0.5 + 0.5) * h;
+        el.style.display = 'block';
+        el.style.transform = 'translate(-50%, -50%) translate(' + Math.round(sx) + 'px,' + Math.round(sy) + 'px)';
+      }, this);
+    }
+
+    if (this.labelMode === 'off') return;
     this._labelNodes.forEach(function (el, id) {
       var g = this.meshesById.get(id);
       if (!g || !g.visible) { el.style.display = 'none'; return; }

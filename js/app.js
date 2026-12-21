@@ -19,12 +19,16 @@
   };
 
   function toUnit(cm) {
-    return state.unit === 'mm' ? round(cm * 10, 1) : round(cm, 2);
+    if (state.unit === 'mm') return round(cm * 10, 1);
+    if (state.unit === 'm') return round(cm / 100, 3);
+    return round(cm, 2);
   }
   function fromUnit(v) {
     var n = Number(v);
     if (!isFinite(n)) return 0;
-    return state.unit === 'mm' ? round(n / 10, 3) : round(n, 3);
+    if (state.unit === 'mm') return round(n / 10, 3);
+    if (state.unit === 'm') return round(n * 100, 3);
+    return round(n, 3);
   }
   function unitLabel() { return state.unit; }
 
@@ -263,7 +267,7 @@
 
     body.innerHTML = '';
     var u = unitLabel();
-    var stepLen = state.unit === 'mm' ? '1' : '0.1';
+    var stepLen = state.unit === 'mm' ? '1' : (state.unit === 'm' ? '0.01' : '0.1');
 
     // Quick Action Bar
     var actions = document.createElement('div');
@@ -790,8 +794,15 @@
     $('btn-proj').classList.toggle('active', next === 'ortho');
   });
 
-  // Label mode
+  // Label mode & Zone Dimensions toggle
   $('sel-label').addEventListener('change', function () { editor.setLabelMode($('sel-label').value); });
+  if ($('btn-zonedim')) {
+    $('btn-zonedim').addEventListener('click', function () {
+      var next = !editor.zoneDimVisible;
+      editor.setZoneDimVisible(next);
+      $('btn-zonedim').classList.toggle('active', next);
+    });
+  }
 
   // Airflow toggle
   $('btn-airflow').addEventListener('click', function () {
@@ -850,14 +861,22 @@
   });
   $('col-rerun').addEventListener('click', runCollisionUI);
 
-  // Unit toggle
+  // Unit toggle (Inspector + Topbar cm / mm / m)
   $('unit-cm').addEventListener('click', function () { setUnit('cm'); });
   $('unit-mm').addEventListener('click', function () { setUnit('mm'); });
+  if ($('unit-m')) $('unit-m').addEventListener('click', function () { setUnit('m'); });
+  document.querySelectorAll('#top-unit-group button[data-unit]').forEach(function (b) {
+    b.addEventListener('click', function () { setUnit(b.dataset.unit); });
+  });
   function setUnit(u) {
     state.unit = u;
     editor.setUnit(u);
     $('unit-cm').classList.toggle('active', u === 'cm');
     $('unit-mm').classList.toggle('active', u === 'mm');
+    if ($('unit-m')) $('unit-m').classList.toggle('active', u === 'm');
+    document.querySelectorAll('#top-unit-group button[data-unit]').forEach(function (b) {
+      b.classList.toggle('active', b.dataset.unit === u);
+    });
     renderCatalog();
     renderInspector(editor.getSelectedItem());
     updateStatusDim(editor.getSelectedItem());
