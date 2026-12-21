@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>클린룸 하드웨어 CAD 스튜디오</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div id="viewport"></div>
+  <div id="labels"></div>
+
+  <!-- Top Toolbar -->
+  <header id="topbar" class="glass">
+    <div class="brand">
+      <span class="dot"></span>
+      <span>클린룸 CAD 스튜디오</span>
+    </div>
+
+    <div class="tgroup">
+      <select id="sel-template" class="inline" title="템플릿 불러오기">
+        <option value="modular_cleanroom">표준 3단 클린룸 (40×26×80.5)</option>
+        <option value="compact_chamber">컴팩트 챔버 (40×25×30)</option>
+        <option value="empty_workbench">빈 작업판 (60×60)</option>
+      </select>
+    </div>
+
+    <div class="tgroup" id="mode-group">
+      <button data-mode="select" class="active" title="선택 · 이동 (V)">선택 V</button>
+      <button data-mode="wall_draw" title="벽 그리기 (B)">벽 그리기 B</button>
+      <button data-mode="surface_snap" title="벽면 부착 (S)">벽면 부착 S</button>
+      <button data-mode="pipe_draw" title="배관/배선 그리기 (P)">배관/배선 P</button>
+      <button data-mode="measure" title="거리 측정 (M)">거리 측정 M</button>
+    </div>
+
+    <div class="tgroup" id="gizmo-group">
+      <button data-tmode="translate" class="active" title="이동 (W)">W 이동</button>
+      <button data-tmode="rotate" title="회전 (E)">E 회전</button>
+      <button data-tmode="scale" title="크기 (R)">R 크기</button>
+    </div>
+
+    <div class="tgroup">
+      <button data-view="iso">3D</button>
+      <button data-view="front">정면</button>
+      <button data-view="side">측면</button>
+      <button data-view="top">평면</button>
+      <button id="btn-proj" title="원근/직교 투영 전환">원근</button>
+    </div>
+
+    <div class="tgroup">
+      <select id="sel-label" class="inline" title="라벨 표시 모드">
+        <option value="selected">라벨: 선택만</option>
+        <option value="sensors">라벨: 센서</option>
+        <option value="all">라벨: 전체</option>
+        <option value="off">라벨: 끄기</option>
+      </select>
+      <button id="btn-airflow" title="수직 층류 기류 화살표 토글">기류</button>
+      <button id="btn-section" title="단면 절개 패널">단면 절개</button>
+      <button id="btn-collision" title="부품 간섭 검사">간섭 검사</button>
+    </div>
+
+    <div class="tgroup">
+      <button id="btn-bom" class="primary">BOM / 재단표</button>
+      <button id="btn-export" title="JSON 내보내기">저장</button>
+      <button id="btn-import" title="JSON 불러오기 (v3.5 호환)">불러오기</button>
+      <input id="file-import" type="file" accept=".json,application/json" hidden>
+      <button id="btn-theme" title="다크/라이트 테마">테마</button>
+      <button id="btn-help" title="단축키 안내">?</button>
+    </div>
+  </header>
+
+  <!-- Floating contextual bar for active Pipe/Measure tool -->
+  <div id="floating-tool-bar" class="glass" hidden></div>
+
+  <!-- Left Panel: Catalog + Outliner -->
+  <aside id="left-panel" class="side glass">
+    <div class="panel-tabs">
+      <button class="panel-tab active" data-ltab="catalog">부품 · 벽체 추가</button>
+      <button class="panel-tab" data-ltab="outliner">구조 목록</button>
+    </div>
+
+    <div class="panel-body" id="tab-catalog">
+      <div class="wall-cfg-box">
+        <div class="sec-title">벽 그리기 기본값 (B)</div>
+        <div class="fld">
+          <span>기준 바닥 높이 Y (cm)</span>
+          <div class="chip-row" id="wall-elev-chips">
+            <button class="sm active" data-elev="0">0 (바닥)</button>
+            <button class="sm" data-elev="6">6 (타공)</button>
+            <button class="sm" data-elev="36">36 (HEPA)</button>
+            <button class="sm" data-elev="43">43 (FFU)</button>
+          </div>
+        </div>
+        <div class="grid2">
+          <div class="fld">
+            <span>벽 높이 (cm)</span>
+            <input id="wall-height" type="number" step="0.5" min="1" value="30">
+          </div>
+          <div class="fld">
+            <span>재질 / 두께</span>
+            <select id="wall-material"></select>
+          </div>
+        </div>
+      </div>
+
+      <input id="cat-search" type="text" placeholder="부품 검색 (예: PM-G7, 아크릴, 팬)">
+      <div id="cat-list"></div>
+    </div>
+
+    <div class="panel-body" id="tab-outliner" hidden>
+      <input id="out-search" type="text" placeholder="목록 검색..." style="margin-bottom:8px;">
+      <div id="outliner-list"></div>
+    </div>
+  </aside>
+
+  <!-- Right Panel: Inspector -->
+  <aside id="right-panel" class="side glass">
+    <div class="insp-head">
+      <strong>상세 속성 (Inspector)</strong>
+      <div class="unit-toggle">
+        <button id="unit-cm" class="sm active">cm</button>
+        <button id="unit-mm" class="sm">mm</button>
+      </div>
+    </div>
+    <div class="panel-body" id="inspector-body">
+      <div class="empty-hint">
+        3D 화면이나 왼쪽 <strong>구조 목록</strong>에서 벽체·센서·부품을 선택하세요.<br><br>
+        • <strong>벽체</strong>를 선택하면 <strong>타공(팬홀/덕트/출입문)</strong>을 직접 뚫고 재단 치수를 확인할 수 있습니다.<br>
+        • <strong>센서</strong>를 선택하고 <strong>S (벽면 부착)</strong>를 누른 뒤 아무 벽/바닥/천장을 클릭하면 표면에 딱 맞게 붙습니다.<br>
+        • <strong>B (벽 그리기)</strong>로 새 격벽을 자유롭게 추가할 수 있습니다.
+      </div>
+    </div>
+  </aside>
+
+  <!-- Section Cutaway Popover -->
+  <div id="popover-section" class="popover glass" hidden>
+    <div class="popover-head">
+      <span>단면 절개 (Section Cutaway)</span>
+      <button class="icon-btn" id="close-section">✕</button>
+    </div>
+    <div class="sec-slider-row">
+      <label><span><input type="checkbox" id="sec-x-en"> X축 절개</span><span id="sec-x-val">100%</span></label>
+      <input type="range" id="sec-x-rng" min="0" max="100" value="100">
+    </div>
+    <div class="sec-slider-row">
+      <label><span><input type="checkbox" id="sec-y-en"> Y축 절개 (높이)</span><span id="sec-y-val">100%</span></label>
+      <input type="range" id="sec-y-rng" min="0" max="100" value="100">
+    </div>
+    <div class="sec-slider-row">
+      <label><span><input type="checkbox" id="sec-z-en"> Z축 절개 (전/후)</span><span id="sec-z-val">100%</span></label>
+      <input type="range" id="sec-z-rng" min="0" max="100" value="100">
+    </div>
+    <button id="sec-reset" class="sm" style="width:100%;">단면 초기화</button>
+  </div>
+
+  <!-- Collision Popover -->
+  <div id="popover-collision" class="popover glass" hidden>
+    <div class="popover-head">
+      <span>간섭 검사 결과</span>
+      <button class="icon-btn" id="close-collision">✕</button>
+    </div>
+    <div class="grid2" style="margin-bottom:6px;">
+      <div class="fld"><span>허용 오차 (cm)</span><input id="col-tol" type="number" step="0.05" min="0" value="0.15"></div>
+      <div class="fld" style="justify-content:flex-end;"><button id="col-rerun" class="primary sm">다시 검사</button></div>
+    </div>
+    <div id="col-results" class="empty-hint" style="max-height:240px;overflow-y:auto;"></div>
+  </div>
+
+  <!-- Bottom Status Bar -->
+  <footer id="statusbar" class="glass">
+    <div class="sb-group">
+      <button id="btn-undo" class="sm" title="되돌리기 (Ctrl+Z)" disabled>↶</button>
+      <button id="btn-redo" class="sm" title="다시 실행 (Ctrl+Y)" disabled>↷</button>
+    </div>
+    <div id="status-msg">준비 완료 — 벽·센서를 클릭하거나 상단 도구를 선택하세요.</div>
+    <div class="sb-group">
+      <span>이동 스냅:</span>
+      <select id="sel-snap" class="inline">
+        <option value="0">자유</option>
+        <option value="0.1">1mm</option>
+        <option value="0.25">2.5mm</option>
+        <option value="0.5" selected>5mm</option>
+        <option value="1">10mm</option>
+      </select>
+    </div>
+    <div class="sb-group">
+      <span>회전 스냅:</span>
+      <select id="sel-rsnap" class="inline">
+        <option value="0">자유</option>
+        <option value="5">5°</option>
+        <option value="15" selected>15°</option>
+        <option value="45">45°</option>
+        <option value="90">90°</option>
+      </select>
+    </div>
+    <div class="sb-group">
+      <span>좌표:</span>
+      <span id="sb-cursor" class="sb-mono">0, 0, 0</span>
+    </div>
+    <div class="sb-group">
+      <span id="sb-sel-dim" class="sb-mono">-</span>
+    </div>
+  </footer>
+
+  <!-- BOM & Cut-Sheet Modal -->
+  <div id="modal-bom" class="modal-backdrop" hidden>
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2>BOM · 아크릴/포맥스 재단표 (Cut-Sheet)</h2>
+        <button class="icon-btn" id="close-bom">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="modal-tabs">
+          <button class="active" data-btab="cutsheet">아크릴 · 포맥스 재단표</button>
+          <button data-btab="bom">부품 BOM · 핀맵</button>
+          <button id="btn-csv-cut" class="sm" style="margin-left:auto;">재단표 CSV</button>
+          <button id="btn-csv-bom" class="sm">BOM CSV</button>
+        </div>
+        <div id="btab-cutsheet"></div>
+        <div id="btab-bom" hidden></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Shortcuts Modal -->
+  <div id="modal-help" class="modal-backdrop" hidden>
+    <div class="modal-card small">
+      <div class="modal-head">
+        <h2>단축키 안내</h2>
+        <button class="icon-btn" id="close-help">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="kbd-list">
+          <div class="kbd-row"><span>선택 모드</span><kbd>V</kbd></div>
+          <div class="kbd-row"><span>벽 그리기</span><kbd>B</kbd></div>
+          <div class="kbd-row"><span>벽면 부착 (Snap)</span><kbd>S</kbd></div>
+          <div class="kbd-row"><span>배관/배선 그리기</span><kbd>P</kbd></div>
+          <div class="kbd-row"><span>거리 측정</span><kbd>M</kbd></div>
+          <div class="kbd-row"><span>이동 기즈모</span><kbd>W</kbd></div>
+          <div class="kbd-row"><span>회전 기즈모</span><kbd>E</kbd></div>
+          <div class="kbd-row"><span>크기 기즈모</span><kbd>R</kbd></div>
+          <div class="kbd-row"><span>선택 확대 보기</span><kbd>F</kbd></div>
+          <div class="kbd-row"><span>삭제</span><kbd>Del</kbd></div>
+          <div class="kbd-row"><span>되돌리기 / 다시</span><kbd>Ctrl+Z / Y</kbd></div>
+          <div class="kbd-row"><span>복제</span><kbd>Ctrl+D</kbd></div>
+          <div class="kbd-row"><span>작업 취소 / 선택 모드</span><kbd>Esc</kbd></div>
+          <div class="kbd-row"><span>배관 완료</span><kbd>Enter</kbd></div>
+        </div>
+        <p class="empty-hint" style="margin-top:12px;">
+          팁: <strong>구조 목록</strong>에서 벽체를 🔒 잠금 처리하면 내부 센서를 클릭·이동할 때 실수로 벽이 선택되지 않습니다.<br>
+          작업 내용은 브라우저 로컬 저장소에 자동 저장되며, <strong>저장</strong> 버튼으로 JSON 파일로 백업할 수 있습니다.
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Vendored Three.js r128 (classic scripts for offline file:// compatibility) -->
+  <script src="vendor/three.min.js"></script>
+  <script src="vendor/OrbitControls.js"></script>
+  <script src="vendor/TransformControls.js"></script>
+
+  <!-- App Modules -->
+  <script src="js/catalog.js"></script>
+  <script src="js/geometry.js"></script>
+  <script src="js/templates.js"></script>
+  <script src="js/cutsheet.js"></script>
+  <script src="js/editor.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
