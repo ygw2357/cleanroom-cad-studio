@@ -65,6 +65,7 @@
       <button id="btn-export" title="JSON 내보내기">저장</button>
       <button id="btn-import" title="JSON 불러오기 (v3.5 호환)">불러오기</button>
       <input id="file-import" type="file" accept=".json,application/json" hidden>
+      <button id="btn-toggle-panels" title="양옆 패널 함께 숨기기/보이기 (\)">패널</button>
       <button id="btn-theme" title="다크/라이트 테마">테마</button>
       <button id="btn-help" title="단축키 안내">?</button>
     </div>
@@ -113,6 +114,7 @@
       <div id="outliner-list"></div>
     </div>
   </aside>
+  <button id="toggle-left" class="panel-handle glass" title="왼쪽 패널 숨기기/보이기 ([)" aria-label="왼쪽 패널 토글">◀</button>
 
   <!-- Right Panel: Inspector -->
   <aside id="right-panel" class="side glass">
@@ -132,6 +134,7 @@
       </div>
     </div>
   </aside>
+  <button id="toggle-right" class="panel-handle glass" title="오른쪽 패널 숨기기/보이기 (])" aria-label="오른쪽 패널 토글">▶</button>
 
   <!-- Section Cutaway Popover -->
   <div id="popover-section" class="popover glass" hidden>
@@ -246,6 +249,9 @@
           <div class="kbd-row"><span>복제</span><kbd>Ctrl+D</kbd></div>
           <div class="kbd-row"><span>작업 취소 / 선택 모드</span><kbd>Esc</kbd></div>
           <div class="kbd-row"><span>배관 완료</span><kbd>Enter</kbd></div>
+          <div class="kbd-row"><span>왼쪽 패널 토글</span><kbd>[</kbd></div>
+          <div class="kbd-row"><span>오른쪽 패널 토글</span><kbd>]</kbd></div>
+          <div class="kbd-row"><span>양옆 패널 토글</span><kbd>\</kbd></div>
         </div>
         <p class="empty-hint" style="margin-top:12px;">
           팁: <strong>구조 목록</strong>에서 벽체를 🔒 잠금 처리하면 내부 센서를 클릭·이동할 때 실수로 벽이 선택되지 않습니다.<br>

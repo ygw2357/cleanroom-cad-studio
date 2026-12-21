@@ -683,6 +683,46 @@
   /* --- Wire Up Events --- */
   initWallMaterialSelect();
 
+  // Side panel collapse toggles (left / right / both)
+  function syncPanelButtons() {
+    var lh = document.body.classList.contains('left-hidden');
+    var rh = document.body.classList.contains('right-hidden');
+    var tl = $('toggle-left');
+    var tr = $('toggle-right');
+    var tb = $('btn-toggle-panels');
+    if (tl) {
+      tl.textContent = lh ? '▶ 목록' : '◀';
+      tl.title = lh ? '왼쪽 패널 보이기 ([)' : '왼쪽 패널 숨기기 ([)';
+    }
+    if (tr) {
+      tr.textContent = rh ? '◀ 속성' : '▶';
+      tr.title = rh ? '오른쪽 패널 보이기 (])' : '오른쪽 패널 숨기기 (])';
+    }
+    if (tb) {
+      var bothHidden = lh && rh;
+      tb.textContent = bothHidden ? '패널 보기' : '패널 숨김';
+      tb.classList.toggle('active', bothHidden);
+    }
+  }
+  function toggleLeftPanel() {
+    document.body.classList.toggle('left-hidden');
+    syncPanelButtons();
+  }
+  function toggleRightPanel() {
+    document.body.classList.toggle('right-hidden');
+    syncPanelButtons();
+  }
+  function toggleBothPanels() {
+    var shouldHide = !(document.body.classList.contains('left-hidden') && document.body.classList.contains('right-hidden'));
+    document.body.classList.toggle('left-hidden', shouldHide);
+    document.body.classList.toggle('right-hidden', shouldHide);
+    syncPanelButtons();
+  }
+  if ($('toggle-left')) $('toggle-left').addEventListener('click', toggleLeftPanel);
+  if ($('toggle-right')) $('toggle-right').addEventListener('click', toggleRightPanel);
+  if ($('btn-toggle-panels')) $('btn-toggle-panels').addEventListener('click', toggleBothPanels);
+  syncPanelButtons();
+
   // Keep sidebars/popovers dynamically positioned below header (even if it wraps)
   function syncTopbarOffset() {
     var tb = $('topbar');
@@ -972,6 +1012,12 @@
       editor.setTransformMode('scale');
     } else if (k === 'f') {
       editor.setView('focus');
+    } else if (ev.key === '[') {
+      toggleLeftPanel();
+    } else if (ev.key === ']') {
+      toggleRightPanel();
+    } else if (ev.key === '\\') {
+      toggleBothPanels();
     } else if (ev.key === 'Delete' || ev.key === 'Backspace') {
       editor.deleteSelected();
     }
