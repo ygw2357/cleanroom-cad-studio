@@ -61,19 +61,23 @@ body {
 }
 .dim-pill {
   position: absolute; left: 0; top: 0;
-  padding: 2px 7px; border-radius: 6px;
-  font-size: 10.5px; font-weight: 600; white-space: nowrap;
+  padding: 1px 6px; border-radius: 5px;
+  font-size: 10.5px; font-weight: 700; white-space: nowrap;
   font-variant-numeric: tabular-nums;
-  background: var(--panel); color: var(--amber);
-  border: 1px dashed rgba(245, 159, 0, 0.7);
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
-  pointer-events: auto; cursor: pointer;
+  background: rgba(15, 20, 27, 0.88); color: #e7edf6;
+  border: 1px solid var(--accent);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
 }
-.dim-pill:hover, .dim-pill.sel {
-  border-style: solid;
-  border-color: var(--amber);
-  background: var(--surface-2);
+:root[data-theme="light"] .dim-pill {
+  background: rgba(255, 255, 255, 0.92); color: #0f172a;
 }
+.dim-pill.dim-x { border-color: #38bdf8; color: #7dd3fc; }
+.dim-pill.dim-z { border-color: #20c997; color: #63e6be; }
+.dim-pill.dim-y { border-color: #f59f00; color: #ffd43b; }
+:root[data-theme="light"] .dim-pill.dim-x { color: #0284c7; }
+:root[data-theme="light"] .dim-pill.dim-z { color: #059669; }
+:root[data-theme="light"] .dim-pill.dim-y { color: #d97706; }
 .unit-pill-group {
   display: inline-flex; align-items: center;
   background: var(--surface); border: 1px solid var(--border);

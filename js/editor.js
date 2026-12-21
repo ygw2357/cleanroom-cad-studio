@@ -61,7 +61,7 @@
     this.measureEnd = null;
     this._collisionHelpers = [];
     this._labelNodes = new Map();
-    this._zoneDimNodes = new Map();
+    this._dimLineEntries = [];
     this._pointerDownPos = null;
     this._directDrag = null;
     this._lastBounds = new THREE.Box3(new THREE.Vector3(0, 0, -15), new THREE.Vector3(45, 82, 15));
@@ -163,6 +163,7 @@
       }
       self._pushHistory();
       self._emitChange();
+      self._rebuildLabels();
       if (self.cb.onSelect) self.cb.onSelect(item);
     });
 
@@ -250,6 +251,10 @@
     // Measurement visual group
     this.measureGroup = new THREE.Group();
     this.scene.add(this.measureGroup);
+
+    // CAD Dimension lines group (가로/세로/높이 선)
+    this.dimLinesGroup = new THREE.Group();
+    this.scene.add(this.dimLinesGroup);
 
     // Collision highlight group
     this.collisionGroup = new THREE.Group();
@@ -406,6 +411,7 @@
         self._recomputeBounds();
         self._pushHistory();
         self._emitChange();
+        self._rebuildLabels();
         if (item) {
           if (self.cb.onSelect) self.cb.onSelect(item);
           self._status('"' + item.name + '" 이동 완료 (X=' + self._fmtLen(item.x) + ', Y=' + self._fmtLen(item.y) + ', Z=' + self._fmtLen(item.z) + ')');
@@ -968,6 +974,7 @@
       this.transform.detach();
     }
     this._updateSelectionBox();
+    this._rebuildLabels();
     if (focusCam) this.setView('focus');
     if (this.cb.onSelect) this.cb.onSelect(item);
     if (this.mode === 'select' && (item.kind === 'fan_120' || item.kind === 'fan_80')) {
@@ -979,6 +986,7 @@
     this.selectedId = null;
     this.transform.detach();
     this._updateSelectionBox();
+    this._rebuildLabels();
     if (this.cb.onSelect) this.cb.onSelect(null);
   };
 
@@ -1302,41 +1310,253 @@
     }
   };
 
-  /* --- 2D Labels Overlay --- */
+  /* --- 2D Labels & 3D CAD Dimension Lines --- */
 
   P._clearLabels = function () {
     this._labelNodes.forEach(function (el) { el.remove(); });
     this._labelNodes.clear();
-    this._zoneDimNodes.forEach(function (el) { el.remove(); });
-    this._zoneDimNodes.clear();
+    this._dimLineEntries.forEach(function (e) { e.el.remove(); });
+    this._dimLineEntries = [];
+    if (this.dimLinesGroup) this._clearGroup(this.dimLinesGroup);
+  };
+
+  P._addDimLine = function (pA, pB, tickVec, stemVec, text, axisClass, colorHex) {
+    var lineMat = new THREE.LineBasicMaterial({ color: colorHex, depthTest: false, transparent: true, opacity: 0.92 });
+    var mainGeo = new THREE.BufferGeometry().setFromPoints([pA, pB]);
+    var mainLine = new THREE.Line(mainGeo, lineMat);
+    mainLine.renderOrder = 30;
+    this.dimLinesGroup.add(mainLine);
+
+    if (tickVec) {
+      var t1 = new THREE.Line(new THREE.BufferGeometry().setFromPoints([pA.clone().sub(tickVec), pA.clone().add(tickVec)]), lineMat);
+      var t2 = new THREE.Line(new THREE.BufferGeometry().setFromPoints([pB.clone().sub(tickVec), pB.clone().add(tickVec)]), lineMat);
+      t1.renderOrder = 30;
+      t2.renderOrder = 30;
+      this.dimLinesGroup.add(t1, t2);
+    }
+
+    if (stemVec) {
+      var stemMat = new THREE.LineBasicMaterial({ color: colorHex, depthTest: false, transparent: true, opacity: 0.32 });
+      var s1 = new THREE.Line(new THREE.BufferGeometry().setFromPoints([pA.clone().add(stemVec), pA]), stemMat);
+      var s2 = new THREE.Line(new THREE.BufferGeometry().setFromPoints([pB.clone().add(stemVec), pB]), stemMat);
+      s1.renderOrder = 29;
+      s2.renderOrder = 29;
+      this.dimLinesGroup.add(s1, s2);
+    }
+
+    var dotMat = new THREE.MeshBasicMaterial({ color: colorHex, depthTest: false });
+    [pA, pB].forEach(function (pt) {
+      var dot = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 8), dotMat);
+      dot.position.copy(pt);
+      dot.renderOrder = 31;
+      this.dimLinesGroup.add(dot);
+    }, this);
+
+    var el = document.createElement('div');
+    el.className = 'dim-pill dim-' + axisClass;
+    el.textContent = text;
+    this.labelsContainer.appendChild(el);
+    this._dimLineEntries.push({
+      pos: pA.clone().add(pB).multiplyScalar(0.5),
+      el: el
+    });
+  };
+
+  P._findZoneBox = function (matchStr) {
+    for (var i = 0; i < this.items.length; i++) {
+      var it = this.items[i];
+      if ((it.kind === 'zone' || (it.kind === 'v35_prim' && it.shapeType === 'zone')) && (it.name || '').indexOf(matchStr) !== -1) {
+        var g = this.meshesById.get(it.id);
+        if (g) {
+          g.updateMatrixWorld(true);
+          return { item: it, box: new THREE.Box3().setFromObject(g) };
+        }
+      }
+    }
+    return null;
+  };
+
+  P._buildDimLines = function () {
+    if (!this.zoneDimVisible) return;
+    var u = this.unit;
+    var sel = this.getSelectedItem();
+
+    if (sel && sel.visible !== false) {
+      var sg = this.meshesById.get(sel.id);
+      if (sg) {
+        sg.updateMatrixWorld(true);
+        var b = new THREE.Box3().setFromObject(sg);
+        if (!b.isEmpty()) {
+          var wx = b.max.x - b.min.x;
+          var dy = b.max.y - b.min.y;
+          var dz = b.max.z - b.min.z;
+          var gap = 1.8;
+          // 가로 (X)
+          this._addDimLine(
+            new THREE.Vector3(b.min.x, b.min.y, b.max.z + gap),
+            new THREE.Vector3(b.max.x, b.min.y, b.max.z + gap),
+            new THREE.Vector3(0, 0, 0.7),
+            new THREE.Vector3(0, 0, -gap),
+            '가로 ' + this._fmtNum(wx) + ' ' + u,
+            'x', '#38bdf8'
+          );
+          // 세로 (Z)
+          this._addDimLine(
+            new THREE.Vector3(b.max.x + gap, b.min.y, b.min.z),
+            new THREE.Vector3(b.max.x + gap, b.min.y, b.max.z),
+            new THREE.Vector3(0.7, 0, 0),
+            new THREE.Vector3(-gap, 0, 0),
+            '세로 ' + this._fmtNum(dz) + ' ' + u,
+            'z', '#20c997'
+          );
+          // 높이 (Y)
+          this._addDimLine(
+            new THREE.Vector3(b.min.x - gap, b.min.y, b.max.z),
+            new THREE.Vector3(b.min.x - gap, b.max.y, b.max.z),
+            new THREE.Vector3(0.7, 0, 0),
+            new THREE.Vector3(gap, 0, 0),
+            '높이 ' + this._fmtNum(dy) + ' ' + u,
+            'y', '#f59f00'
+          );
+          return;
+        }
+      }
+    }
+
+    // Overview architectural dimension lines along cleanroom edges
+    var zB = this._findZoneBox('B 청정');
+    var zA = this._findZoneBox('A 상류');
+    var zC = this._findZoneBox('C 하부');
+    var zD = this._findZoneBox('D 에어샤워');
+
+    if (zB && zA) {
+      var bB = zB.box, bA = zA.box;
+      var zFront = bB.max.z;
+      var yBase = Math.min(0.2, bA.min.y);
+
+      // B 청정 가로
+      this._addDimLine(
+        new THREE.Vector3(bB.min.x, yBase, zFront + 2.2),
+        new THREE.Vector3(bB.max.x, yBase, zFront + 2.2),
+        new THREE.Vector3(0, 0, 0.7),
+        new THREE.Vector3(0, 0, -2.2),
+        'B 가로 ' + this._fmtNum(bB.max.x - bB.min.x) + ' ' + u,
+        'x', '#38bdf8'
+      );
+      // D 에어샤워 가로
+      if (zD) {
+        var bD = zD.box;
+        this._addDimLine(
+          new THREE.Vector3(bD.min.x, yBase, zFront + 2.2),
+          new THREE.Vector3(bD.max.x, yBase, zFront + 2.2),
+          new THREE.Vector3(0, 0, 0.7),
+          new THREE.Vector3(0, 0, -2.2),
+          'D 가로 ' + this._fmtNum(bD.max.x - bD.min.x) + ' ' + u,
+          'x', '#38bdf8'
+        );
+        // D 높이
+        this._addDimLine(
+          new THREE.Vector3(bD.max.x + 2.2, bD.min.y, bD.max.z),
+          new THREE.Vector3(bD.max.x + 2.2, bD.max.y, bD.max.z),
+          new THREE.Vector3(0.7, 0, 0),
+          new THREE.Vector3(-2.2, 0, 0),
+          'D 높이 ' + this._fmtNum(bD.max.y - bD.min.y) + ' ' + u,
+          'y', '#f59f00'
+        );
+      }
+      // 전체 가로
+      this._addDimLine(
+        new THREE.Vector3(bA.min.x, yBase, zFront + 5.4),
+        new THREE.Vector3(bA.max.x, yBase, zFront + 5.4),
+        new THREE.Vector3(0, 0, 0.8),
+        new THREE.Vector3(0, 0, -3.2),
+        '전체 가로 ' + this._fmtNum(bA.max.x - bA.min.x) + ' ' + u,
+        'x', '#38bdf8'
+      );
+      // 세로 (Z)
+      this._addDimLine(
+        new THREE.Vector3(bA.max.x + 2.4, yBase, bA.min.z),
+        new THREE.Vector3(bA.max.x + 2.4, yBase, bA.max.z),
+        new THREE.Vector3(0.7, 0, 0),
+        new THREE.Vector3(-2.4, 0, 0),
+        '세로 ' + this._fmtNum(bA.max.z - bA.min.z) + ' ' + u,
+        'z', '#20c997'
+      );
+      // C 하부 리턴 높이
+      if (zC) {
+        var bC = zC.box;
+        this._addDimLine(
+          new THREE.Vector3(bB.min.x - 2.2, bC.min.y, zFront),
+          new THREE.Vector3(bB.min.x - 2.2, bC.max.y, zFront),
+          new THREE.Vector3(0.7, 0, 0),
+          new THREE.Vector3(2.2, 0, 0),
+          'C 높이 ' + this._fmtNum(bC.max.y - bC.min.y) + ' ' + u,
+          'y', '#f59f00'
+        );
+      }
+      // B 청정 높이
+      this._addDimLine(
+        new THREE.Vector3(bB.min.x - 2.2, bB.min.y, zFront),
+        new THREE.Vector3(bB.min.x - 2.2, bB.max.y, zFront),
+        new THREE.Vector3(0.7, 0, 0),
+        new THREE.Vector3(2.2, 0, 0),
+        'B 높이 ' + this._fmtNum(bB.max.y - bB.min.y) + ' ' + u,
+        'y', '#f59f00'
+      );
+      // A 상류 높이
+      this._addDimLine(
+        new THREE.Vector3(bA.min.x - 2.2, bA.min.y, zFront),
+        new THREE.Vector3(bA.min.x - 2.2, bA.max.y, zFront),
+        new THREE.Vector3(0.7, 0, 0),
+        new THREE.Vector3(2.2, 0, 0),
+        'A 높이 ' + this._fmtNum(bA.max.y - bA.min.y) + ' ' + u,
+        'y', '#f59f00'
+      );
+      // 전체 높이
+      this._addDimLine(
+        new THREE.Vector3(bA.min.x - 7.0, 0, zFront),
+        new THREE.Vector3(bA.min.x - 7.0, bA.max.y, zFront),
+        new THREE.Vector3(0.8, 0, 0),
+        new THREE.Vector3(4.8, 0, 0),
+        '전체 높이 ' + this._fmtNum(bA.max.y) + ' ' + u,
+        'y', '#f59f00'
+      );
+    } else {
+      // Fallback for compact chamber or custom walls: overall bounding box W / D / H lines
+      var bb = this._lastBounds;
+      this._addDimLine(
+        new THREE.Vector3(bb.min.x, bb.min.y, bb.max.z + 2.0),
+        new THREE.Vector3(bb.max.x, bb.min.y, bb.max.z + 2.0),
+        new THREE.Vector3(0, 0, 0.7),
+        new THREE.Vector3(0, 0, -2.0),
+        '가로 ' + this._fmtNum(bb.max.x - bb.min.x) + ' ' + u,
+        'x', '#38bdf8'
+      );
+      this._addDimLine(
+        new THREE.Vector3(bb.max.x + 2.0, bb.min.y, bb.min.z),
+        new THREE.Vector3(bb.max.x + 2.0, bb.min.y, bb.max.z),
+        new THREE.Vector3(0.7, 0, 0),
+        new THREE.Vector3(-2.0, 0, 0),
+        '세로 ' + this._fmtNum(bb.max.z - bb.min.z) + ' ' + u,
+        'z', '#20c997'
+      );
+      this._addDimLine(
+        new THREE.Vector3(bb.min.x - 2.0, bb.min.y, bb.max.z),
+        new THREE.Vector3(bb.min.x - 2.0, bb.max.y, bb.max.z),
+        new THREE.Vector3(0.7, 0, 0),
+        new THREE.Vector3(2.0, 0, 0),
+        '높이 ' + this._fmtNum(bb.max.y - bb.min.y) + ' ' + u,
+        'y', '#f59f00'
+      );
+    }
   };
 
   P._rebuildLabels = function () {
     this._clearLabels();
     var self = this;
 
-    // 1. Space / Zone dimension badges (cm / mm / m)
-    if (this.zoneDimVisible) {
-      this.items.forEach(function (it) {
-        if (it.visible === false) return;
-        var isZone = it.kind === 'zone' || (it.kind === 'v35_prim' && it.shapeType === 'zone');
-        if (!isZone) return;
-
-        var el = document.createElement('div');
-        el.className = 'dim-pill' + (it.id === this.selectedId ? ' sel' : '');
-        var wStr = this._fmtNum(it.sx);
-        var dStr = this._fmtNum(it.sz);
-        var hStr = this._fmtNum(it.sy);
-        el.textContent = it.name + ' · ' + wStr + '×' + dStr + '×' + hStr + ' ' + this.unit;
-        el.title = '가로 ' + wStr + ' × 세로 ' + dStr + ' × 높이 ' + hStr + ' ' + this.unit;
-        el.addEventListener('click', function (ev) {
-          ev.stopPropagation();
-          self.select(it.id);
-        });
-        this.labelsContainer.appendChild(el);
-        this._zoneDimNodes.set(it.id, el);
-      }, this);
-    }
+    // 1. 3D CAD Dimension Lines (가로/세로/높이)
+    this._buildDimLines();
 
     // 2. Object / Sensor labels
     if (this.labelMode === 'off') return;
@@ -1369,31 +1589,18 @@
     var box = new THREE.Box3();
 
     if (this.zoneDimVisible) {
-      this._zoneDimNodes.forEach(function (el, id) {
-        var g = this.meshesById.get(id);
-        var it = this.getItemById(id);
-        if (!g || !g.visible || !it) { el.style.display = 'none'; return; }
-        g.updateMatrixWorld(true);
-        box.setFromObject(g);
-        if (box.isEmpty()) { el.style.display = 'none'; return; }
-
-        var nm = it.name || '';
-        if (nm.indexOf('A 상류') !== -1) {
-          v.set(box.min.x, box.max.y + 0.6, box.max.z);
-        } else if (nm.indexOf('D 에어샤워') !== -1 || nm.indexOf('D 먼지') !== -1) {
-          v.set(box.max.x + 0.6, (box.min.y + box.max.y) / 2, box.max.z);
-        } else if (nm.indexOf('분배') !== -1 || nm.indexOf('B 청정') !== -1 || nm.indexOf('C 하부') !== -1) {
-          v.set(box.min.x - 0.6, (box.min.y + box.max.y) / 2, box.max.z);
-        } else {
-          v.set((box.min.x + box.max.x) / 2, box.max.y + 0.6, (box.min.z + box.max.z) / 2);
+      for (var i = 0; i < this._dimLineEntries.length; i++) {
+        var entry = this._dimLineEntries[i];
+        v.copy(entry.pos).project(this.camera);
+        if (v.z > 1 || v.z < -1) {
+          entry.el.style.display = 'none';
+          continue;
         }
-        v.project(this.camera);
-        if (v.z > 1 || v.z < -1) { el.style.display = 'none'; return; }
-        var sx = (v.x * 0.5 + 0.5) * w;
-        var sy = (-v.y * 0.5 + 0.5) * h;
-        el.style.display = 'block';
-        el.style.transform = 'translate(-50%, -50%) translate(' + Math.round(sx) + 'px,' + Math.round(sy) + 'px)';
-      }, this);
+        var dx = (v.x * 0.5 + 0.5) * w;
+        var dy = (-v.y * 0.5 + 0.5) * h;
+        entry.el.style.display = 'block';
+        entry.el.style.transform = 'translate(-50%, -50%) translate(' + Math.round(dx) + 'px,' + Math.round(dy) + 'px)';
+      }
     }
 
     if (this.labelMode === 'off') return;
