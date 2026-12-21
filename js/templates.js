@@ -36,9 +36,10 @@
       x: 20, y: 43, z: 0, sx: 40, sy: 0.5, sz: 26,
       material: 'formax_white_5t', color: '#dfe6f0',
       cutouts: [
-        { id: 'c_ffu', shape: 'circle', u: -7, v: 0, diameter: 11.5, label: '120mm FFU 팬홀' }
+        { id: 'c_ffu_1', shape: 'circle', u: -13, v: 0, diameter: 11.5, label: '120mm FFU 팬홀 #1' },
+        { id: 'c_ffu_2', shape: 'circle', u: -1,  v: 0, diameter: 11.5, label: '120mm FFU 팬홀 #2' }
       ],
-      memo: '상류 챔버 ↔ 분배 공간 FFU 팬 장착판'
+      memo: '상류 챔버 ↔ 분배 공간 FFU 12×12cm 팬 2개 장착판'
     }));
     items.push(C('floor_panel', {
       id: 'w_roof', name: '상단 천장판 (y=80.5)',
@@ -155,9 +156,14 @@
 
     /* --- 2. 공조 · 구동 --- */
     items.push(C('fan_120', {
-      id: 'fan_ffu', name: 'FFU 주 송풍팬 (P12 Pro)',
-      x: 13, y: 41.5, z: 0, sx: 12, sy: 2.5, sz: 12,
-      pin: 'D11 PWM', memo: '수직 층류 공급 팬 · TACH D18'
+      id: 'fan_ffu_1', name: 'FFU 주 송풍팬 #1 (12×12cm)',
+      x: 7, y: 41.5, z: 0, sx: 12, sy: 2.5, sz: 12,
+      pin: 'D11 PWM', memo: '12×12cm 정압 팬 #1 (좌) · TACH D18 · 2개 밀착 배치'
+    }));
+    items.push(C('fan_120', {
+      id: 'fan_ffu_2', name: 'FFU 주 송풍팬 #2 (12×12cm)',
+      x: 19, y: 41.5, z: 0, sx: 12, sy: 2.5, sz: 12,
+      pin: 'D12 PWM', memo: '12×12cm 정압 팬 #2 (우) · TACH D19 · 2개 밀착 배치'
     }));
     items.push(C('fan_120', {
       id: 'fan_airshower', name: '에어샤워 송풍팬 (P12 Pro)',

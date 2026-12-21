@@ -977,11 +977,47 @@
     }
   });
 
+  // Migrate legacy single FFU fan saves -> dual flush 12x12cm FFU fans + matching cutouts
+  function migrateDualFFU(items) {
+    var hasOld = items.some(function (it) { return it.id === 'fan_ffu'; });
+    var hasNew = items.some(function (it) { return it.id === 'fan_ffu_1' || it.id === 'fan_ffu_2'; });
+    if (!hasOld || hasNew) return { items: items, migrated: false };
+    var next = [];
+    items.forEach(function (it) {
+      if (it.id === 'fan_ffu') {
+        next.push(CRStudio.createItemFromCatalog('fan_120', {
+          id: 'fan_ffu_1', name: 'FFU 주 송풍팬 #1 (12×12cm)',
+          x: 7, y: it.y, z: it.z, sx: 12, sy: 2.5, sz: 12,
+          pin: 'D11 PWM', memo: '12×12cm 정압 팬 #1 (좌) · TACH D18 · 2개 밀착 배치'
+        }));
+        next.push(CRStudio.createItemFromCatalog('fan_120', {
+          id: 'fan_ffu_2', name: 'FFU 주 송풍팬 #2 (12×12cm)',
+          x: 19, y: it.y, z: it.z, sx: 12, sy: 2.5, sz: 12,
+          pin: 'D12 PWM', memo: '12×12cm 정압 팬 #2 (우) · TACH D19 · 2개 밀착 배치'
+        }));
+      } else if (it.id === 'w_ffu_deck' && Array.isArray(it.cutouts) && it.cutouts.length === 1 && it.cutouts[0].id === 'c_ffu') {
+        var deck = Object.assign({}, it, {
+          cutouts: [
+            { id: 'c_ffu_1', shape: 'circle', u: -13, v: 0, diameter: 11.5, label: '120mm FFU 팬홀 #1' },
+            { id: 'c_ffu_2', shape: 'circle', u: -1,  v: 0, diameter: 11.5, label: '120mm FFU 팬홀 #2' }
+          ],
+          memo: '상류 챔버 ↔ 분배 공간 FFU 12×12cm 팬 2개 장착판'
+        });
+        next.push(deck);
+      } else {
+        next.push(it);
+      }
+    });
+    return { items: next, migrated: true };
+  }
+
   // Initial Load (restore localStorage or default template)
   renderCatalog();
   var saved = editor.loadFromLocal();
   if (saved && saved.length > 0) {
-    editor.loadItems(saved, false);
+    var mig = migrateDualFFU(saved);
+    editor.loadItems(mig.items, false);
+    if (mig.migrated) editor.saveToLocal();
   } else {
     editor.loadItems(CRStudio.Templates.get('modular_cleanroom'), false);
   }

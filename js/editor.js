@@ -61,6 +61,7 @@
     this._collisionHelpers = [];
     this._labelNodes = new Map();
     this._pointerDownPos = null;
+    this._directDrag = null;
     this._lastBounds = new THREE.Box3(new THREE.Vector3(0, 0, -15), new THREE.Vector3(45, 82, 15));
 
     this._initScene();
@@ -134,7 +135,7 @@
     this.controls.update();
 
     this.transform = new THREE.TransformControls(this.camera, this.renderer.domElement);
-    this.transform.setSize(0.75);
+    this.transform.setSize(0.95);
     this.transform.setTranslationSnap(this.transSnap || null);
     this.transform.setRotationSnap(this.rotSnap ? THREE.MathUtils.degToRad(this.rotSnap) : null);
     this.scene.add(this.transform);
@@ -319,6 +320,36 @@
     };
     window.addEventListener('resize', this._onResize);
 
+    // Capture-phase pointerdown for direct click-and-drag on fan shapes (prevents OrbitControls from rotating)
+    dom.addEventListener('pointerdown', function (e) {
+      if (e.button === 0 && self.mode === 'select' && !self.transform.axis && !self.transform.dragging) {
+        self._updatePointer(e);
+        var hit = self._raycastObjects({ skipLocked: true, skipZones: true, skipTransparentPanels: true });
+        if (hit && hit.object && hit.object.userData.itemId) {
+          var hitItem = self.getItemById(hit.object.userData.itemId);
+          if (hitItem && (hitItem.kind === 'fan_120' || hitItem.kind === 'fan_80')) {
+            self.select(hitItem.id);
+            var dragPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -hitItem.y);
+            var startPt = new THREE.Vector3();
+            self.raycaster.setFromCamera(self.pointer, self.camera);
+            if (self.raycaster.ray.intersectPlane(dragPlane, startPt)) {
+              self._directDrag = {
+                itemId: hitItem.id,
+                plane: dragPlane,
+                offsetX: hitItem.x - startPt.x,
+                offsetZ: hitItem.z - startPt.z,
+                moved: false
+              };
+              self._pointerDownPos = { x: e.clientX, y: e.clientY, button: e.button };
+              self.controls.enabled = false;
+              dom.style.cursor = 'grabbing';
+              e.stopImmediatePropagation();
+            }
+          }
+        }
+      }
+    }, true);
+
     dom.addEventListener('pointerdown', function (e) {
       if (e.button === 2) {
         if (self.mode === 'wall_draw' && self.wallStart) {
@@ -336,16 +367,66 @@
     });
 
     dom.addEventListener('pointermove', function (e) {
+      if (self._directDrag) {
+        self._updatePointer(e);
+        var drag = self._directDrag;
+        var item = self.getItemById(drag.itemId);
+        if (!item) return;
+        self.raycaster.setFromCamera(self.pointer, self.camera);
+        var pt = new THREE.Vector3();
+        if (self.raycaster.ray.intersectPlane(drag.plane, pt)) {
+          var nx = self._snapVal(pt.x + drag.offsetX);
+          var nz = self._snapVal(pt.z + drag.offsetZ);
+          if (nx !== item.x || nz !== item.z) {
+            drag.moved = true;
+            item.x = nx;
+            item.z = nz;
+            var g = self.meshesById.get(item.id);
+            if (g) g.position.set(item.x, item.y, item.z);
+            self._updateSelectionBox();
+            self._status('팬 이동 중: X=' + self._fmtLen(item.x) + ' · Y=' + self._fmtLen(item.y) + ' · Z=' + self._fmtLen(item.z));
+            if (self.cb.onSelect) self.cb.onSelect(item);
+          }
+        }
+        return;
+      }
       self._handlePointerMove(e);
     });
 
+    function endDirectDrag() {
+      if (!self._directDrag) return false;
+      var drag = self._directDrag;
+      self._directDrag = null;
+      self.controls.enabled = true;
+      dom.style.cursor = 'default';
+      if (drag.moved) {
+        var item = self.getItemById(drag.itemId);
+        self._recomputeBounds();
+        self._pushHistory();
+        self._emitChange();
+        if (item) {
+          if (self.cb.onSelect) self.cb.onSelect(item);
+          self._status('"' + item.name + '" 이동 완료 (X=' + self._fmtLen(item.x) + ', Y=' + self._fmtLen(item.y) + ', Z=' + self._fmtLen(item.z) + ')');
+        }
+        return true;
+      }
+      return false;
+    }
+
     dom.addEventListener('pointerup', function (e) {
+      var didDrag = endDirectDrag();
       if (!self._pointerDownPos || e.button !== 0) return;
       var dx = e.clientX - self._pointerDownPos.x;
       var dy = e.clientY - self._pointerDownPos.y;
       self._pointerDownPos = null;
+      if (didDrag) return;
       if (dx * dx + dy * dy > 25) return; // dragged to orbit
       self._handleClick(e);
+    });
+
+    dom.addEventListener('pointercancel', function () {
+      endDirectDrag();
+      self._pointerDownPos = null;
     });
 
     dom.addEventListener('dblclick', function () {
@@ -389,6 +470,7 @@
       if (!it) return;
       if (opts.skipZones && it.kind === 'zone') return;
       if (opts.skipLocked && it.locked) return;
+      if (opts.skipTransparentPanels && CRStudio.isPanelItem(it) && (it.opacity !== undefined ? Number(it.opacity) : 1) < 0.5) return;
       targets.push(group);
     }, this);
 
@@ -409,6 +491,13 @@
       var it = this.getItemById(h.object.userData.itemId);
       return it && it.kind !== 'zone';
     }, this);
+    if (nonZone) {
+      var fanHit = filtered.find(function (h) {
+        var it = this.getItemById(h.object.userData.itemId);
+        return it && (it.kind === 'fan_120' || it.kind === 'fan_80') && (h.distance - nonZone.distance < 0.8);
+      }, this);
+      if (fanHit) return fanHit;
+    }
     return nonZone || filtered[0];
   };
 
@@ -879,6 +968,9 @@
     this._updateSelectionBox();
     if (focusCam) this.setView('focus');
     if (this.cb.onSelect) this.cb.onSelect(item);
+    if (this.mode === 'select' && (item.kind === 'fan_120' || item.kind === 'fan_80')) {
+      this._status('"' + item.name + '" 선택됨 — 팬을 그대로 끌어 이동(X/Z)하거나 화살표로 높이(Y)까지 조절할 수 있습니다.');
+    }
   };
 
   P.clearSelection = function () {
@@ -965,6 +1057,9 @@
     item.rz = round(THREE.MathUtils.radToDeg(g.rotation.z), 1);
     this._updateSelectionBox();
     if (this.cb.onSelect) this.cb.onSelect(item);
+    if (this.mode === 'select' && (item.kind === 'fan_120' || item.kind === 'fan_80')) {
+      this._status('"' + item.name + '" 선택됨 — 팬을 그대로 끌어 이동(X/Z)하거나 화살표로 높이(Y)까지 조절할 수 있습니다.');
+    }
   };
 
   /* --- Modes & Controls --- */

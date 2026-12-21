@@ -288,6 +288,16 @@
     arrow.rotation.x = Math.PI;
     arrow.position.y = -h * 0.7 - Math.max(0.6, dia * 0.1);
     group.add(arrow);
+
+    // Invisible solid hitbox spanning the exact fan body so clicking anywhere on the fan selects/drags it
+    var hitMesh = new THREE.Mesh(
+      new THREE.BoxGeometry(w, h, d),
+      new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, colorWrite: false })
+    );
+    hitMesh.castShadow = false;
+    hitMesh.receiveShadow = false;
+    hitMesh.userData.isHitbox = true;
+    group.add(hitMesh);
   }
 
   function buildFilter(item, group, clippingPlanes) {
