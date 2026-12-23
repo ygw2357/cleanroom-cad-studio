@@ -218,72 +218,72 @@
 
     /* --- 3. 센서 (벽면 부착·자유 이동 가능) --- */
     items.push(C('pm_g7', {
-      id: 's_pmg7', name: 'PM-G7 (실내 청정구역)',
+      id: 's_pmg7', name: 'PM-G7 (미세먼지 센서)',
       x: 13, y: 18, z: -11.9, sx: 4.8, sy: 1.2, sz: 3.7, rx: 90,
-      pin: 'D17', memo: 'ISO Class 8 이하 판정 주 센서'
+      pin: 'D17', memo: '실내 청정구역 · ISO Class 8 이하 판정 주 센서'
     }));
     items.push(C('ppd42ns', {
-      id: 's_ppd', name: 'PPD42NS (외부 비교)',
+      id: 's_ppd', name: 'PPD42NS (광학 먼지 센서)',
       x: -1.8, y: 20, z: 4, sx: 5.9, sy: 4.5, sz: 2.2, ry: -90,
-      pin: 'D25', memo: '외부 입자 농도 기준'
+      pin: 'D25', memo: '외부 비교 · 외부 입자 농도 기준'
     }));
     items.push(C('sdp810', {
-      id: 's_sdp', name: 'SDP810 차압 센서',
+      id: 's_sdp', name: 'SDP810 (차압 센서)',
       x: 2, y: 29, z: -11.8, sx: 3.2, sy: 2.0, sz: 1.2,
       pin: 'I2C D20/21', memo: '양압(+5~15Pa) 차압 모니터링'
     }));
     items.push(C('mq135', {
-      id: 's_mq_in', name: 'MQ-135 (실내)',
+      id: 's_mq_in', name: 'MQ-135 (유해가스 센서)',
       x: 5, y: 12, z: -11.5, sx: 3.2, sy: 2.2, sz: 2.0, rx: 90,
-      pin: 'A2', memo: '청정구역 실내 유해가스'
+      pin: 'A2', memo: '실내 · 청정구역 실내 유해가스'
     }));
     items.push(C('mq135', {
-      id: 's_mq_out', name: 'MQ-135 (외기 흡입)',
+      id: 's_mq_out', name: 'MQ-135 (유해가스 센서)',
       x: 33, y: 82.2, z: 0, sx: 3.2, sy: 2.2, sz: 2.0,
-      pin: 'A3', memo: '상단 외기 유입 가스 감지'
+      pin: 'A3', memo: '외기 흡입 · 상단 외기 유입 가스 감지'
     }));
     items.push(C('dht11', {
-      id: 's_dht_b', name: 'DHT11 #1 (B 청정구역)',
+      id: 's_dht_b', name: 'DHT11 (온습도 센서)',
       x: 19, y: 25, z: -12.3, sx: 1.6, sy: 1.2, sz: 0.6,
-      pin: 'D22', memo: '청정 구역 온습도'
+      pin: 'D22', memo: '#1 B 청정구역 온습도'
     }));
     items.push(C('dht11', {
-      id: 's_dht_a', name: 'DHT11 #2 (A 상류챔버)',
+      id: 's_dht_a', name: 'DHT11 (온습도 센서)',
       x: 20, y: 66, z: -12.3, sx: 1.6, sy: 1.2, sz: 0.6,
-      pin: 'D23', memo: '상류 챔버 온습도'
+      pin: 'D23', memo: '#2 A 상류챔버 온습도'
     }));
     items.push(C('dht11', {
-      id: 's_dht_d', name: 'DHT11 #3 (D 에어샤워)',
+      id: 's_dht_d', name: 'DHT11 (온습도 센서)',
       x: 33, y: 25, z: -12.3, sx: 1.6, sy: 1.2, sz: 0.6,
-      pin: 'D24', memo: '에어샤워실 온습도'
+      pin: 'D24', memo: '#3 D 에어샤워실 온습도'
     }));
     items.push(C('sht31', {
-      id: 's_sht', name: 'SHT31 정밀 온습도',
+      id: 's_sht', name: 'SHT31 (정밀 온습도 센서)',
       x: 13, y: 27, z: -12.4, sx: 1.8, sy: 1.5, sz: 0.4,
       pin: 'I2C 0x44', memo: '항온·항습 제어 기준 (22~23°C, 40~45%RH)'
     }));
     items.push(C('bh1750', {
-      id: 's_bh', name: 'BH1750 조도 센서',
+      id: 's_bh', name: 'BH1750 (조도 센서)',
       x: 23, y: 20, z: -12.4, sx: 1.8, sy: 1.4, sz: 0.4,
       pin: 'I2C 0x23', memo: '청정실 내부 조도'
     }));
     items.push(C('ntc10k', {
-      id: 's_ntc1', name: 'NTC10k (제습부)',
+      id: 's_ntc1', name: 'NTC 10k (온도 센서)',
       x: 11, y: 60.5, z: -3.5, sx: 0.6, sy: 2.5, sz: 0.6,
-      pin: 'A0', memo: '냉각 블록 온도 감시'
+      pin: 'A0', memo: '제습부 · 냉각 블록 온도 감시'
     }));
     items.push(C('hcsr04', {
-      id: 's_us', name: 'HC-SR04 초음파 (에어샤워)',
+      id: 's_us', name: 'HC-SR04 (초음파 센서)',
       x: 33, y: 28, z: -11.9, sx: 4.5, sy: 2.0, sz: 1.5,
-      pin: 'D34/35', memo: '출입자/시편 진입 감지'
+      pin: 'D34/35', memo: '에어샤워 · 출입자/시편 진입 감지'
     }));
     items.push(C('rc522', {
-      id: 's_rfid', name: 'RC522 RFID 리더',
+      id: 's_rfid', name: 'RC522 (RFID 출입 센서)',
       x: 40.5, y: 18, z: 9, sx: 6.0, sy: 4.0, sz: 0.4, ry: 90,
       pin: 'Pi SPI', memo: '외부 출입 인증 리더기'
     }));
     items.push(C('ov5647', {
-      id: 's_cam', name: 'OV5647 내부 카메라',
+      id: 's_cam', name: 'OV5647 (카메라 센서)',
       x: 13, y: 31, z: -12.1, sx: 2.5, sy: 2.4, sz: 0.9,
       pin: 'Pi CSI', memo: '청정 구역 내부 영상 모니터링'
     }));
@@ -354,10 +354,10 @@
     items.push(C('fan_120', { id: 'cw_fan_2', name: 'FFU 팬 #2 (12×12cm)', x: 18, y: 21.5, z: 0, sx: 12, sy: 2.5, sz: 12, pin: 'D12 PWM' }));
     items.push(C('hepa_filter', { id: 'cw_hepa', name: 'HEPA H11 필터', x: 12, y: 18.6, z: 0, sx: 22, sy: 2.0, sz: 18 }));
 
-    items.push(C('pm_g7', { id: 'cw_pm', name: 'PM-G7 미세먼지', x: 8, y: 10, z: -8.9, rx: 90, pin: 'D17' }));
-    items.push(C('sht31', { id: 'cw_sht', name: 'SHT31 온습도', x: 15, y: 12, z: -9.4, pin: 'I2C 0x44' }));
-    items.push(C('sdp810', { id: 'cw_sdp', name: 'SDP810 차압', x: 4, y: 14, z: -9.0, pin: 'I2C D20/21' }));
-    items.push(C('bh1750', { id: 'cw_bh', name: 'BH1750 조도', x: 19, y: 10, z: -9.4, pin: 'I2C 0x23' }));
+    items.push(C('pm_g7', { id: 'cw_pm', name: 'PM-G7 (미세먼지 센서)', x: 8, y: 10, z: -8.9, rx: 90, pin: 'D17' }));
+    items.push(C('sht31', { id: 'cw_sht', name: 'SHT31 (정밀 온습도 센서)', x: 15, y: 12, z: -9.4, pin: 'I2C 0x44' }));
+    items.push(C('sdp810', { id: 'cw_sdp', name: 'SDP810 (차압 센서)', x: 4, y: 14, z: -9.0, pin: 'I2C D20/21' }));
+    items.push(C('bh1750', { id: 'cw_bh', name: 'BH1750 (조도 센서)', x: 19, y: 10, z: -9.4, pin: 'I2C 0x23' }));
     items.push(C('arduino_mega', { id: 'cw_mega', name: 'Arduino Mega 2560', x: 34, y: 1, z: 0 }));
     items.push(C('rpi4', { id: 'cw_pi', name: 'Raspberry Pi 4', x: 34, y: 1.2, z: -7 }));
     return items;
@@ -374,11 +374,55 @@
     ];
   }
 
+  CRStudio.isNonSensorAccessoryName = function (name) {
+    return /받침|포트|뒷벽 팔|보정 자리|가림판|기둥|구리선 2|은박지 조각 2|은박지 띠/.test(String(name || ''));
+  };
+
+  CRStudio.formatSensorDisplayName = function (name, kind, partOrMemo) {
+    var raw = String(name || '').trim();
+    if (/(?:센서|리더|카메라)\)$/.test(raw)) return raw;
+
+    if (/aht20\s*\+\s*bmp280/i.test(raw)) return 'AHT20+BMP280 (온습도·기압 센서)';
+    if (/^dht11\b/i.test(raw)) return 'DHT11 (온습도 센서)';
+    if (/^sht31\b/i.test(raw)) return 'SHT31 (정밀 온습도 센서)';
+    if (/^pm-?g7\b/i.test(raw)) return 'PM-G7 (미세먼지 센서)';
+    if (/^ppd42ns\b/i.test(raw)) return 'PPD42NS (광학 먼지 센서)';
+    if (/^sdp810\b/i.test(raw)) return 'SDP810 (차압 센서)';
+    if (/^mq-?135\b/i.test(raw)) return 'MQ-135 (유해가스 센서)';
+    if (/^ntc\s*10k/i.test(raw)) return 'NTC 10k (온도 센서)';
+    if (/^ntc\b/i.test(raw)) return 'NTC (온도 센서)';
+    if (/^bh1750\b/i.test(raw)) return 'BH1750 (조도 센서)';
+    if (/^hc-?sr04\b/i.test(raw)) return 'HC-SR04 (초음파 센서)';
+    if (/rc522.*#2|#2.*rc522/i.test(raw)) return 'RC522 #2 (RFID 출입 센서)';
+    if (/rc522/i.test(raw)) return 'RC522 (RFID 출입 센서)';
+    if (/리드\s*스위치/.test(raw)) return '리드 스위치 (문 닫힘 센서)';
+    if (/은박지\s*조각\s*1/.test(raw)) return '은박지 접점 (문 닫힘 센서)';
+    if (/맨\s*구리선\s*1/.test(raw)) return '구리선 전극 (누수 감지 센서)';
+    if (/ov5647|카메라\s*보드/i.test(raw)) return 'OV5647 (카메라 센서)';
+
+    if (kind === 'dht11') return 'DHT11 (온습도 센서)';
+    if (kind === 'sht31') return 'SHT31 (정밀 온습도 센서)';
+    if (kind === 'pm_g7') return 'PM-G7 (미세먼지 센서)';
+    if (kind === 'ppd42ns') return 'PPD42NS (광학 먼지 센서)';
+    if (kind === 'sdp810') return 'SDP810 (차압 센서)';
+    if (kind === 'mq135') return 'MQ-135 (유해가스 센서)';
+    if (kind === 'ntc10k') return 'NTC 10k (온도 센서)';
+    if (kind === 'bh1750') return 'BH1750 (조도 센서)';
+    if (kind === 'hcsr04') return 'HC-SR04 (초음파 센서)';
+    if (kind === 'rc522') return 'RC522 (RFID 출입 센서)';
+    if (kind === 'reed_sw') return '리드 스위치 (문 닫힘 센서)';
+    if (kind === 'ov5647') return 'OV5647 (카메라 센서)';
+    return raw;
+  };
+
   function guessCategoryFromLegacy(obj) {
     var part = (obj.part || '');
     var name = (obj.name || '');
     if (obj.type === 'zone') return 'zone';
-    if (/^S\d+\s|^18(?:-2)?\s/.test(part) && !/받침대|포트/.test(name)) return 'sensor';
+    if (/^S\d+\s|^18(?:-2)?\s/.test(part)) {
+      if (CRStudio.isNonSensorAccessoryName(name)) return 'structure';
+      return 'sensor';
+    }
     if (/^22\s/.test(part) && /카메라/.test(name)) return 'sensor';
     if (/^23\s|^24\s|^27\s|^2\s|^6\s|^30\s/.test(part)) return 'control';
     if (/^26\s/.test(part)) return 'actuator';
@@ -413,7 +457,10 @@
   }
 
   function guessPinFromPart(part) {
-    var m = (part || '').match(/(?:서보\s*|메가\s*)?(D\d+|A\d+|I2C)/);
+    var s = part || '';
+    var m = s.match(/(?:메가|서보|파이)[^)]*?\b(D\d+|A\d+|I2C)\b/);
+    if (m) return m[1];
+    m = s.match(/(?:^|[^A-Za-z0-9])(D\d+|A\d+|I2C)\b/);
     return m ? m[1] : '';
   }
 
@@ -537,11 +584,19 @@
       var isZone = o.type === 'zone';
       var isFov = (o.name || '').indexOf('촬영 범위') !== -1;
       var pin = guessPinFromPart(o.part);
+      var rawName = o.name || ('부품 ' + (idx + 1));
+      var displayName = (cat === 'sensor')
+        ? CRStudio.formatSensorDisplayName(rawName, guessKindFromLegacy(o), o.part)
+        : rawName;
+      var memoParts = [];
+      if (displayName !== rawName) memoParts.push(rawName);
+      if (o.dim) memoParts.push(o.dim);
+      if (o.part) memoParts.push(o.part);
       out.push({
         id: o.id || ('v42_' + idx),
         kind: 'v35_prim',
         shapeType: o.type || 'box',
-        name: o.name || ('부품 ' + (idx + 1)),
+        name: displayName,
         category: isZone ? 'zone' : cat,
         part: o.part || '',
         x: Number(o.x) || 0,
@@ -558,7 +613,7 @@
         color: o.color || '#868e96',
         opacity: o.op !== undefined ? Number(o.op) : (isZone ? 0.14 : 1),
         pin: pin,
-        memo: o.dim ? (o.dim + (o.part ? ' · ' + o.part : '')) : (o.part || ''),
+        memo: memoParts.join(' · '),
         supportsCutouts: false,
         ignoreHit: isZone || isFov,
         visible: !isHidden,

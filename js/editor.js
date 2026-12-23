@@ -25,7 +25,7 @@
     this.transSnap = 0.5;   // cm
     this.rotSnap = 15;      // deg
     this.unit = 'cm';
-    this.labelMode = 'selected';
+    this.labelMode = 'sensors';
     this.zoneDimVisible = true;
     this.theme = 'light';
     this.projection = 'persp';
@@ -815,6 +815,22 @@
 
   /* --- Data / History Management --- */
 
+  P._normalizeItemForSensorDisplay = function (it) {
+    if (!it) return;
+    if (it.category === 'sensor' && CRStudio.isNonSensorAccessoryName && CRStudio.isNonSensorAccessoryName(it.name)) {
+      it.category = 'structure';
+      return;
+    }
+    if (it.category === 'sensor') {
+      if (/ppd42ns/i.test(it.name || '') && it.pin === 'D42') {
+        it.pin = 'D25';
+      }
+      if (CRStudio.formatSensorDisplayName) {
+        it.name = CRStudio.formatSensorDisplayName(it.name, it.kind, it.part || it.memo);
+      }
+    }
+  };
+
   P.loadItems = function (items, keepHistory) {
     this.clearCollisionHighlight();
     this.transform.detach();
@@ -829,6 +845,7 @@
 
     this.items = cloneItems(items);
     this.items.forEach(function (it) {
+      this._normalizeItemForSensorDisplay(it);
       var g = CRStudio.Geometry.buildObject3D(it, this.clipPlanes);
       this.meshesById.set(it.id, g);
       this.designRoot.add(g);
@@ -937,6 +954,7 @@
   };
 
   P.addItem = function (item) {
+    this._normalizeItemForSensorDisplay(item);
     this.items.push(item);
     var g = CRStudio.Geometry.buildObject3D(item, this.clipPlanes);
     this.meshesById.set(item.id, g);
@@ -1637,7 +1655,7 @@
       if (it.visible === false || it.kind === 'zone' || it.ignoreHit) return;
       var show = false;
       if (this.labelMode === 'all') show = true;
-      else if (this.labelMode === 'sensors') show = (it.category === 'sensor' || it.kind === 'fan_120');
+      else if (this.labelMode === 'sensors') show = (it.category === 'sensor');
       else if (this.labelMode === 'selected') show = (it.id === this.selectedId);
       if (!show) return;
 
@@ -1645,7 +1663,23 @@
       el.className = 'lbl-pill' + (it.id === this.selectedId ? ' sel' : '');
       var catMeta = CRStudio.CATEGORY_META[it.category];
       el.style.borderColor = it.color || (catMeta ? catMeta.color : '#38bdf8');
-      el.textContent = it.pin ? (it.name + ' [' + it.pin + ']') : it.name;
+      if (it.category === 'sensor') {
+        var idxParen = (it.name || '').indexOf(' (');
+        if (idxParen > 0) {
+          var modelEl = document.createElement('strong');
+          modelEl.textContent = it.name.slice(0, idxParen);
+          var kindEl = document.createElement('span');
+          kindEl.className = 'lbl-kind';
+          kindEl.textContent = it.name.slice(idxParen);
+          el.appendChild(modelEl);
+          el.appendChild(kindEl);
+        } else {
+          el.textContent = it.name;
+        }
+        el.title = (it.pin ? '[' + it.pin + '] ' : '') + (it.memo || it.name);
+      } else {
+        el.textContent = it.pin ? (it.name + ' [' + it.pin + ']') : it.name;
+      }
       el.addEventListener('click', function (ev) {
         ev.stopPropagation();
         self.select(it.id);
@@ -1677,6 +1711,7 @@
     }
 
     if (this.labelMode === 'off') return;
+    var placed = [];
     this._labelNodes.forEach(function (el, id) {
       var g = this.meshesById.get(id);
       if (!g || !g.visible) { el.style.display = 'none'; return; }
@@ -1688,9 +1723,22 @@
       if (v.z > 1 || v.z < -1) { el.style.display = 'none'; return; }
       var sx = (v.x * 0.5 + 0.5) * w;
       var sy = (-v.y * 0.5 + 0.5) * h;
-      el.style.display = 'block';
-      el.style.transform = 'translate(-50%, -100%) translate(' + Math.round(sx) + 'px,' + Math.round(sy) + 'px)';
+      placed.push({ el: el, sx: sx, sy: sy });
     }, this);
+
+    placed.sort(function (a, b) { return a.sy - b.sy; });
+    for (var j = 1; j < placed.length; j++) {
+      for (var k = 0; k < j; k++) {
+        if (Math.abs(placed[j].sx - placed[k].sx) < 118 && Math.abs(placed[j].sy - placed[k].sy) < 22) {
+          placed[j].sy = placed[k].sy + 22;
+        }
+      }
+    }
+    for (var m = 0; m < placed.length; m++) {
+      var p = placed[m];
+      p.el.style.display = 'block';
+      p.el.style.transform = 'translate(-50%, -100%) translate(' + Math.round(p.sx) + 'px,' + Math.round(p.sy) + 'px)';
+    }
   };
 
   P._emitChange = function () {

@@ -154,6 +154,8 @@ body.ws-bom { --hdr-h: 44px; }
   pointer-events: auto; cursor: pointer;
 }
 .lbl-pill.sel { background: var(--accent); color: #fff; }
+.lbl-pill strong { font-weight: 700; }
+.lbl-pill .lbl-kind { font-weight: 500; opacity: 0.88; }
 .dim-pill {
   position: absolute; left: 0; top: 0;
   padding: 1px 6px; border-radius: 5px;
