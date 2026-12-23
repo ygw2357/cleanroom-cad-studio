@@ -817,11 +817,14 @@
 
   P._normalizeItemForSensorDisplay = function (it) {
     if (!it) return;
-    if (it.category === 'sensor' && CRStudio.isNonSensorAccessoryName && CRStudio.isNonSensorAccessoryName(it.name)) {
-      it.category = 'structure';
+    if (CRStudio.isNonSensorAccessoryName && CRStudio.isNonSensorAccessoryName(it.name)) {
+      if (it.category === 'sensor') it.category = 'structure';
       return;
     }
-    if (it.category === 'sensor') {
+    var looksLikeSensor = it.category === 'sensor' ||
+      /^(?:dht11|sht31|aht20\s*\+\s*bmp280|pm-?g7|ppd42ns|sdp810|mq-?135|bh1750|hc-?sr04|rfid\s*rc522|rc522)\b/i.test(it.name || '');
+    if (looksLikeSensor) {
+      it.category = 'sensor';
       if (/ppd42ns/i.test(it.name || '') && it.pin === 'D42') {
         it.pin = 'D25';
       }
@@ -859,6 +862,7 @@
     if (!keepHistory) {
       this.history = [cloneItems(this.items)];
       this.historyIdx = 0;
+      this.saveToLocal();
     }
     this._emitChange();
     if (this.cb.onSelect) this.cb.onSelect(null);
@@ -1696,6 +1700,7 @@
     var box = new THREE.Box3();
 
     if (this.zoneDimVisible) {
+      var dimPlaced = [];
       for (var i = 0; i < this._dimLineEntries.length; i++) {
         var entry = this._dimLineEntries[i];
         v.copy(entry.pos).project(this.camera);
@@ -1705,8 +1710,20 @@
         }
         var dx = (v.x * 0.5 + 0.5) * w;
         var dy = (-v.y * 0.5 + 0.5) * h;
-        entry.el.style.display = 'block';
-        entry.el.style.transform = 'translate(-50%, -50%) translate(' + Math.round(dx) + 'px,' + Math.round(dy) + 'px)';
+        dimPlaced.push({ el: entry.el, dx: dx, dy: dy });
+      }
+      dimPlaced.sort(function (a, b) { return a.dy - b.dy; });
+      for (var d1 = 1; d1 < dimPlaced.length; d1++) {
+        for (var d0 = 0; d0 < d1; d0++) {
+          if (Math.abs(dimPlaced[d1].dx - dimPlaced[d0].dx) < 92 && Math.abs(dimPlaced[d1].dy - dimPlaced[d0].dy) < 22) {
+            dimPlaced[d1].dy = dimPlaced[d0].dy + 22;
+          }
+        }
+      }
+      for (var di = 0; di < dimPlaced.length; di++) {
+        var dp = dimPlaced[di];
+        dp.el.style.display = 'block';
+        dp.el.style.transform = 'translate(-50%, -50%) translate(' + Math.round(dp.dx) + 'px,' + Math.round(dp.dy) + 'px)';
       }
     }
 
