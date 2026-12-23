@@ -27,9 +27,10 @@
     this.unit = 'cm';
     this.labelMode = 'selected';
     this.zoneDimVisible = true;
-    this.theme = 'dark';
+    this.theme = 'light';
     this.projection = 'persp';
     this.airflowVisible = false;
+    this._sessionHiddenIds = new Set();
 
     this.wallCfg = {
       elevation: 0,
@@ -79,7 +80,7 @@
     var h = this.container.clientHeight || window.innerHeight;
 
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color('#0f141b');
+    this.scene.background = new THREE.Color('#f2f6fb');
 
     this.renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -108,7 +109,7 @@
     ];
 
     // Lighting
-    this.hemiLight = new THREE.HemisphereLight('#f0f6ff', '#2a3342', 0.85);
+    this.hemiLight = new THREE.HemisphereLight('#ffffff', '#b8cde0', 1.05);
     this.scene.add(this.hemiLight);
 
     this.keyLight = new THREE.DirectionalLight('#ffffff', 0.95);
@@ -175,20 +176,48 @@
     this.pointer = new THREE.Vector2();
   };
 
-  P._initHelpers = function () {
-    // Dual-level grid (1cm minor, 10cm major)
-    this.gridMinor = new THREE.GridHelper(160, 160, '#27313f', '#1a222d');
+  P._buildGrid = function (isLight) {
+    if (this.gridMinor) {
+      this.scene.remove(this.gridMinor);
+      this.gridMinor.geometry.dispose();
+    }
+    if (this.gridMajor) {
+      this.scene.remove(this.gridMajor);
+      this.gridMajor.geometry.dispose();
+    }
+    if (this.wpBorder) {
+      this.scene.remove(this.wpBorder);
+      this.wpBorder.geometry.dispose();
+      this.wpBorder.material.dispose();
+    }
+    this.gridMinor = new THREE.GridHelper(160, 160, isLight ? '#cce4f7' : '#27313f', isLight ? '#dfeefb' : '#1a222d');
     this.gridMinor.position.set(25, -0.02, 0);
     this.scene.add(this.gridMinor);
 
-    this.gridMajor = new THREE.GridHelper(160, 16, '#39475c', '#2b3647');
+    this.gridMajor = new THREE.GridHelper(160, 16, isLight ? '#5bb3f0' : '#39475c', isLight ? '#96cdf6' : '#2b3647');
     this.gridMajor.position.set(25, -0.01, 0);
     this.scene.add(this.gridMajor);
+
+    var bx0 = -55, bx1 = 105, bz0 = -80, bz1 = 80;
+    var bGeo = new THREE.BufferGeometry().setFromPoints([
+      new THREE.Vector3(bx0, 0.01, bz0),
+      new THREE.Vector3(bx1, 0.01, bz0),
+      new THREE.Vector3(bx1, 0.01, bz1),
+      new THREE.Vector3(bx0, 0.01, bz1)
+    ]);
+    var bMat = new THREE.LineBasicMaterial({ color: isLight ? '#3b9ae1' : '#39475c' });
+    this.wpBorder = new THREE.LineLoop(bGeo, bMat);
+    this.scene.add(this.wpBorder);
+  };
+
+  P._initHelpers = function () {
+    // Tinkercad-style Workplane dual-level grid (1cm minor, 10cm major)
+    this._buildGrid(this.theme === 'light');
 
     // Subtle ground receiver plane for shadows
     var ground = new THREE.Mesh(
       new THREE.PlaneGeometry(300, 300),
-      new THREE.ShadowMaterial({ opacity: 0.25 })
+      new THREE.ShadowMaterial({ opacity: 0.14 })
     );
     ground.rotation.x = -Math.PI / 2;
     ground.position.set(25, -0.03, 0);
@@ -1260,18 +1289,62 @@
   P.setTheme = function (theme) {
     this.theme = theme === 'light' ? 'light' : 'dark';
     var isLight = this.theme === 'light';
-    this.scene.background = new THREE.Color(isLight ? '#eef2f7' : '#0f141b');
-    this.scene.remove(this.gridMinor);
-    this.scene.remove(this.gridMajor);
-    this.gridMinor.geometry.dispose();
-    this.gridMajor.geometry.dispose();
-    this.gridMinor = new THREE.GridHelper(160, 160, isLight ? '#cfd8e3' : '#27313f', isLight ? '#dde5ee' : '#1a222d');
-    this.gridMinor.position.set(25, -0.02, 0);
-    this.scene.add(this.gridMinor);
-    this.gridMajor = new THREE.GridHelper(160, 16, isLight ? '#9fb0c4' : '#39475c', isLight ? '#b7c5d5' : '#2b3647');
-    this.gridMajor.position.set(25, -0.01, 0);
-    this.scene.add(this.gridMajor);
+    this.scene.background = new THREE.Color(isLight ? '#f2f6fb' : '#0f141b');
+    this._buildGrid(isLight);
+    this.hemiLight.groundColor.set(isLight ? '#b8cde0' : '#2a3342');
     this.hemiLight.intensity = isLight ? 1.05 : 0.85;
+  };
+
+  P.zoomStep = function (factor) {
+    if (this.projection === 'ortho') {
+      this.orthoCam.zoom = Math.max(0.25, Math.min(6, this.orthoCam.zoom / factor));
+      this.orthoCam.updateProjectionMatrix();
+      this.controls.update();
+      return;
+    }
+    var offset = this.camera.position.clone().sub(this.controls.target);
+    var nextLen = Math.max(10, Math.min(450, offset.length() * factor));
+    offset.setLength(nextLen);
+    this.camera.position.copy(this.controls.target).add(offset);
+    this.controls.update();
+  };
+
+  P.hideSelected = function () {
+    if (!this.selectedId) return;
+    var id = this.selectedId;
+    var it = this.getItemById(id);
+    if (!it) return;
+    this._sessionHiddenIds.add(id);
+    this.updateItem(id, { visible: false }, { rebuild: false, recordHistory: true });
+    this.clearSelection();
+    this._status('"' + it.name + '" 숨김 완료 (모두 표시로 복구 가능)');
+  };
+
+  P.showAllUserHidden = function () {
+    var count = 0;
+    this.items.forEach(function (it) {
+      var isExhibition = (it.part || '').indexOf('30 전시 배치') === 0;
+      if (it.visible === false && (this._sessionHiddenIds.has(it.id) || !isExhibition)) {
+        it.visible = true;
+        var g = this.meshesById.get(it.id);
+        if (g) g.visible = true;
+        count++;
+      }
+    }, this);
+    this._sessionHiddenIds.clear();
+    if (count > 0) {
+      this._recomputeBounds();
+      this._rebuildLabels();
+      this._pushHistory();
+      this._emitChange();
+      this._status(count + '개 숨김 항목을 다시 표시했습니다.');
+    } else {
+      this._status('다시 표시할 숨김 항목이 없습니다. (전시 배치는 구조 목록에서 켜기 가능)');
+    }
+  };
+
+  P.resize = function () {
+    if (this._onResize) this._onResize();
   };
 
   P.runCollisionCheck = function (tolerance) {

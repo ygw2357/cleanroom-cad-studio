@@ -1,0 +1,598 @@
+/* 클린룸 하드웨어 CAD 스튜디오 — 회로 배선 전용 부품(카탈로그 22종 한정) SVG 정의 및 배선 가이드 */
+(function (global) {
+  'use strict';
+
+  var CRStudio = global.CRStudio = global.CRStudio || {};
+  var CP = CRStudio.CircuitParts = {};
+
+  CP.WIRE_COLORS = [
+    { id: 'red',    label: '빨강 (5V 전원)',  hex: '#e03131' },
+    { id: 'black',  label: '검정 (GND)',      hex: '#212529' },
+    { id: 'blue',   label: '파랑 (12V 전원)', hex: '#1971c2' },
+    { id: 'purple', label: '보라 (3.3V 전원)',hex: '#7048e8' },
+    { id: 'green',  label: '초록 (신호/SDA)', hex: '#2f9e44' },
+    { id: 'orange', label: '주황 (신호/PWM)', hex: '#e8590c' },
+    { id: 'yellow', label: '노랑 (SCL/클럭)', hex: '#f08c00' },
+    { id: 'cyan',   label: '청록 (UART/통신)',hex: '#0c8599' }
+  ];
+
+  // Exact 22 electronic/actuator items from CRStudio.CATALOG (no generic Tinkercad toys)
+  CP.ORDER = [
+    // 제어 보드 · 모듈 (4)
+    'arduino_mega', 'arduino_uno', 'rpi4', 'mosfet_hw532',
+    // 센서 (12)
+    'pm_g7', 'ppd42ns', 'sdp810', 'mq135', 'dht11', 'sht31',
+    'ntc10k', 'bh1750', 'hcsr04', 'rc522', 'reed_sw', 'ov5647',
+    // 공조 · 구동 (6)
+    'fan_120', 'fan_80', 'peltier_kit', 'humidifier', 'servo_sg90', 'rgb_led'
+  ];
+
+  function pinColor(role) {
+    if (role === 'power_5v')  return '#e03131';
+    if (role === 'power_12v') return '#1971c2';
+    if (role === 'power_3v3') return '#7048e8';
+    if (role === 'gnd')       return '#212529';
+    if (role === 'pwm')       return '#e8590c';
+    if (role === 'i2c_sda')   return '#2f9e44';
+    if (role === 'i2c_scl')   return '#f08c00';
+    if (role === 'spi')       return '#0c8599';
+    if (role === 'uart_rx' || role === 'uart_tx') return '#0b7285';
+    if (role === 'analog')    return '#ae3ec9';
+    if (role === 'csi')       return '#495057';
+    if (role === 'load_out')  return '#1864ab';
+    return '#5c7cfa';
+  }
+  CP.pinColor = pinColor;
+
+  function megaPins() {
+    var topLabels = [
+      ['D2','digital','5V','GPIO/INT'], ['D3','pwm','5V','PWM (제습)'], ['D5','pwm','5V','PWM (재가열)'],
+      ['D6','pwm','5V','PWM (가습팬)'], ['D11','pwm','5V','PWM (FFU#1)'], ['D12','pwm','5V','PWM (FFU#2)'],
+      ['D17(RX2)','uart_rx','5V','Serial2 RX'], ['D18','digital','5V','TACH1/INT'], ['D19','digital','5V','TACH2/INT'],
+      ['D20(SDA)','i2c_sda','5V','I2C SDA'], ['D21(SCL)','i2c_scl','5V','I2C SCL'],
+      ['D22','digital','5V','GPIO'], ['D23','digital','5V','GPIO'], ['D24','digital','5V','GPIO'], ['D25','digital','5V','GPIO']
+    ];
+    var botLabels = [
+      ['3V3','power_3v3','3.3V','전원 출력'], ['5V_1','power_5v','5V','전원 출력'], ['5V_2','power_5v','5V','전원 출력'],
+      ['GND_1','gnd','0V','접지'], ['GND_2','gnd','0V','접지'], ['GND_3','gnd','0V','접지'], ['VIN','power_12v','7~12V','외부 전원'],
+      ['A0','analog','5V','ADC0'], ['A1','analog','5V','ADC1'], ['A2','analog','5V','ADC2'], ['A3','analog','5V','ADC3'], ['A4','analog','5V','ADC4']
+    ];
+    var rightLabels = [
+      ['D26','digital','5V','서보'], ['D27','digital','5V','서보'], ['D28','digital','5V','서보'],
+      ['D32','digital','5V','리드/LED'], ['D34','digital','5V','초음파 TRIG'], ['D35','digital','5V','초음파 ECHO'],
+      ['D41','pwm','5V','RGB R'], ['D42','pwm','5V','RGB G'], ['D43','pwm','5V','RGB B']
+    ];
+    var pins = [];
+    topLabels.forEach(function (d, i) {
+      pins.push({ id: d[0], label: d[0], x: 32 + i * 16.5, y: 12, role: d[1], voltage: d[2], protocol: d[3], side: 'top' });
+    });
+    botLabels.forEach(function (d, i) {
+      pins.push({ id: d[0], label: d[0], x: 32 + i * 18.5, y: 158, role: d[1], voltage: d[2], protocol: d[3], side: 'bottom' });
+    });
+    rightLabels.forEach(function (d, i) {
+      pins.push({ id: d[0], label: d[0], x: 288, y: 24 + i * 15, role: d[1], voltage: d[2], protocol: d[3], side: 'right' });
+    });
+    return pins;
+  }
+
+  CP.DEFS = {
+    arduino_mega: {
+      kind: 'arduino_mega', name: 'Arduino Mega 2560', shortName: 'Mega 2560', category: 'control', badge: '5V · 54 IO',
+      w: 300, h: 170,
+      pins: megaPins(),
+      svg: function () {
+        return '<rect x="8" y="8" width="284" height="154" rx="8" fill="#00878f" stroke="#005b60" stroke-width="2"/>' +
+          '<rect x="-2" y="34" width="28" height="34" rx="3" fill="#cfd6dd" stroke="#7d8894" stroke-width="1.5"/>' +
+          '<rect x="2" y="108" width="32" height="24" rx="3" fill="#2b303a" stroke="#111" stroke-width="1.5"/>' +
+          '<rect x="26" y="7" width="246" height="12" rx="2" fill="#1e242c"/>' +
+          '<rect x="26" y="151" width="222" height="12" rx="2" fill="#1e242c"/>' +
+          '<rect x="281" y="18" width="12" height="134" rx="2" fill="#1e242c"/>' +
+          '<rect x="118" y="64" width="44" height="44" rx="4" fill="#22272f" stroke="#495057" stroke-width="1.5"/>' +
+          '<text x="140" y="90" text-anchor="middle" font-size="8" fill="#b8c2cc" font-family="monospace">ATmega</text>' +
+          '<text x="140" y="100" text-anchor="middle" font-size="7" fill="#8f9aa6" font-family="monospace">2560</text>' +
+          '<text x="72" y="54" font-size="11" font-weight="700" fill="#ffffff">ARDUINO</text>' +
+          '<text x="72" y="67" font-size="9" font-weight="700" fill="#d0f4f7">MEGA 2560</text>' +
+          '<circle cx="222" cy="52" r="5" fill="#e03131" stroke="#fff" stroke-width="1"/>' +
+          '<text x="222" y="65" text-anchor="middle" font-size="6.5" fill="#e3fafc">RST</text>' +
+          '<circle cx="204" cy="116" r="3" fill="#69db7c"/>' +
+          '<circle cx="216" cy="116" r="3" fill="#ffd43b"/>';
+      }
+    },
+    arduino_uno: {
+      kind: 'arduino_uno', name: 'Arduino Uno R3', shortName: 'Uno R3', category: 'control', badge: '5V · 14 IO',
+      w: 220, h: 152,
+      pins: [
+        { id:'D3',  label:'D3',  x:72,  y:12, role:'pwm', voltage:'5V', protocol:'PWM', side:'top' },
+        { id:'D5',  label:'D5',  x:94,  y:12, role:'pwm', voltage:'5V', protocol:'PWM', side:'top' },
+        { id:'D6',  label:'D6',  x:116, y:12, role:'pwm', voltage:'5V', protocol:'PWM', side:'top' },
+        { id:'D9',  label:'D9',  x:138, y:12, role:'pwm', voltage:'5V', protocol:'PWM', side:'top' },
+        { id:'D10', label:'D10', x:160, y:12, role:'pwm', voltage:'5V', protocol:'PWM', side:'top' },
+        { id:'D11', label:'D11', x:182, y:12, role:'pwm', voltage:'5V', protocol:'PWM', side:'top' },
+        { id:'3V3', label:'3V3', x:46,  y:140, role:'power_3v3', voltage:'3.3V', protocol:'전원 출력', side:'bottom' },
+        { id:'5V',  label:'5V',  x:68,  y:140, role:'power_5v',  voltage:'5V',   protocol:'전원 출력', side:'bottom' },
+        { id:'GND_1',label:'GND',x:90,  y:140, role:'gnd', voltage:'0V', protocol:'접지', side:'bottom' },
+        { id:'GND_2',label:'GND2',x:112,y:140, role:'gnd', voltage:'0V', protocol:'접지', side:'bottom' },
+        { id:'VIN', label:'VIN', x:134, y:140, role:'power_12v', voltage:'7~12V', protocol:'외부 전원', side:'bottom' },
+        { id:'A0',  label:'A0',  x:156, y:140, role:'analog', voltage:'5V', protocol:'ADC0', side:'bottom' },
+        { id:'A1',  label:'A1',  x:174, y:140, role:'analog', voltage:'5V', protocol:'ADC1', side:'bottom' },
+        { id:'A4(SDA)',label:'SDA',x:192,y:140,role:'i2c_sda', voltage:'5V', protocol:'I2C SDA', side:'bottom' },
+        { id:'A5(SCL)',label:'SCL',x:208,y:140,role:'i2c_scl', voltage:'5V', protocol:'I2C SCL', side:'bottom' }
+      ],
+      svg: function () {
+        return '<rect x="8" y="8" width="204" height="136" rx="8" fill="#00979c" stroke="#006064" stroke-width="2"/>' +
+          '<rect x="-2" y="28" width="26" height="32" rx="3" fill="#cfd6dd" stroke="#7d8894" stroke-width="1.5"/>' +
+          '<rect x="2" y="96" width="30" height="22" rx="3" fill="#2b303a"/>' +
+          '<rect x="58" y="7" width="138" height="12" rx="2" fill="#1e242c"/>' +
+          '<rect x="34" y="133" width="180" height="12" rx="2" fill="#1e242c"/>' +
+          '<rect x="92" y="88" width="90" height="26" rx="2" fill="#22272f" stroke="#495057"/>' +
+          '<text x="137" y="104" text-anchor="middle" font-size="7.5" fill="#b8c2cc" font-family="monospace">ATmega328P</text>' +
+          '<text x="64" y="54" font-size="11" font-weight="700" fill="#fff">ARDUINO UNO</text>';
+      }
+    },
+    rpi4: {
+      kind: 'rpi4', name: 'Raspberry Pi 4 (4GB)', shortName: 'RPi 4', category: 'control', badge: 'GPIO 3.3V',
+      w: 240, h: 158,
+      pins: [
+        { id:'3V3',       label:'3V3',  x:26,  y:12, role:'power_3v3', voltage:'3.3V', protocol:'3.3V 전원', maxV:3.3, side:'top' },
+        { id:'5V',        label:'5V',   x:46,  y:12, role:'power_5v',  voltage:'5V',   protocol:'5V 전원',   side:'top' },
+        { id:'GND_1',     label:'GND1', x:66,  y:12, role:'gnd',       voltage:'0V',   protocol:'접지',      side:'top' },
+        { id:'GND_2',     label:'GND2', x:86,  y:12, role:'gnd',       voltage:'0V',   protocol:'접지',      side:'top' },
+        { id:'GPIO2(SDA)',label:'SDA',  x:106, y:12, role:'i2c_sda',   voltage:'3.3V', protocol:'I2C1 SDA',  maxV:3.3, side:'top' },
+        { id:'GPIO3(SCL)',label:'SCL',  x:126, y:12, role:'i2c_scl',   voltage:'3.3V', protocol:'I2C1 SCL',  maxV:3.3, side:'top' },
+        { id:'GPIO10(MOSI)',label:'MOSI',x:146,y:12, role:'spi',       voltage:'3.3V', protocol:'SPI0 MOSI', maxV:3.3, side:'top' },
+        { id:'GPIO9(MISO)', label:'MISO',x:166,y:12, role:'spi',       voltage:'3.3V', protocol:'SPI0 MISO', maxV:3.3, side:'top' },
+        { id:'GPIO11(SCLK)',label:'SCLK',x:186,y:12, role:'spi',       voltage:'3.3V', protocol:'SPI0 SCLK', maxV:3.3, side:'top' },
+        { id:'GPIO8(CE0)',  label:'CE0', x:204,y:12, role:'spi',       voltage:'3.3V', protocol:'SPI0 CE0',  maxV:3.3, side:'top' },
+        { id:'GPIO25(RST)', label:'G25', x:220,y:12, role:'digital',   voltage:'3.3V', protocol:'GPIO25 RST',maxV:3.3, side:'top' },
+        { id:'CSI',       label:'CSI',  x:106, y:146, role:'csi',      voltage:'3.3V', protocol:'카메라 CSI', maxV:3.3, side:'bottom' },
+        { id:'USB_SER',   label:'USB',  x:228, y:88,  role:'uart_rx',  voltage:'5V USB', protocol:'USB Serial ↔ Mega', side:'right' }
+      ],
+      svg: function () {
+        return '<rect x="8" y="8" width="224" height="142" rx="10" fill="#1f7a3f" stroke="#135229" stroke-width="2"/>' +
+          '<rect x="18" y="5" width="208" height="14" rx="2" fill="#252b33"/>' +
+          '<rect x="196" y="18" width="42" height="36" rx="3" fill="#cfd6dd" stroke="#7d8894" stroke-width="1.3"/>' +
+          '<rect x="196" y="64" width="42" height="34" rx="3" fill="#339af0" stroke="#1971c2" stroke-width="1.2"/>' +
+          '<rect x="196" y="106" width="42" height="32" rx="3" fill="#cfd6dd" stroke="#7d8894" stroke-width="1.3"/>' +
+          '<rect x="84" y="62" width="40" height="40" rx="3" fill="#adb5bd" stroke="#6c757d" stroke-width="1.5"/>' +
+          '<text x="104" y="85" text-anchor="middle" font-size="7" font-weight="700" fill="#212529">BCM2711</text>' +
+          '<rect x="92" y="138" width="28" height="12" rx="1" fill="#f8f9fa" stroke="#868e96"/>' +
+          '<text x="30" y="58" font-size="10" font-weight="700" fill="#ffffff">Raspberry Pi 4</text>' +
+          '<text x="30" y="71" font-size="7.5" fill="#d3f9d8">4GB · GPIO 3.3V 주의</text>';
+      }
+    },
+    mosfet_hw532: {
+      kind: 'mosfet_hw532', name: 'MOSFET HW-532', shortName: 'HW-532', category: 'control', badge: 'AOD4184',
+      w: 132, h: 90,
+      pins: [
+        { id:'PWM',    label:'PWM',   x:14,  y:30, role:'pwm',      voltage:'3.3~5V', protocol:'PWM 입력', side:'left' },
+        { id:'GND_IN', label:'GND',   x:14,  y:60, role:'gnd',      voltage:'0V',     protocol:'신호 GND', side:'left' },
+        { id:'VIN+',   label:'VIN+',  x:118, y:22, role:'power_12v',voltage:'12V',    protocol:'전원 입력+', side:'right' },
+        { id:'VIN-',   label:'VIN-',  x:118, y:40, role:'gnd',      voltage:'0V',     protocol:'전원 입력-', side:'right' },
+        { id:'VOUT+',  label:'OUT+',  x:118, y:58, role:'load_out', voltage:'12V',    protocol:'부하 출력+', side:'right' },
+        { id:'VOUT-',  label:'OUT-',  x:118, y:76, role:'gnd',      voltage:'0V',     protocol:'부하 스위칭-', side:'right' }
+      ],
+      svg: function () {
+        return '<rect x="12" y="8" width="108" height="74" rx="6" fill="#2d3440" stroke="#181d24" stroke-width="2"/>' +
+          '<rect x="52" y="20" width="28" height="32" rx="2" fill="#111" stroke="#5c6675"/>' +
+          '<rect x="104" y="14" width="18" height="62" rx="2" fill="#2b8a3e" stroke="#1b5e28"/>' +
+          '<text x="66" y="69" text-anchor="middle" font-size="8" font-weight="700" fill="#ffd43b">HW-532</text>' +
+          '<text x="66" y="79" text-anchor="middle" font-size="6.5" fill="#cbd5e1">MOSFET</text>';
+      }
+    },
+    pm_g7: {
+      kind: 'pm_g7', name: 'PM-G7 미세먼지 센서', shortName: 'PM-G7', category: 'sensor', badge: '5V/3.3V UART',
+      w: 136, h: 96,
+      pins: [
+        { id:'VCC_5V',  label:'VCC', x:12, y:20, role:'power_5v',  voltage:'5V',   protocol:'전원 입력', side:'left' },
+        { id:'GND',     label:'GND', x:12, y:36, role:'gnd',       voltage:'0V',   protocol:'접지', side:'left' },
+        { id:'SET_3V3', label:'SET', x:12, y:52, role:'digital',   voltage:'3.3V', protocol:'3.3V 로직 전용', maxV:3.3, side:'left' },
+        { id:'RX_3V3',  label:'RX',  x:12, y:68, role:'uart_rx',   voltage:'3.3V', protocol:'UART RX (3.3V 전용)', maxV:3.3, side:'left' },
+        { id:'TX_3V3',  label:'TX',  x:12, y:84, role:'uart_tx',   voltage:'3.3V', protocol:'UART TX (3.3V)', maxV:3.3, side:'left' }
+      ],
+      svg: function () {
+        return '<rect x="10" y="6" width="118" height="84" rx="6" fill="#6741d9" stroke="#4728a3" stroke-width="2"/>' +
+          '<circle cx="88" cy="48" r="24" fill="#343a40" stroke="#adb5bd" stroke-width="2"/>' +
+          '<circle cx="88" cy="48" r="10" fill="#868e96"/>' +
+          '<text x="36" y="34" font-size="9" font-weight="700" fill="#fff">PM-G7</text>' +
+          '<text x="36" y="46" font-size="6.8" fill="#e5dbff">PMS7003 계열</text>';
+      }
+    },
+    ppd42ns: {
+      kind: 'ppd42ns', name: 'PPD42NS 광학 먼지', shortName: 'PPD42NS', category: 'sensor', badge: '5V · D25',
+      w: 132, h: 96,
+      pins: [
+        { id:'GND',    label:'GND', x:36, y:88, role:'gnd',      voltage:'0V', protocol:'접지', side:'bottom' },
+        { id:'P2',     label:'P2',  x:56, y:88, role:'digital',  voltage:'5V', protocol:'PM2.5 펄스', side:'bottom' },
+        { id:'VCC_5V', label:'5V',  x:76, y:88, role:'power_5v', voltage:'5V', protocol:'전원 입력', side:'bottom' },
+        { id:'P1',     label:'P1',  x:96, y:88, role:'digital',  voltage:'5V', protocol:'PM1.0 펄스', side:'bottom' }
+      ],
+      svg: function () {
+        return '<rect x="8" y="8" width="116" height="80" rx="6" fill="#e9ecef" stroke="#5c7cfa" stroke-width="2"/>' +
+          '<rect x="20" y="18" width="92" height="44" rx="4" fill="#2f9e44" opacity="0.22" stroke="#2f9e44"/>' +
+          '<circle cx="66" cy="40" r="12" fill="#495057"/>' +
+          '<text x="66" y="75" text-anchor="middle" font-size="8.5" font-weight="700" fill="#212529">PPD42NS</text>';
+      }
+    },
+    sdp810: {
+      kind: 'sdp810', name: 'SDP810 차압 센서', shortName: 'SDP810', category: 'sensor', badge: 'I2C · 차압',
+      w: 112, h: 78,
+      pins: [
+        { id:'VDD', label:'VDD', x:26, y:70, role:'power_3v3', voltage:'3.3~5V', protocol:'전원', side:'bottom' },
+        { id:'GND', label:'GND', x:46, y:70, role:'gnd',       voltage:'0V',     protocol:'접지', side:'bottom' },
+        { id:'SCL', label:'SCL', x:66, y:70, role:'i2c_scl',   voltage:'3.3/5V', protocol:'I2C SCL (0x25)', side:'bottom' },
+        { id:'SDA', label:'SDA', x:86, y:70, role:'i2c_sda',   voltage:'3.3/5V', protocol:'I2C SDA (0x25)', side:'bottom' }
+      ],
+      svg: function () {
+        return '<rect x="14" y="18" width="84" height="50" rx="6" fill="#d6336c" stroke="#a61e4d" stroke-width="2"/>' +
+          '<rect x="28" y="4" width="12" height="18" rx="3" fill="#e9ecef" stroke="#868e96"/>' +
+          '<rect x="72" y="4" width="12" height="18" rx="3" fill="#e9ecef" stroke="#868e96"/>' +
+          '<text x="56" y="46" text-anchor="middle" font-size="9" font-weight="700" fill="#fff">SDP810</text>' +
+          '<text x="56" y="57" text-anchor="middle" font-size="6.5" fill="#ffdeeb">±125Pa</text>';
+      }
+    },
+    mq135: {
+      kind: 'mq135', name: 'MQ-135 유해가스', shortName: 'MQ-135', category: 'sensor', badge: '5V · ADC',
+      w: 112, h: 86,
+      pins: [
+        { id:'VCC_5V', label:'VCC', x:26, y:78, role:'power_5v', voltage:'5V', protocol:'전원 (히터)', side:'bottom' },
+        { id:'GND',    label:'GND', x:46, y:78, role:'gnd',      voltage:'0V', protocol:'접지', side:'bottom' },
+        { id:'DOUT',   label:'DO',  x:66, y:78, role:'digital',  voltage:'5V', protocol:'디지털 출력', side:'bottom' },
+        { id:'AOUT',   label:'AO',  x:86, y:78, role:'analog',   voltage:'0~5V', protocol:'아날로그 출력', side:'bottom' }
+      ],
+      svg: function () {
+        return '<rect x="14" y="10" width="84" height="66" rx="6" fill="#2b4f81" stroke="#1b3356" stroke-width="2"/>' +
+          '<circle cx="56" cy="38" r="20" fill="#adb5bd" stroke="#495057" stroke-width="2"/>' +
+          '<circle cx="56" cy="38" r="14" fill="none" stroke="#e67700" stroke-width="2" stroke-dasharray="3 2"/>' +
+          '<text x="56" y="41" text-anchor="middle" font-size="8" font-weight="700" fill="#212529">MQ135</text>';
+      }
+    },
+    dht11: {
+      kind: 'dht11', name: 'DHT11 온습도', shortName: 'DHT11', category: 'sensor', badge: '5V · 1-Wire',
+      w: 92, h: 82,
+      pins: [
+        { id:'VCC',  label:'VCC',  x:26, y:74, role:'power_5v', voltage:'3.3~5V', protocol:'전원', side:'bottom' },
+        { id:'DATA', label:'DATA', x:46, y:74, role:'digital',  voltage:'5V',     protocol:'1-Wire 데이터', side:'bottom' },
+        { id:'GND',  label:'GND',  x:66, y:74, role:'gnd',      voltage:'0V',     protocol:'접지', side:'bottom' }
+      ],
+      svg: function () {
+        return '<rect x="16" y="8" width="60" height="62" rx="6" fill="#15aabf" stroke="#0c8599" stroke-width="2"/>' +
+          '<rect x="26" y="16" width="40" height="32" rx="3" fill="#0b7285" opacity="0.55"/>' +
+          '<text x="46" y="62" text-anchor="middle" font-size="8.5" font-weight="700" fill="#fff">DHT11</text>';
+      }
+    },
+    sht31: {
+      kind: 'sht31', name: 'SHT31 정밀 온습도', shortName: 'SHT31', category: 'sensor', badge: 'I2C 0x44',
+      w: 98, h: 74,
+      pins: [
+        { id:'VIN', label:'VIN', x:22, y:66, role:'power_5v', voltage:'3.3~5V', protocol:'전원', side:'bottom' },
+        { id:'GND', label:'GND', x:40, y:66, role:'gnd',      voltage:'0V',     protocol:'접지', side:'bottom' },
+        { id:'SCL', label:'SCL', x:58, y:66, role:'i2c_scl',  voltage:'3.3/5V', protocol:'I2C SCL', side:'bottom' },
+        { id:'SDA', label:'SDA', x:76, y:66, role:'i2c_sda',  voltage:'3.3/5V', protocol:'I2C SDA', side:'bottom' }
+      ],
+      svg: function () {
+        return '<rect x="12" y="8" width="74" height="56" rx="6" fill="#12b886" stroke="#099268" stroke-width="2"/>' +
+          '<rect x="37" y="20" width="24" height="20" rx="2" fill="#f8f9fa" stroke="#495057"/>' +
+          '<text x="49" y="54" text-anchor="middle" font-size="8.5" font-weight="700" fill="#fff">SHT31</text>';
+      }
+    },
+    ntc10k: {
+      kind: 'ntc10k', name: 'NTC 10k 써미스터', shortName: 'NTC 10k', category: 'sensor', badge: 'A0/A1',
+      w: 90, h: 74,
+      pins: [
+        { id:'LEAD_A', label:'A', x:30, y:66, role:'analog', voltage:'0~5V', protocol:'분압 노드(A0/A1)', side:'bottom' },
+        { id:'LEAD_B', label:'B', x:60, y:66, role:'gnd',    voltage:'0V',   protocol:'GND 측', side:'bottom' }
+      ],
+      svg: function () {
+        return '<rect x="34" y="8" width="22" height="34" rx="11" fill="#f59f00" stroke="#e67700" stroke-width="2"/>' +
+          '<line x1="39" y1="42" x2="30" y2="62" stroke="#495057" stroke-width="2.5"/>' +
+          '<line x1="51" y1="42" x2="60" y2="62" stroke="#495057" stroke-width="2.5"/>' +
+          '<text x="45" y="28" text-anchor="middle" font-size="7" font-weight="700" fill="#fff">NTC</text>';
+      }
+    },
+    bh1750: {
+      kind: 'bh1750', name: 'BH1750 조도 센서', shortName: 'BH1750', category: 'sensor', badge: 'I2C 0x23',
+      w: 102, h: 74,
+      pins: [
+        { id:'VCC',  label:'VCC', x:18, y:66, role:'power_5v', voltage:'3.3~5V', protocol:'전원', side:'bottom' },
+        { id:'GND',  label:'GND', x:34, y:66, role:'gnd',      voltage:'0V',     protocol:'접지', side:'bottom' },
+        { id:'SCL',  label:'SCL', x:51, y:66, role:'i2c_scl',  voltage:'3.3/5V', protocol:'I2C SCL', side:'bottom' },
+        { id:'SDA',  label:'SDA', x:68, y:66, role:'i2c_sda',  voltage:'3.3/5V', protocol:'I2C SDA', side:'bottom' },
+        { id:'ADDR', label:'ADD', x:84, y:66, role:'digital',  voltage:'0/3.3V', protocol:'주소 선택', side:'bottom' }
+      ],
+      svg: function () {
+        return '<rect x="10" y="8" width="82" height="56" rx="6" fill="#3b5bdb" stroke="#2b44b5" stroke-width="2"/>' +
+          '<circle cx="51" cy="29" r="13" fill="#ffd43b" stroke="#f08c00" stroke-width="2"/>' +
+          '<text x="51" y="54" text-anchor="middle" font-size="8" font-weight="700" fill="#fff">BH1750</text>';
+      }
+    },
+    hcsr04: {
+      kind: 'hcsr04', name: 'HC-SR04 초음파', shortName: 'HC-SR04', category: 'sensor', badge: '5V · D34/35',
+      w: 132, h: 78,
+      pins: [
+        { id:'VCC_5V', label:'VCC',  x:36, y:70, role:'power_5v', voltage:'5V', protocol:'전원 입력', side:'bottom' },
+        { id:'TRIG',   label:'TRIG', x:56, y:70, role:'digital',  voltage:'5V', protocol:'트리거 입력', side:'bottom' },
+        { id:'ECHO',   label:'ECHO', x:76, y:70, role:'digital',  voltage:'5V', protocol:'에코 출력', side:'bottom' },
+        { id:'GND',    label:'GND',  x:96, y:70, role:'gnd',      voltage:'0V', protocol:'접지', side:'bottom' }
+      ],
+      svg: function () {
+        return '<rect x="8" y="10" width="116" height="56" rx="6" fill="#1971c2" stroke="#14528d" stroke-width="2"/>' +
+          '<circle cx="38" cy="36" r="18" fill="#ced4da" stroke="#495057" stroke-width="2"/>' +
+          '<circle cx="38" cy="36" r="10" fill="#343a40"/>' +
+          '<circle cx="94" cy="36" r="18" fill="#ced4da" stroke="#495057" stroke-width="2"/>' +
+          '<circle cx="94" cy="36" r="10" fill="#343a40"/>' +
+          '<text x="66" y="61" text-anchor="middle" font-size="6.5" font-weight="700" fill="#e7f5ff">HC-SR04</text>';
+      }
+    },
+    rc522: {
+      kind: 'rc522', name: 'RC522 RFID 리더', shortName: 'RC522', category: 'sensor', badge: '3.3V 전용',
+      w: 148, h: 96,
+      pins: [
+        { id:'VCC_3V3', label:'3.3V', x:22,  y:88, role:'power_3v3', voltage:'3.3V', protocol:'3.3V 전용 (5V 금지!)', maxV:3.3, side:'bottom' },
+        { id:'RST',     label:'RST',  x:42,  y:88, role:'digital',   voltage:'3.3V', protocol:'SPI 리셋', maxV:3.3, side:'bottom' },
+        { id:'GND',     label:'GND',  x:60,  y:88, role:'gnd',       voltage:'0V',   protocol:'접지', side:'bottom' },
+        { id:'MISO',    label:'MISO', x:78,  y:88, role:'spi',       voltage:'3.3V', protocol:'SPI MISO', maxV:3.3, side:'bottom' },
+        { id:'MOSI',    label:'MOSI', x:96,  y:88, role:'spi',       voltage:'3.3V', protocol:'SPI MOSI', maxV:3.3, side:'bottom' },
+        { id:'SCK',     label:'SCK',  x:114, y:88, role:'spi',       voltage:'3.3V', protocol:'SPI SCLK', maxV:3.3, side:'bottom' },
+        { id:'SDA_SS',  label:'SDA',  x:130, y:88, role:'spi',       voltage:'3.3V', protocol:'SPI SS/CE0', maxV:3.3, side:'bottom' }
+      ],
+      svg: function () {
+        return '<rect x="8" y="6" width="132" height="80" rx="6" fill="#2b8a3e" stroke="#1b5e28" stroke-width="2"/>' +
+          '<rect x="26" y="16" width="96" height="44" rx="8" fill="none" stroke="#ffd43b" stroke-width="2"/>' +
+          '<rect x="34" y="22" width="80" height="32" rx="6" fill="none" stroke="#ffd43b" stroke-width="1.3"/>' +
+          '<text x="74" y="40" text-anchor="middle" font-size="9" font-weight="700" fill="#fff">RC522</text>' +
+          '<text x="74" y="50" text-anchor="middle" font-size="6.5" fill="#d3f9d8">3.3V 전용 SPI</text>';
+      }
+    },
+    reed_sw: {
+      kind: 'reed_sw', name: '도어 리드 스위치', shortName: '리드 스위치', category: 'sensor', badge: '접점 · D32',
+      w: 102, h: 66,
+      pins: [
+        { id:'SW_1', label:'SW1', x:30, y:58, role:'digital', voltage:'0~5V', protocol:'접점 신호', side:'bottom' },
+        { id:'SW_2', label:'SW2', x:72, y:58, role:'gnd',     voltage:'0V',   protocol:'접지 측', side:'bottom' }
+      ],
+      svg: function () {
+        return '<rect x="12" y="10" width="78" height="38" rx="6" fill="#495057" stroke="#212529" stroke-width="2"/>' +
+          '<rect x="22" y="24" width="58" height="10" rx="5" fill="#dee2e6"/>' +
+          '<text x="51" y="20" text-anchor="middle" font-size="7" font-weight="700" fill="#f8f9fa">REED SW</text>';
+      }
+    },
+    ov5647: {
+      kind: 'ov5647', name: 'OV5647 카메라', shortName: 'OV5647', category: 'sensor', badge: 'Pi CSI',
+      w: 96, h: 86,
+      pins: [
+        { id:'CSI', label:'CSI', x:48, y:78, role:'csi', voltage:'3.3V', protocol:'CSI 리본', maxV:3.3, side:'bottom' }
+      ],
+      svg: function () {
+        return '<rect x="12" y="8" width="72" height="68" rx="6" fill="#2f9e44" stroke="#1b5e28" stroke-width="2"/>' +
+          '<rect x="30" y="22" width="36" height="36" rx="4" fill="#212529"/>' +
+          '<circle cx="48" cy="40" r="12" fill="#495057" stroke="#adb5bd" stroke-width="2"/>' +
+          '<circle cx="48" cy="40" r="5" fill="#1971c2"/>' +
+          '<text x="48" y="69" text-anchor="middle" font-size="7" font-weight="700" fill="#fff">OV5647</text>';
+      }
+    },
+    fan_120: {
+      kind: 'fan_120', name: 'ARCTIC P12 Pro 팬', shortName: 'P12 Pro 팬', category: 'actuator', badge: '12V PWM',
+      w: 120, h: 112,
+      pins: [
+        { id:'12V',  label:'12V',  x:24, y:104, role:'power_12v', voltage:'12V', protocol:'12V 전원', side:'bottom' },
+        { id:'GND',  label:'GND',  x:48, y:104, role:'gnd',       voltage:'0V',  protocol:'접지', side:'bottom' },
+        { id:'TACH', label:'TACH', x:72, y:104, role:'digital',   voltage:'5V',  protocol:'회전수(풀업)', side:'bottom' },
+        { id:'PWM',  label:'PWM',  x:96, y:104, role:'pwm',       voltage:'5V',  protocol:'25kHz PWM', side:'bottom' }
+      ],
+      svg: function () {
+        var blades = '';
+        for (var i = 0; i < 7; i++) {
+          blades += '<ellipse cx="60" cy="34" rx="5" ry="15" fill="#339af0" transform="rotate(' + (i * 360 / 7) + ' 60 52)"/>';
+        }
+        return '<rect x="14" y="6" width="92" height="92" rx="10" fill="#212529" stroke="#495057" stroke-width="2"/>' +
+          '<circle cx="60" cy="52" r="38" fill="#343a40" stroke="#1c7ed6" stroke-width="1.5"/>' +
+          blades +
+          '<circle cx="60" cy="52" r="11" fill="#1971c2" stroke="#e7f5ff" stroke-width="1"/>';
+      }
+    },
+    fan_80: {
+      kind: 'fan_80', name: '80mm 5V 블로워 팬', shortName: '80mm 팬', category: 'actuator', badge: '5V · D6',
+      w: 100, h: 98,
+      pins: [
+        { id:'VCC_5V', label:'VCC', x:28, y:90, role:'power_5v', voltage:'5V', protocol:'전원 (catalog 기준)', side:'bottom' },
+        { id:'GND',    label:'GND', x:50, y:90, role:'gnd',      voltage:'0V', protocol:'접지', side:'bottom' },
+        { id:'PWM',    label:'PWM', x:72, y:90, role:'pwm',      voltage:'5V', protocol:'MOSFET 제어', side:'bottom' }
+      ],
+      svg: function () {
+        var blades = '';
+        for (var i = 0; i < 7; i++) {
+          blades += '<ellipse cx="50" cy="31" rx="4" ry="11" fill="#63e6be" transform="rotate(' + (i * 360 / 7) + ' 50 45)"/>';
+        }
+        return '<rect x="12" y="8" width="76" height="74" rx="10" fill="#2b303a" stroke="#495057" stroke-width="2"/>' +
+          '<circle cx="50" cy="45" r="29" fill="#343a40"/>' + blades +
+          '<circle cx="50" cy="45" r="9" fill="#0ca678"/>';
+      }
+    },
+    peltier_kit: {
+      kind: 'peltier_kit', name: '펠티어 키트 (TEC1-12706)', shortName: 'TEC1 펠티어', category: 'actuator', badge: '12V 6A',
+      w: 118, h: 90,
+      pins: [
+        { id:'TEC+', label:'TEC+', x:38, y:82, role:'load_out', voltage:'12V', protocol:'12V + (퓨즈 경유)', side:'bottom' },
+        { id:'TEC-', label:'TEC-', x:80, y:82, role:'gnd',      voltage:'0V',  protocol:'MOSFET OUT-', side:'bottom' }
+      ],
+      svg: function () {
+        var fins = '';
+        for (var i = 0; i < 7; i++) fins += '<rect x="' + (18 + i * 12) + '" y="14" width="6" height="44" rx="1" fill="#adb5bd"/>';
+        return '<rect x="10" y="8" width="98" height="70" rx="6" fill="#495057" stroke="#212529" stroke-width="2"/>' +
+          fins +
+          '<rect x="30" y="24" width="58" height="24" rx="3" fill="#4dabf7" stroke="#1864ab" stroke-width="1.5"/>' +
+          '<text x="59" y="39" text-anchor="middle" font-size="8" font-weight="700" fill="#fff">TEC1-12706</text>' +
+          '<text x="59" y="71" text-anchor="middle" font-size="7" fill="#ffd43b">12V 6A</text>';
+      }
+    },
+    humidifier: {
+      kind: 'humidifier', name: '가습실 모듈', shortName: '가습 모듈', category: 'actuator', badge: 'HW-532 #3',
+      w: 108, h: 86,
+      pins: [
+        { id:'VCC', label:'VCC', x:36, y:78, role:'power_5v', voltage:'5V', protocol:'전원', side:'bottom' },
+        { id:'GND', label:'GND', x:72, y:78, role:'gnd',      voltage:'0V', protocol:'접지', side:'bottom' }
+      ],
+      svg: function () {
+        return '<rect x="12" y="8" width="84" height="66" rx="8" fill="#1a9e6e" stroke="#0f6b4a" stroke-width="2"/>' +
+          '<circle cx="54" cy="36" r="18" fill="#e9ecef" stroke="#0b7285" stroke-width="2"/>' +
+          '<circle cx="54" cy="36" r="6" fill="#22b8cf"/>' +
+          '<text x="54" y="66" text-anchor="middle" font-size="7.5" font-weight="700" fill="#fff">가습 모듈</text>';
+      }
+    },
+    servo_sg90: {
+      kind: 'servo_sg90', name: 'SG90 서보모터', shortName: 'SG90 서보', category: 'actuator', badge: '5V · PWM',
+      w: 102, h: 84,
+      pins: [
+        { id:'SIG',    label:'SIG', x:28, y:76, role:'pwm',      voltage:'5V', protocol:'50Hz 서보 PWM', side:'bottom' },
+        { id:'VCC_5V', label:'5V',  x:51, y:76, role:'power_5v', voltage:'5V', protocol:'서보 전원', side:'bottom' },
+        { id:'GND',    label:'GND', x:74, y:76, role:'gnd',      voltage:'0V', protocol:'접지', side:'bottom' }
+      ],
+      svg: function () {
+        return '<rect x="10" y="24" width="82" height="14" rx="2" fill="#1864ab"/>' +
+          '<rect x="20" y="10" width="62" height="60" rx="6" fill="#1c7ed6" stroke="#1864ab" stroke-width="2"/>' +
+          '<circle cx="38" cy="30" r="10" fill="#f8f9fa" stroke="#ced4da"/>' +
+          '<rect x="34" y="26" width="38" height="8" rx="4" fill="#f8f9fa" stroke="#ced4da"/>' +
+          '<text x="51" y="60" text-anchor="middle" font-size="8" font-weight="700" fill="#fff">SG90</text>';
+      }
+    },
+    rgb_led: {
+      kind: 'rgb_led', name: 'RGB 상태 LED', shortName: 'RGB LED', category: 'actuator', badge: 'D41~D43',
+      w: 104, h: 78,
+      pins: [
+        { id:'GND', label:'GND', x:22, y:70, role:'gnd', voltage:'0V', protocol:'공통 음극', side:'bottom' },
+        { id:'R',   label:'R',   x:42, y:70, role:'pwm', voltage:'5V', protocol:'Red 채널', side:'bottom' },
+        { id:'G',   label:'G',   x:62, y:70, role:'pwm', voltage:'5V', protocol:'Green 채널', side:'bottom' },
+        { id:'B',   label:'B',   x:82, y:70, role:'pwm', voltage:'5V', protocol:'Blue 채널', side:'bottom' }
+      ],
+      svg: function () {
+        return '<rect x="12" y="10" width="80" height="56" rx="6" fill="#2b303a" stroke="#111" stroke-width="2"/>' +
+          '<circle cx="52" cy="34" r="16" fill="#ffe8cc" stroke="#fd7e14" stroke-width="2"/>' +
+          '<circle cx="46" cy="32" r="4" fill="#ff6b6b"/>' +
+          '<circle cx="58" cy="32" r="4" fill="#51cf66"/>' +
+          '<circle cx="52" cy="40" r="4" fill="#339af0"/>' +
+          '<text x="52" y="61" text-anchor="middle" font-size="7" font-weight="700" fill="#f8f9fa">RGB LED</text>';
+      }
+    }
+  };
+
+  CP.getList = function () {
+    return CP.ORDER.map(function (k) { return CP.DEFS[k]; }).filter(Boolean);
+  };
+
+  CP.getDef = function (kind) {
+    return CP.DEFS[kind] || null;
+  };
+
+  // Thumbnail SVGs for the 3-column right drawer (both 3D catalog items and circuit parts)
+  CP.getThumbnailSVG = function (kind, color) {
+    var def = CP.DEFS[kind];
+    if (def) {
+      return '<svg viewBox="0 0 ' + def.w + ' ' + def.h + '" class="thumb-svg">' + def.svg() + '</svg>';
+    }
+    var c = color || '#9fd8ff';
+    if (kind === 'wall' || kind === 'acrylic_wall') {
+      var op = kind === 'acrylic_wall' ? '0.45' : '0.95';
+      return '<svg viewBox="0 0 60 44" class="thumb-svg"><rect x="10" y="6" width="40" height="32" rx="2" fill="' + c + '" fill-opacity="' + op + '" stroke="#4b7ea8" stroke-width="1.5"/><line x1="10" y1="6" x2="18" y2="2" stroke="#4b7ea8"/><line x1="50" y1="6" x2="56" y2="2" stroke="#4b7ea8"/><rect x="22" y="15" width="16" height="14" rx="2" fill="none" stroke="#339af0" stroke-dasharray="2 2"/></svg>';
+    }
+    if (kind === 'floor_panel' || kind === 'access_floor') {
+      var dots = '';
+      if (kind === 'access_floor') {
+        for (var r = 0; r < 3; r++) for (var cl = 0; cl < 5; cl++) dots += '<circle cx="' + (16 + cl * 7) + '" cy="' + (18 + r * 5) + '" r="1.4" fill="#64748b"/>';
+      }
+      return '<svg viewBox="0 0 60 44" class="thumb-svg"><polygon points="6,26 24,14 54,14 36,26" fill="' + c + '" stroke="#475569" stroke-width="1.4"/><polygon points="6,26 36,26 36,30 6,30" fill="#94a3b8" stroke="#475569" stroke-width="1"/><polygon points="36,26 54,14 54,18 36,30" fill="#64748b" stroke="#475569" stroke-width="1"/>' + dots + '</svg>';
+    }
+    if (kind === 'hinge_door') {
+      return '<svg viewBox="0 0 60 44" class="thumb-svg"><rect x="16" y="4" width="24" height="36" rx="2" fill="#f59f00" fill-opacity="0.55" stroke="#d97706" stroke-width="1.5"/><circle cx="35" cy="22" r="2" fill="#1e293b"/><rect x="14" y="9" width="3" height="6" fill="#334155"/><rect x="14" y="29" width="3" height="6" fill="#334155"/></svg>';
+    }
+    if (kind === 'alu_column') {
+      return '<svg viewBox="0 0 60 44" class="thumb-svg"><rect x="24" y="3" width="12" height="38" rx="1" fill="#b0b8c1" stroke="#475569" stroke-width="1.4"/><line x1="28" y1="3" x2="28" y2="41" stroke="#64748b"/><line x1="32" y1="3" x2="32" y2="41" stroke="#64748b"/></svg>';
+    }
+    if (kind === 'gasket_frame') {
+      return '<svg viewBox="0 0 60 44" class="thumb-svg"><rect x="8" y="10" width="44" height="24" rx="2" fill="none" stroke="#3f4650" stroke-width="4"/></svg>';
+    }
+    if (kind === 'zone') {
+      return '<svg viewBox="0 0 60 44" class="thumb-svg"><rect x="12" y="8" width="36" height="28" rx="2" fill="#7db7e8" fill-opacity="0.28" stroke="#0ea5e9" stroke-width="1.5" stroke-dasharray="3 2"/></svg>';
+    }
+    if (kind === 'hepa_filter' || kind === 'prefilter') {
+      var lns = '';
+      for (var k = 0; k < 7; k++) lns += '<line x1="' + (13 + k * 5.6) + '" y1="12" x2="' + (13 + k * 5.6) + '" y2="32" stroke="#94a3b8" stroke-width="1.3"/>';
+      return '<svg viewBox="0 0 60 44" class="thumb-svg"><rect x="8" y="10" width="44" height="24" rx="2" fill="' + c + '" stroke="#475569" stroke-width="1.5"/>' + lns + '</svg>';
+    }
+    if (kind === 'water_bottle') {
+      return '<svg viewBox="0 0 60 44" class="thumb-svg"><rect x="24" y="4" width="12" height="5" rx="1" fill="#1c7ed6"/><rect x="20" y="9" width="20" height="31" rx="4" fill="#74c0fc" fill-opacity="0.65" stroke="#1c7ed6" stroke-width="1.5"/></svg>';
+    }
+    if (kind === 'duct_cyl' || kind === 'cable_tube') {
+      return '<svg viewBox="0 0 60 44" class="thumb-svg"><ellipse cx="30" cy="10" rx="11" ry="4" fill="#74c0fc" stroke="#1971c2" stroke-width="1.4"/><rect x="19" y="10" width="22" height="24" fill="' + c + '" fill-opacity="0.7" stroke="#1971c2" stroke-width="1.2"/><ellipse cx="30" cy="34" rx="11" ry="4" fill="' + c + '" stroke="#1971c2" stroke-width="1.4"/></svg>';
+    }
+    if (kind === 'control_box') {
+      return '<svg viewBox="0 0 60 44" class="thumb-svg"><rect x="10" y="9" width="40" height="28" rx="3" fill="#64748b" fill-opacity="0.35" stroke="#475569" stroke-width="1.5"/><rect x="16" y="20" width="12" height="10" fill="#00979c"/><rect x="33" y="20" width="11" height="10" fill="#2b8a3e"/></svg>';
+    }
+    return '<svg viewBox="0 0 60 44" class="thumb-svg"><rect x="14" y="9" width="32" height="26" rx="4" fill="' + c + '" stroke="#475569" stroke-width="1.4"/></svg>';
+  };
+
+  // Starter cleanroom circuit + 12-step wiring guide
+  CP.createDefaultCircuit = function () {
+    var nodes = [
+      { id: 'c_mega', kind: 'arduino_mega', x: 340, y: 240, rot: 0, flipX: false, label: 'Arduino Mega 2560', memo: '메인 센서·PWM 제어' },
+      { id: 'c_pi',   kind: 'rpi4',         x: 720, y: 240, rot: 0, flipX: false, label: 'Raspberry Pi 4',    memo: '관제 서버 · GPIO 3.3V' },
+      { id: 'c_mos',  kind: 'mosfet_hw532', x: 340, y: 60,  rot: 0, flipX: false, label: 'MOSFET HW-532',     memo: '제습 D3 PWM' },
+      { id: 'c_tec',  kind: 'peltier_kit',  x: 520, y: 56,  rot: 0, flipX: false, label: '펠티어 키트 (제습)', memo: '12V 6A' },
+      { id: 'c_fan1', kind: 'fan_120',      x: 110, y: 60,  rot: 0, flipX: false, label: 'FFU 팬 #1 (P12 Pro)', memo: '12V PWM · D11' },
+      { id: 'c_dht',  kind: 'dht11',        x: 90,  y: 260, rot: 0, flipX: false, label: 'DHT11 (청정구역)',  memo: 'D23' },
+      { id: 'c_sdp',  kind: 'sdp810',       x: 90,  y: 390, rot: 0, flipX: false, label: 'SDP810 차압',       memo: 'I2C D20/D21' },
+      { id: 'c_mq',   kind: 'mq135',        x: 240, y: 470, rot: 0, flipX: false, label: 'MQ-135 유해가스',   memo: 'A2' },
+      { id: 'c_pm',   kind: 'pm_g7',        x: 410, y: 470, rot: 0, flipX: false, label: 'PM-G7 미세먼지',    memo: 'RX 3.3V 주의' },
+      { id: 'c_us',   kind: 'hcsr04',       x: 590, y: 470, rot: 0, flipX: false, label: 'HC-SR04 초음파',    memo: 'D34/D35' },
+      { id: 'c_srv',  kind: 'servo_sg90',   x: 750, y: 470, rot: 0, flipX: false, label: 'SG90 서보 (외기)',  memo: 'D26' },
+      { id: 'c_rgb',  kind: 'rgb_led',      x: 890, y: 470, rot: 0, flipX: false, label: 'RGB 상태 LED',      memo: 'D41~D43' },
+      { id: 'c_rfid', kind: 'rc522',        x: 740, y: 56,  rot: 0, flipX: false, label: 'RC522 RFID (3.3V)', memo: 'Pi SPI · 5V 금지' }
+    ];
+
+    var wires = [
+      { id: 'w_01', from: { node: 'c_mega', pin: 'USB_SER' }, to: { node: 'c_pi', pin: 'USB_SER' }, color: '#0c8599', style: 'curved', note: 'Mega ↔ Pi4 USB' },
+      { id: 'w_02', from: { node: 'c_mega', pin: 'D11' },  to: { node: 'c_fan1', pin: 'PWM' }, color: '#e8590c', style: 'curved', note: 'FFU 팬 #1 PWM' },
+      { id: 'w_03', from: { node: 'c_mega', pin: 'D18' },  to: { node: 'c_fan1', pin: 'TACH' }, color: '#2f9e44', style: 'curved', note: 'FFU 팬 #1 TACH' },
+      { id: 'w_04', from: { node: 'c_mega', pin: 'D3' },   to: { node: 'c_mos',  pin: 'PWM' }, color: '#e8590c', style: 'curved', note: '제습 MOSFET PWM' },
+      { id: 'w_05', from: { node: 'c_mega', pin: 'GND_1' },to: { node: 'c_mos',  pin: 'GND_IN' }, color: '#212529', style: 'curved', note: '공통 GND' },
+      { id: 'w_06', from: { node: 'c_mos',  pin: 'VOUT+' },to: { node: 'c_tec',  pin: 'TEC+' }, color: '#1971c2', style: 'curved', note: '펠티어 12V+' },
+      { id: 'w_07', from: { node: 'c_mos',  pin: 'VOUT-' },to: { node: 'c_tec',  pin: 'TEC-' }, color: '#212529', style: 'curved', note: '펠티어 스위칭-' },
+      { id: 'w_08', from: { node: 'c_mega', pin: '5V_1' }, to: { node: 'c_dht',  pin: 'VCC' }, color: '#e03131', style: 'curved', note: 'DHT11 5V' },
+      { id: 'w_09', from: { node: 'c_mega', pin: 'D23' },  to: { node: 'c_dht',  pin: 'DATA' }, color: '#2f9e44', style: 'curved', note: 'DHT11 데이터' },
+      { id: 'w_10', from: { node: 'c_mega', pin: 'GND_2' },to: { node: 'c_dht',  pin: 'GND' }, color: '#212529', style: 'curved', note: 'DHT11 GND' },
+      { id: 'w_11', from: { node: 'c_mega', pin: 'D20(SDA)' }, to: { node: 'c_sdp', pin: 'SDA' }, color: '#2f9e44', style: 'curved', note: 'SDP810 SDA' },
+      { id: 'w_12', from: { node: 'c_mega', pin: 'D21(SCL)' }, to: { node: 'c_sdp', pin: 'SCL' }, color: '#f08c00', style: 'curved', note: 'SDP810 SCL' },
+      { id: 'w_13', from: { node: 'c_mega', pin: 'A2' },   to: { node: 'c_mq',   pin: 'AOUT' }, color: '#e8590c', style: 'curved', note: 'MQ-135 AO' },
+      { id: 'w_14', from: { node: 'c_mega', pin: 'D17(RX2)' }, to: { node: 'c_pm', pin: 'TX_3V3' }, color: '#0c8599', style: 'curved', note: 'PM-G7 TX → RX2' },
+      { id: 'w_15', from: { node: 'c_mega', pin: 'D34' },  to: { node: 'c_us',   pin: 'TRIG' }, color: '#2f9e44', style: 'curved', note: 'HC-SR04 TRIG' },
+      { id: 'w_16', from: { node: 'c_mega', pin: 'D35' },  to: { node: 'c_us',   pin: 'ECHO' }, color: '#f08c00', style: 'curved', note: 'HC-SR04 ECHO' },
+      { id: 'w_17', from: { node: 'c_mega', pin: 'D26' },  to: { node: 'c_srv',  pin: 'SIG' }, color: '#e8590c', style: 'curved', note: 'SG90 서보 신호' },
+      { id: 'w_18', from: { node: 'c_mega', pin: 'D41' },  to: { node: 'c_rgb',  pin: 'R' }, color: '#e03131', style: 'curved', note: 'RGB R' },
+      { id: 'w_19', from: { node: 'c_pi',   pin: '3V3' },  to: { node: 'c_rfid', pin: 'VCC_3V3' }, color: '#7048e8', style: 'curved', note: 'RC522 3.3V 전원' },
+      { id: 'w_20', from: { node: 'c_pi',   pin: 'GND_1' },to: { node: 'c_rfid', pin: 'GND' }, color: '#212529', style: 'curved', note: 'RC522 GND' },
+      { id: 'w_21', from: { node: 'c_pi',   pin: 'GPIO10(MOSI)' }, to: { node: 'c_rfid', pin: 'MOSI' }, color: '#0c8599', style: 'curved', note: 'SPI MOSI' },
+      { id: 'w_22', from: { node: 'c_pi',   pin: 'GPIO9(MISO)' },  to: { node: 'c_rfid', pin: 'MISO' }, color: '#2f9e44', style: 'curved', note: 'SPI MISO' },
+      { id: 'w_23', from: { node: 'c_pi',   pin: 'GPIO11(SCLK)' }, to: { node: 'c_rfid', pin: 'SCK' }, color: '#f08c00', style: 'curved', note: 'SPI SCK' },
+      { id: 'w_24', from: { node: 'c_pi',   pin: 'GPIO8(CE0)' },   to: { node: 'c_rfid', pin: 'SDA_SS' }, color: '#7048e8', style: 'curved', note: 'SPI CE0' },
+      { id: 'w_25', from: { node: 'c_pi',   pin: 'GPIO25(RST)' },  to: { node: 'c_rfid', pin: 'RST' }, color: '#e8590c', style: 'curved', note: 'RC522 RST' }
+    ];
+    // Fix starter wire w_01 to use valid Mega pin (keep USB serial note on guide)
+    wires.shift();
+
+    return { nodes: nodes, wires: wires };
+  };
+
+  CP.GUIDE_STEPS = [
+    { id: 'g01', wireId: 'w_02', title: '1단계 · FFU 팬 #1 PWM 신호', desc: 'Mega D11 핀을 ARCTIC P12 Pro 팬의 PWM 핀에 연결하세요 (주황색).' },
+    { id: 'g02', wireId: 'w_03', title: '2단계 · FFU 팬 #1 TACH 피드백', desc: 'Mega D18 핀을 팬의 TACH 핀에 연결해 회전수를 읽으세요 (초록색).' },
+    { id: 'g03', wireId: 'w_04', title: '3단계 · 제습 MOSFET PWM 입력', desc: 'Mega D3 핀을 HW-532의 PWM 입력 핀에 연결하세요.' },
+    { id: 'g04', wireId: 'w_05', title: '4단계 · 공통 접지(GND) 연결', desc: 'Mega GND_1과 HW-532 GND_IN을 검정선으로 연결해 기준 전위를 맞추세요.' },
+    { id: 'g05', wireId: 'w_06', title: '5단계 · 펠티어 12V 출력(+)', desc: 'HW-532 OUT+에서 펠티어 키트 TEC+로 파란선(12V 6A용 16AWG 권장) 연결.' },
+    { id: 'g06', wireId: 'w_08', title: '6단계 · DHT11 전원(5V) 공급', desc: 'Mega 5V_1 → DHT11 VCC (빨강). 극성 반전에 주의하세요.' },
+    { id: 'g07', wireId: 'w_09', title: '7단계 · DHT11 데이터 연결', desc: 'Mega D23 → DHT11 DATA (초록).' },
+    { id: 'g08', wireId: 'w_11', title: '8단계 · SDP810 차압 I2C SDA', desc: 'Mega D20(SDA) → SDP810 SDA. 양압(+5~15Pa) 차압 통신선입니다.' },
+    { id: 'g09', wireId: 'w_12', title: '9단계 · SDP810 차압 I2C SCL', desc: 'Mega D21(SCL) → SDP810 SCL (노랑).' },
+    { id: 'g10', wireId: 'w_14', title: '10단계 · PM-G7 미세먼지 TX→RX2', desc: 'PM-G7 TX_3V3 → Mega D17(RX2). PM-G7 RX 핀에는 절대 5V를 직결하지 마세요!' },
+    { id: 'g11', wireId: 'w_19', title: '11단계 · RC522 RFID 3.3V 전원', desc: 'Raspberry Pi 4 3V3 → RC522 3.3V (보라). 5V 연결 시 손상 위험!' },
+    { id: 'g12', wireId: 'w_21', title: '12단계 · RC522 SPI MOSI 연결', desc: 'Raspberry Pi 4 GPIO10(MOSI) → RC522 MOSI. 이어서 MISO·SCK·CE0·RST 연결.' }
+  ];
+})(window);
