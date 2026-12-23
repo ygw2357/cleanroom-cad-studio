@@ -3,7 +3,7 @@
   'use strict';
 
   var CRStudio = global.CRStudio = global.CRStudio || {};
-  var STORAGE_KEY = 'cr_studio_v3_state';
+  var STORAGE_KEY = 'cr_studio_v4_state';
   var MAX_HISTORY = 50;
 
   function round(v, d) { return CRStudio.round(v, d === undefined ? 2 : d); }
