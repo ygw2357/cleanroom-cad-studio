@@ -490,22 +490,57 @@
       return '<svg viewBox="0 0 ' + def.w + ' ' + def.h + '" class="thumb-svg">' + def.svg() + '</svg>';
     }
     var c = color || '#9fd8ff';
+    if (kind === 'basic_box') {
+      return '<svg viewBox="0 0 60 44" class="thumb-svg">' +
+        '<polygon points="30,5 48,14 30,23 12,14" fill="#ff6b6b" stroke="#a61e22" stroke-width="1"/>' +
+        '<polygon points="12,14 30,23 30,39 12,30" fill="#e03131" stroke="#a61e22" stroke-width="1"/>' +
+        '<polygon points="30,23 48,14 48,30 30,39" fill="#c92a2a" stroke="#a61e22" stroke-width="1"/>' +
+        '</svg>';
+    }
+    if (kind === 'basic_cyl') {
+      return '<svg viewBox="0 0 60 44" class="thumb-svg">' +
+        '<path d="M16,13 L16,32 A14,6 0 0,0 44,32 L44,13 Z" fill="#f76707" stroke="#b54402" stroke-width="1"/>' +
+        '<path d="M30,19 L30,38 A14,6 0 0,0 44,32 L44,13 Z" fill="#e8590c" opacity="0.55"/>' +
+        '<ellipse cx="30" cy="13" rx="14" ry="6" fill="#ffa94d" stroke="#b54402" stroke-width="1"/>' +
+        '</svg>';
+    }
+    if (kind === 'basic_sphere') {
+      return '<svg viewBox="0 0 60 44" class="thumb-svg">' +
+        '<defs><radialGradient id="tc-sph-g" cx="35%" cy="30%" r="65%"><stop offset="0%" stop-color="#74c0fc"/><stop offset="65%" stop-color="#1c7ed6"/><stop offset="100%" stop-color="#1864ab"/></radialGradient></defs>' +
+        '<circle cx="30" cy="22" r="16" fill="url(#tc-sph-g)" stroke="#1864ab" stroke-width="0.9"/>' +
+        '<ellipse cx="24" cy="15" rx="4.5" ry="2.6" fill="#fff" opacity="0.45" transform="rotate(-28 24 15)"/>' +
+        '</svg>';
+    }
+    if (kind === 'basic_wedge') {
+      return '<svg viewBox="0 0 60 44" class="thumb-svg">' +
+        '<polygon points="10,33 26,11 40,33" fill="#40c057" stroke="#1b6e2d" stroke-width="1"/>' +
+        '<polygon points="26,11 42,10 52,27 40,33" fill="#2b8a3e" stroke="#1b6e2d" stroke-width="1"/>' +
+        '<polygon points="10,33 40,33 52,27 22,27" fill="#51cf66" opacity="0.3"/>' +
+        '</svg>';
+    }
     if (kind === 'wall' || kind === 'acrylic_wall') {
       var op = kind === 'acrylic_wall' ? '0.45' : '0.95';
-      return '<svg viewBox="0 0 60 44" class="thumb-svg"><rect x="10" y="6" width="40" height="32" rx="2" fill="' + c + '" fill-opacity="' + op + '" stroke="#4b7ea8" stroke-width="1.5"/><line x1="10" y1="6" x2="18" y2="2" stroke="#4b7ea8"/><line x1="50" y1="6" x2="56" y2="2" stroke="#4b7ea8"/><rect x="22" y="15" width="16" height="14" rx="2" fill="none" stroke="#339af0" stroke-dasharray="2 2"/></svg>';
+      var topC = kind === 'acrylic_wall' ? '#d0ebff' : '#f1f5f9';
+      var sideC = kind === 'acrylic_wall' ? '#74c0fc' : '#cbd5e1';
+      return '<svg viewBox="0 0 60 44" class="thumb-svg">' +
+        '<polygon points="11,10 43,10 43,38 11,38" fill="' + c + '" fill-opacity="' + op + '" stroke="#4b7ea8" stroke-width="1.3"/>' +
+        '<polygon points="11,10 19,5 50,5 43,10" fill="' + topC + '" stroke="#4b7ea8" stroke-width="1.1"/>' +
+        '<polygon points="43,10 50,5 50,32 43,38" fill="' + sideC + '" fill-opacity="' + op + '" stroke="#4b7ea8" stroke-width="1.1"/>' +
+        '<rect x="20" y="18" width="14" height="12" rx="1.5" fill="#fff" fill-opacity="0.35" stroke="#339af0" stroke-dasharray="2 2"/>' +
+        '</svg>';
     }
     if (kind === 'floor_panel' || kind === 'access_floor') {
       var dots = '';
       if (kind === 'access_floor') {
-        for (var r = 0; r < 3; r++) for (var cl = 0; cl < 5; cl++) dots += '<circle cx="' + (16 + cl * 7) + '" cy="' + (18 + r * 5) + '" r="1.4" fill="#64748b"/>';
+        for (var r = 0; r < 3; r++) for (var cl = 0; cl < 5; cl++) dots += '<circle cx="' + (16 + cl * 7) + '" cy="' + (18 + r * 5) + '" r="1.4" fill="#475569"/>';
       }
-      return '<svg viewBox="0 0 60 44" class="thumb-svg"><polygon points="6,26 24,14 54,14 36,26" fill="' + c + '" stroke="#475569" stroke-width="1.4"/><polygon points="6,26 36,26 36,30 6,30" fill="#94a3b8" stroke="#475569" stroke-width="1"/><polygon points="36,26 54,14 54,18 36,30" fill="#64748b" stroke="#475569" stroke-width="1"/>' + dots + '</svg>';
+      return '<svg viewBox="0 0 60 44" class="thumb-svg"><polygon points="6,26 24,14 54,14 36,26" fill="' + c + '" stroke="#3b6e94" stroke-width="1.2"/><polygon points="6,26 36,26 36,31 6,31" fill="#94a3b8" stroke="#3b6e94" stroke-width="1"/><polygon points="36,26 54,14 54,19 36,31" fill="#64748b" stroke="#3b6e94" stroke-width="1"/>' + dots + '</svg>';
     }
     if (kind === 'hinge_door') {
-      return '<svg viewBox="0 0 60 44" class="thumb-svg"><rect x="16" y="4" width="24" height="36" rx="2" fill="#f59f00" fill-opacity="0.55" stroke="#d97706" stroke-width="1.5"/><circle cx="35" cy="22" r="2" fill="#1e293b"/><rect x="14" y="9" width="3" height="6" fill="#334155"/><rect x="14" y="29" width="3" height="6" fill="#334155"/></svg>';
+      return '<svg viewBox="0 0 60 44" class="thumb-svg"><polygon points="17,5 41,5 41,39 17,39" fill="#ffd43b" fill-opacity="0.7" stroke="#d97706" stroke-width="1.4"/><polygon points="41,5 46,8 46,36 41,39" fill="#f59f00" stroke="#d97706" stroke-width="1"/><circle cx="35" cy="22" r="2.2" fill="#1e293b"/><rect x="15" y="10" width="3" height="6" rx="1" fill="#334155"/><rect x="15" y="28" width="3" height="6" rx="1" fill="#334155"/></svg>';
     }
     if (kind === 'alu_column') {
-      return '<svg viewBox="0 0 60 44" class="thumb-svg"><rect x="24" y="3" width="12" height="38" rx="1" fill="#b0b8c1" stroke="#475569" stroke-width="1.4"/><line x1="28" y1="3" x2="28" y2="41" stroke="#64748b"/><line x1="32" y1="3" x2="32" y2="41" stroke="#64748b"/></svg>';
+      return '<svg viewBox="0 0 60 44" class="thumb-svg"><polygon points="22,7 34,7 34,40 22,40" fill="#cbd5e1" stroke="#475569" stroke-width="1.2"/><polygon points="22,7 27,3 39,3 34,7" fill="#f1f5f9" stroke="#475569" stroke-width="1"/><polygon points="34,7 39,3 39,36 34,40" fill="#94a3b8" stroke="#475569" stroke-width="1"/><line x1="26" y1="7" x2="26" y2="40" stroke="#64748b"/><line x1="30" y1="7" x2="30" y2="40" stroke="#64748b"/></svg>';
     }
     if (kind === 'gasket_frame') {
       return '<svg viewBox="0 0 60 44" class="thumb-svg"><rect x="8" y="10" width="44" height="24" rx="2" fill="none" stroke="#3f4650" stroke-width="4"/></svg>';

@@ -1,4 +1,4 @@
-/* 클린룸 하드웨어 CAD 스튜디오 — 통합 UI 컨트롤러 (3D 도면 / 회로 배선 / 핀맵·BOM) */
+/* 클린룸 3D 만들기 — 통합 UI 컨트롤러 (Tinkercad 스타일 쉬운 UX + 3D / 회로 / BOM) */
 (function (global) {
   'use strict';
 
@@ -8,17 +8,19 @@
   var round = CRStudio.round;
 
   var state = {
-    ws: '3d',          // '3d' | 'circuit' | 'bom'
-    unit: 'cm',        // 'cm' | 'mm' | 'm'
-    theme: 'light',    // default Tinkercad light theme
-    drawerOpen: false, // default collapsed!
-    catView: 'grid',   // 'grid' | 'list'
+    ws: '3d',
+    unit: 'cm',
+    theme: 'light',
+    drawerOpen: (typeof window !== 'undefined' ? window.innerWidth > 900 : true),
+    catView: 'grid',
     catFilter: '',
     catKey: 'all',
     outFilter: '',
+    hintDismissed: false,
     lastMeasure: null,
     pipePts: [],
-    pipeLen: 0
+    pipeLen: 0,
+    dragKind: null
   };
 
   function toUnit(cm) {
@@ -39,6 +41,51 @@
   }
   function setStatus(msg) { $('status-msg').textContent = msg; }
 
+  /* ===== Live 3D ViewCube Sync ===== */
+  var vcEl = $('viewcube-3d');
+  var _vcEuler = new THREE.Euler(0, 0, 0, 'YXZ');
+  function syncViewCubeFromCamera(cam) {
+    if (!vcEl || !cam) return;
+    _vcEuler.setFromQuaternion(cam.quaternion, 'YXZ');
+    var rx = -THREE.MathUtils.radToDeg(_vcEuler.x);
+    var ry = -THREE.MathUtils.radToDeg(_vcEuler.y);
+    // Align CSS cube front face with camera orientation looking toward target
+    vcEl.style.transform = 'rotateX(' + round(-rx, 1) + 'deg) rotateY(' + round(ry, 1) + 'deg)';
+  }
+
+  /* ===== Contextual Beginner Hint Pill ===== */
+  function updateHintBar(mode, item) {
+    var bar = $('hint-bar-3d');
+    var txt = $('hint-bar-text');
+    if (!bar || !txt) return;
+    if (state.ws !== '3d' || state.hintDismissed) {
+      bar.hidden = true;
+      return;
+    }
+    bar.hidden = false;
+    if (mode === 'place') {
+      txt.innerHTML = '✨ <strong>파란 판이나 벽 위</strong>를 클릭해 놓으세요 · 취소: <kbd>Esc</kbd> 또는 우클릭';
+    } else if (mode === 'workplane_pick') {
+      txt.innerHTML = '🟦 위에 쌓고 싶은 물체의 <strong>윗면을 클릭</strong>하세요 · 빈 곳 클릭: 바닥으로 복귀';
+    } else if (mode === 'wall_draw') {
+      txt.innerHTML = '🧱 <strong>시작점 → 끝점</strong>을 클릭해 벽을 만드세요 · 끝내기: 우클릭 또는 <kbd>Esc</kbd>';
+    } else if (mode === 'surface_snap') {
+      txt.innerHTML = '🧲 부품을 붙일 <strong>벽 / 바닥 / 천장</strong>을 클릭하세요 · 취소: <kbd>Esc</kbd>';
+    } else if (mode === 'measure') {
+      txt.innerHTML = '📏 <strong>두 지점</strong>을 차례로 클릭하면 거리를 알려줍니다 · 취소: <kbd>Esc</kbd>';
+    } else if (mode === 'pipe_draw') {
+      txt.innerHTML = '〰 경로 지점을 클릭하세요 · 완료: <kbd>Enter</kbd> 또는 더블클릭';
+    } else if (item && !item.locked && item.kind !== 'pipe_path') {
+      txt.innerHTML = '<strong>몸통 끌기</strong>: 이동 · <strong>흰 네모</strong>: 크기/높이 · <strong>검정 ▲</strong>: 들기 · <strong>파란 곡선</strong>: 회전 · <strong>D</strong>: 바닥에 붙이기';
+    } else {
+      txt.innerHTML = '💡 오른쪽 부품을 끌어다 <strong>파란 판</strong>에 놓으세요 · 빈 곳 끌기: 화면 회전 · 휠: 확대/축소';
+    }
+  }
+  $('hint-bar-close').addEventListener('click', function () {
+    state.hintDismissed = true;
+    $('hint-bar-3d').hidden = true;
+  });
+
   /* ===== Initialize 3D Editor & 2D Circuit Editor ===== */
   var editor = new CRStudio.Editor($('viewport'), $('labels'), {
     onSelect: function (item) {
@@ -46,6 +93,7 @@
       renderInspector(item);
       updateOutlinerSelection(item ? item.id : null);
       updateStatusDim(item);
+      updateHintBar(editor.mode, item);
     },
     onChange: function () {
       renderOutliner();
@@ -59,10 +107,14 @@
       document.querySelectorAll('#mode-group button').forEach(function (b) {
         b.classList.toggle('active', b.dataset.mode === mode);
       });
+      $('dq-workplane').classList.toggle('active', mode === 'workplane_pick' || Math.abs(editor.workplaneY) > 0.01);
+      $('dq-ruler').classList.toggle('active', mode === 'measure');
       $('drawer-wall-cfg').hidden = (mode !== 'wall_draw');
-      $('dq-wall').classList.toggle('active', mode === 'wall_draw');
-      $('dq-snap').classList.toggle('active', mode === 'surface_snap');
       renderFloatingBar(mode);
+      updateHintBar(mode, editor.getSelectedItem());
+    },
+    onWorkplaneChange: function (y) {
+      $('dq-workplane').classList.toggle('active', Math.abs(y) > 0.01);
     },
     onMeasure: function (res) {
       state.lastMeasure = res;
@@ -73,6 +125,7 @@
       state.pipeLen = len;
       renderFloatingBar(editor.mode);
     },
+    onCameraUpdate: syncViewCubeFromCamera,
     onStatus: setStatus
   });
   global.__crEditor = editor;
@@ -103,7 +156,7 @@
     }
   }
 
-  /* ===== Workspace Switching (3D 도면 / 회로 배선 / 핀맵·BOM) ===== */
+  /* ===== Workspace Switching (3D 만들기 / 회로 연결 / 부품표·재단표) ===== */
   function setWorkspace(ws) {
     if (state.ws === 'circuit' && ws !== 'circuit') circuit.cancelPendingPin(true);
     state.ws = ws;
@@ -120,13 +173,17 @@
     $('subbar-3d').hidden = (ws !== '3d');
     $('subbar-circuit').hidden = (ws !== 'circuit');
     $('drawer-3d-tools').hidden = (ws !== '3d');
+    $('drawer-circuit-head').hidden = (ws !== 'circuit');
     $('drawer-wall-cfg').hidden = (ws !== '3d' || editor.mode !== 'wall_draw');
-    $('drawer-title').textContent = (ws === 'circuit') ? '회로 부품 (우리 목록)' : '부품 서랍 (3D)';
+    $('drawer-tip').textContent = (ws === 'circuit')
+      ? '회로 부품을 끌어다 놓거나 클릭해 추가하세요'
+      : '부품을 끌어다 파란 판에 놓거나 클릭하세요';
 
     state.catKey = 'all';
     initCategoryDropdown();
     renderCatalog();
     syncUndoRedo();
+    updateHintBar(editor.mode, editor.getSelectedItem());
 
     if (ws === '3d') {
       setTimeout(function () { editor.resize(); }, 20);
@@ -141,23 +198,33 @@
     b.addEventListener('click', function () { setWorkspace(b.dataset.ws); });
   });
 
-  /* ===== Single Right Collapsible Parts Drawer ===== */
+  /* ===== Single Right Collapsible Parts Drawer (Open by Default) ===== */
   function setDrawerOpen(open) {
     state.drawerOpen = Boolean(open);
     document.body.classList.toggle('drawer-closed', !state.drawerOpen);
+    $('drawer-toggle-tab').textContent = state.drawerOpen ? '❯' : '❮';
+    $('drawer-toggle-tab').title = state.drawerOpen ? '부품 서랍 접기 (])' : '부품 서랍 열기 (])';
     setTimeout(function () { editor.resize(); }, 220);
   }
-  $('drawer-tab').addEventListener('click', function () { setDrawerOpen(true); });
-  $('drawer-close').addEventListener('click', function () { setDrawerOpen(false); });
+  $('drawer-toggle-tab').addEventListener('click', function () { setDrawerOpen(!state.drawerOpen); });
 
-  $('dq-wall').addEventListener('click', function () {
-    editor.setMode(editor.mode === 'wall_draw' ? 'select' : 'wall_draw');
+  // Apply initial drawer state
+  document.body.classList.toggle('drawer-closed', !state.drawerOpen);
+  $('drawer-toggle-tab').textContent = state.drawerOpen ? '❯' : '❮';
+
+  // Top 3 Tinkercad Blue Drawer Icons
+  $('dq-workplane').addEventListener('click', function () {
+    if (editor.mode === 'workplane_pick') {
+      editor.setMode('select');
+    } else {
+      editor.setMode('workplane_pick');
+    }
   });
-  $('dq-snap').addEventListener('click', function () {
-    editor.setMode(editor.mode === 'surface_snap' ? 'select' : 'surface_snap');
+  $('dq-ruler').addEventListener('click', function () {
+    editor.setMode(editor.mode === 'measure' ? 'select' : 'measure');
   });
-  $('dq-outliner').addEventListener('click', function () {
-    toggle3DPopover('popover-outliner', 'btn-outliner');
+  $('btn-wall-done').addEventListener('click', function () {
+    editor.setMode('select');
   });
 
   function initCategoryDropdown() {
@@ -165,9 +232,11 @@
     sel.innerHTML = '';
     var allOpt = document.createElement('option');
     allOpt.value = 'all';
-    allOpt.textContent = '전체 카테고리';
+    allOpt.textContent = (state.ws === 'circuit') ? '전체 회로 부품' : '전체 부품 보기';
     sel.appendChild(allOpt);
-    var keys = (state.ws === 'circuit') ? ['control', 'sensor', 'actuator'] : ['structure', 'sensor', 'actuator', 'control'];
+    var keys = (state.ws === 'circuit')
+      ? ['control', 'sensor', 'actuator']
+      : ['basic', 'structure', 'sensor', 'actuator', 'control'];
     keys.forEach(function (k) {
       var o = document.createElement('option');
       o.value = k;
@@ -186,7 +255,6 @@
     wrap.className = state.catView === 'list' ? 'cat-list-1' : 'cat-grid-3';
 
     if (state.ws === 'circuit') {
-      // ONLY our 22 catalog parts — zero generic Tinkercad toys
       var cList = CP.getList().filter(function (def) {
         if (state.catKey !== 'all' && def.category !== state.catKey) return false;
         if (!q) return true;
@@ -216,7 +284,7 @@
       return;
     }
 
-    // 3D mode catalog (exact CRStudio.CATALOG)
+    // 3D mode catalog (Basic Tinkercad shapes + Cleanroom catalog)
     var list = CRStudio.ALL_CATALOG.filter(function (it) {
       var cat = it.category === 'zone' ? 'structure' : it.category;
       if (state.catKey !== 'all' && cat !== state.catKey) return false;
@@ -224,7 +292,7 @@
       return (it.name + ' ' + it.kind + ' ' + (it.pin || '') + ' ' + (it.memo || '')).toLowerCase().indexOf(q) !== -1;
     });
     if (!list.length) {
-      root.innerHTML = '<div class="empty-hint">일치하는 3D 부품이 없습니다.</div>';
+      root.innerHTML = '<div class="empty-hint">일치하는 부품이 없습니다.</div>';
       return;
     }
     list.forEach(function (tpl) {
@@ -232,24 +300,54 @@
       var badge = tpl.pin || (toUnit(tpl.sx) + '×' + toUnit(tpl.sz) + state.unit);
       var btn = document.createElement('button');
       btn.className = 'part-card';
-      btn.title = tpl.name + (tpl.memo ? '\n' + tpl.memo : '');
+      btn.draggable = true;
+      btn.title = tpl.name + (tpl.memo ? '\n' + tpl.memo : '') + '\n(끌어다 놓기 또는 클릭해서 배치)';
       btn.innerHTML = CP.getThumbnailSVG(tpl.kind, tpl.color) +
         '<span class="nm">' + escapeHtml(shortNm) + '</span>' +
         '<span class="bg">' + escapeHtml(badge) + '</span>';
+      btn.addEventListener('dragstart', function (ev) {
+        state.dragKind = tpl.kind;
+        ev.dataTransfer.setData('text/cr-3d-kind', tpl.kind);
+        ev.dataTransfer.effectAllowed = 'copy';
+      });
+      btn.addEventListener('dragend', function () {
+        state.dragKind = null;
+        $('viewport').classList.remove('drop-active');
+        editor.clearDropPreview();
+      });
       btn.addEventListener('click', function () {
-        var newItem = CRStudio.createItemFromCatalog(tpl.kind, {
-          x: 12,
-          y: Math.max(tpl.sy / 2, tpl.category === 'sensor' ? 18 : tpl.sy / 2),
-          z: 0
-        });
-        editor.addItem(newItem);
-        editor.setMode('select');
-        setStatus('"' + newItem.name + '" 추가 완료 (부착(S)으로 벽면에 붙일 수 있음)');
+        editor.startPlaceMode(tpl.kind);
       });
       wrap.appendChild(btn);
     });
     root.appendChild(wrap);
   }
+
+  // Native Drag-and-Drop onto 3D viewport
+  var vpEl = $('viewport');
+  vpEl.addEventListener('dragover', function (ev) {
+    if (!state.dragKind && ev.dataTransfer.types.indexOf('text/cr-3d-kind') === -1) return;
+    ev.preventDefault();
+    ev.dataTransfer.dropEffect = 'copy';
+    vpEl.classList.add('drop-active');
+    var kind = state.dragKind || ev.dataTransfer.getData('text/cr-3d-kind');
+    if (kind) editor.updateDropPreview(kind, ev.clientX, ev.clientY);
+  });
+  vpEl.addEventListener('dragleave', function (ev) {
+    if (ev.target === vpEl) {
+      vpEl.classList.remove('drop-active');
+      editor.clearDropPreview();
+    }
+  });
+  vpEl.addEventListener('drop', function (ev) {
+    var kind = state.dragKind || ev.dataTransfer.getData('text/cr-3d-kind');
+    if (!kind) return;
+    ev.preventDefault();
+    state.dragKind = null;
+    vpEl.classList.remove('drop-active');
+    editor.updateDropPreview(kind, ev.clientX, ev.clientY);
+    editor.commitDropPreview();
+  });
 
   $('cat-select').addEventListener('change', function () { state.catKey = $('cat-select').value; renderCatalog(); });
   $('cat-search').addEventListener('input', function () { state.catFilter = $('cat-search').value; renderCatalog(); });
@@ -298,7 +396,7 @@
     var all = editor.getItems();
     var selId = editor.selectedId;
 
-    ['structure', 'sensor', 'actuator', 'control', 'zone'].forEach(function (catKey) {
+    ['basic', 'structure', 'sensor', 'actuator', 'control', 'zone'].forEach(function (catKey) {
       var groupItems = all.filter(function (it) {
         if ((it.category || 'structure') !== catKey) return false;
         if (!q) return true;
@@ -379,7 +477,7 @@
   }
   $('out-search').addEventListener('input', function () { state.outFilter = $('out-search').value; renderOutliner(); });
 
-  /* ===== Selection-Only Mini Floating Inspector Popover ===== */
+  /* ===== Tinkercad-Style Friendly "셰이프" Selection Card ===== */
   function numField(label, value, step, onCommit) {
     var d = document.createElement('div');
     d.className = 'fld';
@@ -395,6 +493,54 @@
     return d;
   }
 
+  function sliderDimRow(label, cmVal, onPreview, onCommit) {
+    var row = document.createElement('div');
+    row.className = 'slider-dim-row';
+    var lbl = document.createElement('label');
+    lbl.textContent = label;
+
+    var maxCm = Math.max(40, Math.ceil((Number(cmVal) || 10) * 1.8 / 10) * 10);
+    var rng = document.createElement('input');
+    rng.type = 'range';
+    rng.min = '0.2';
+    rng.max = String(maxCm);
+    rng.step = '0.2';
+    rng.value = Math.max(0.2, Number(cmVal) || 1);
+
+    var num = document.createElement('input');
+    num.type = 'number';
+    num.step = state.unit === 'mm' ? '1' : (state.unit === 'm' ? '0.01' : '0.1');
+    num.value = toUnit(cmVal);
+
+    rng.addEventListener('input', function () {
+      var v = Number(rng.value);
+      num.value = toUnit(v);
+      if (onPreview) onPreview(v);
+    });
+    rng.addEventListener('change', function () {
+      onCommit(Number(rng.value));
+    });
+    num.addEventListener('change', function () {
+      var cm = Math.max(0.2, fromUnit(num.value));
+      if (cm > Number(rng.max)) rng.max = String(Math.ceil(cm * 1.5));
+      rng.value = cm;
+      onCommit(cm);
+    });
+
+    row.appendChild(lbl);
+    row.appendChild(rng);
+    row.appendChild(num);
+    return row;
+  }
+
+  var QUICK_MAT_CHIPS = [
+    { key: 'formax_white_5t', label: '흰색', swatch: '#e6ebf2' },
+    { key: 'formax_dark_5t',  label: '검정', swatch: '#343b46' },
+    { key: 'acrylic_3t',      label: '투명', swatch: '#9fd8ff' },
+    { key: 'woodrock_5t',     label: '우드락', swatch: '#dfc996' },
+    { key: 'perforated_3t',   label: '타공판', swatch: '#cfd7e0' }
+  ];
+
   function renderInspector(item) {
     var pop = $('inspector-popover');
     var body = $('inspector-body');
@@ -403,20 +549,20 @@
       return;
     }
     pop.hidden = false;
-    $('insp-title').textContent = item.name || '속성';
+    $('insp-title').textContent = item.name || '셰이프';
     $('insp-unit-lbl').textContent = state.unit;
     body.innerHTML = '';
     var u = state.unit;
     var stepLen = state.unit === 'mm' ? '1' : (state.unit === 'm' ? '0.01' : '0.1');
 
-    // Quick Action Buttons (Lock, Hide, Snap, Focus, Dup, Del)
+    // Quick Action Buttons (Beginner friendly emojis + clear verbs)
     var actions = document.createElement('div');
     actions.className = 'action-grid';
     [
-      [item.locked ? '잠금해제' : '잠금', function () { editor.updateItem(item.id, { locked: !item.locked }, { rebuild: false }); }],
-      [item.visible === false ? '표시' : '숨김', function () { editor.updateItem(item.id, { visible: item.visible === false }, { rebuild: false }); }],
-      ['벽면 부착', function () { editor.setMode('surface_snap'); }],
-      ['바닥 밀착', function () { editor.dropSelectedToFloor(); }],
+      ['⬇ 바닥', function () { editor.dropSelectedToFloor(); }],
+      ['🧲 벽 부착', function () { editor.setMode('surface_snap'); }],
+      [item.locked ? '🔓 풀기' : '🔒 잠금', function () { editor.updateItem(item.id, { locked: !item.locked }, { rebuild: false }); }],
+      [item.visible === false ? '👁 보이기' : '숨기기', function () { editor.updateItem(item.id, { visible: item.visible === false }, { rebuild: false }); }],
       ['복제', function () { editor.duplicateSelected(); }],
       ['삭제', function () { editor.deleteSelected(); }, 'danger']
     ].forEach(function (def) {
@@ -428,107 +574,36 @@
     });
     body.appendChild(actions);
 
-    // Name / Category / Pin
-    var nameFld = document.createElement('div');
-    nameFld.className = 'fld';
-    nameFld.innerHTML = '<span>이름</span>';
-    var nameInp = document.createElement('input');
-    nameInp.type = 'text';
-    nameInp.value = item.name || '';
-    nameInp.addEventListener('change', function () {
-      editor.updateItem(item.id, { name: nameInp.value.trim() || item.name }, { rebuild: false });
+    // Quick Color & Material Swatches (Tinkercad Solid / Transparent feel)
+    var mTitle = document.createElement('div');
+    mTitle.className = 'sec-title';
+    mTitle.textContent = '색상 · 재질';
+    body.appendChild(mTitle);
+
+    var swWrap = document.createElement('div');
+    swWrap.className = 'mat-swatches';
+    QUICK_MAT_CHIPS.forEach(function (chip) {
+      var m = CRStudio.MATERIALS[chip.key];
+      if (!m) return;
+      var cb = document.createElement('button');
+      cb.className = 'mat-chip' + (item.material === chip.key ? ' active' : '');
+      cb.innerHTML = '<i style="background:' + chip.swatch + '"></i>' + chip.label;
+      cb.addEventListener('click', function () {
+        var patch = { material: m.id, color: m.color, opacity: m.opacity };
+        if (CRStudio.isPanelItem(item) && m.thickness > 0) {
+          if (item.panelPlane === 'xz') patch.sy = m.thickness; else patch.sz = m.thickness;
+        }
+        editor.updateItem(item.id, patch, { rebuild: true });
+      });
+      swWrap.appendChild(cb);
     });
-    nameFld.appendChild(nameInp);
-    body.appendChild(nameFld);
-
-    var catPin = document.createElement('div');
-    catPin.className = 'grid2';
-    var catFld = document.createElement('div');
-    catFld.className = 'fld';
-    catFld.innerHTML = '<span>분류</span>';
-    var catSel = document.createElement('select');
-    Object.keys(CRStudio.CATEGORY_META).forEach(function (k) {
-      var o = document.createElement('option');
-      o.value = k; o.textContent = CRStudio.CATEGORY_META[k].short;
-      if (item.category === k) o.selected = true;
-      catSel.appendChild(o);
-    });
-    catSel.addEventListener('change', function () { editor.updateItem(item.id, { category: catSel.value }, { rebuild: false }); });
-    catFld.appendChild(catSel);
-    catPin.appendChild(catFld);
-
-    var pinFld = document.createElement('div');
-    pinFld.className = 'fld';
-    pinFld.innerHTML = '<span>핀/채널</span>';
-    var pinInp = document.createElement('input');
-    pinInp.type = 'text';
-    pinInp.value = item.pin || '';
-    pinInp.addEventListener('change', function () { editor.updateItem(item.id, { pin: pinInp.value.trim() }, { rebuild: false }); });
-    pinFld.appendChild(pinInp);
-    catPin.appendChild(pinFld);
-    body.appendChild(catPin);
-
-    // Transform
-    if (item.kind !== 'pipe_path') {
-      var tTitle = document.createElement('div');
-      tTitle.className = 'sec-title';
-      tTitle.textContent = '위치 · 크기 · 회전 (' + u + ' / °)';
-      body.appendChild(tTitle);
-
-      var posGrid = document.createElement('div');
-      posGrid.className = 'grid3';
-      posGrid.appendChild(numField('X', toUnit(item.x), stepLen, function (v) { editor.updateItem(item.id, { x: fromUnit(v) }); }));
-      posGrid.appendChild(numField('Y', toUnit(item.y), stepLen, function (v) { editor.updateItem(item.id, { y: fromUnit(v) }); }));
-      posGrid.appendChild(numField('Z', toUnit(item.z), stepLen, function (v) { editor.updateItem(item.id, { z: fromUnit(v) }); }));
-      body.appendChild(posGrid);
-
-      var szGrid = document.createElement('div');
-      szGrid.className = 'grid3';
-      szGrid.appendChild(numField('가로 W', toUnit(item.sx), stepLen, function (v) { editor.updateItem(item.id, { sx: Math.max(0.15, fromUnit(v)) }, { rebuild: true }); }));
-      szGrid.appendChild(numField('높이 H', toUnit(item.sy), stepLen, function (v) { editor.updateItem(item.id, { sy: Math.max(0.1, fromUnit(v)) }, { rebuild: true }); }));
-      szGrid.appendChild(numField('깊이 D', toUnit(item.sz), stepLen, function (v) { editor.updateItem(item.id, { sz: Math.max(0.1, fromUnit(v)) }, { rebuild: true }); }));
-      body.appendChild(szGrid);
-
-      var rotGrid = document.createElement('div');
-      rotGrid.className = 'grid3';
-      rotGrid.appendChild(numField('RX °', round(item.rx, 1), '1', function (v) { editor.updateItem(item.id, { rx: Number(v) || 0 }); }));
-      rotGrid.appendChild(numField('RY °', round(item.ry, 1), '1', function (v) { editor.updateItem(item.id, { ry: Number(v) || 0 }); }));
-      rotGrid.appendChild(numField('RZ °', round(item.rz, 1), '1', function (v) { editor.updateItem(item.id, { rz: Number(v) || 0 }); }));
-      body.appendChild(rotGrid);
-    }
-
-    // Material / Color / Opacity
-    var matFld = document.createElement('div');
-    matFld.className = 'fld';
-    matFld.innerHTML = '<span>재질</span>';
-    var matSel = document.createElement('select');
-    var noneOpt = document.createElement('option');
-    noneOpt.value = ''; noneOpt.textContent = '직접 지정';
-    matSel.appendChild(noneOpt);
-    Object.keys(CRStudio.MATERIALS).forEach(function (k) {
-      var m = CRStudio.MATERIALS[k];
-      var o = document.createElement('option');
-      o.value = k; o.textContent = m.label;
-      if (item.material === k) o.selected = true;
-      matSel.appendChild(o);
-    });
-    matSel.addEventListener('change', function () {
-      var m = CRStudio.MATERIALS[matSel.value];
-      if (!m) { editor.updateItem(item.id, { material: '' }, { rebuild: true }); return; }
-      var patch = { material: m.id, color: m.color, opacity: m.opacity };
-      if (CRStudio.isPanelItem(item) && m.thickness > 0) {
-        if (item.panelPlane === 'xz') patch.sy = m.thickness; else patch.sz = m.thickness;
-      }
-      editor.updateItem(item.id, patch, { rebuild: true });
-    });
-    matFld.appendChild(matSel);
-    body.appendChild(matFld);
+    body.appendChild(swWrap);
 
     var coGrid = document.createElement('div');
     coGrid.className = 'grid2';
     var cFld = document.createElement('div');
     cFld.className = 'fld';
-    cFld.innerHTML = '<span>색상</span>';
+    cFld.innerHTML = '<span>직접 색 고르기</span>';
     var cInp = document.createElement('input');
     cInp.type = 'color';
     cInp.value = item.color || '#868e96';
@@ -540,11 +615,11 @@
     var oVal = item.opacity !== undefined ? item.opacity : 1;
     var oFld = document.createElement('div');
     oFld.className = 'fld';
-    oFld.innerHTML = '<span>투명도 (' + Math.round(oVal * 100) + '%)</span>';
+    oFld.innerHTML = '<span>투명도 ' + Math.round(oVal * 100) + '%</span>';
     var oInp = document.createElement('input');
     oInp.type = 'range'; oInp.min = '0.05'; oInp.max = '1'; oInp.step = '0.05'; oInp.value = oVal;
     oInp.addEventListener('input', function () {
-      oFld.querySelector('span').textContent = '투명도 (' + Math.round(Number(oInp.value) * 100) + '%)';
+      oFld.querySelector('span').textContent = '투명도 ' + Math.round(Number(oInp.value) * 100) + '%';
       editor.updateItem(item.id, { opacity: Number(oInp.value) }, { rebuild: true, recordHistory: false });
     });
     oInp.addEventListener('change', function () { editor.updateItem(item.id, { opacity: Number(oInp.value) }, { rebuild: true, recordHistory: true }); });
@@ -552,16 +627,82 @@
     coGrid.appendChild(oFld);
     body.appendChild(coGrid);
 
-    // Door angle
+    // Friendly Size Sliders (가로 / 깊이 / 높이)
+    if (item.kind !== 'pipe_path') {
+      var sTitle = document.createElement('div');
+      sTitle.className = 'sec-title';
+      sTitle.innerHTML = '<span>크기 (' + u + ')</span><small>끌거나 숫자 입력</small>';
+      body.appendChild(sTitle);
+
+      body.appendChild(sliderDimRow('가로', item.sx,
+        function (v) { editor.updateItem(item.id, { sx: v }, { rebuild: true, recordHistory: false }); },
+        function (v) { editor.updateItem(item.id, { sx: v }, { rebuild: true, recordHistory: true }); }
+      ));
+      body.appendChild(sliderDimRow('깊이', item.sz,
+        function (v) { editor.updateItem(item.id, { sz: v }, { rebuild: true, recordHistory: false }); },
+        function (v) { editor.updateItem(item.id, { sz: v }, { rebuild: true, recordHistory: true }); }
+      ));
+      body.appendChild(sliderDimRow('높이', item.sy,
+        function (v) {
+          var prevBottom = item.y - item.sy / 2;
+          editor.updateItem(item.id, { sy: v, y: round(prevBottom + v / 2, 2) }, { rebuild: true, recordHistory: false });
+        },
+        function (v) {
+          var prevBottom = item.y - item.sy / 2;
+          editor.updateItem(item.id, { sy: v, y: round(prevBottom + v / 2, 2) }, { rebuild: true, recordHistory: true });
+        }
+      ));
+
+      // Height from workplane + Quick Rotation buttons
+      var elevVal = round((item.y - item.sy / 2) - editor.workplaneY, 2);
+      var erRow = document.createElement('div');
+      erRow.className = 'grid2';
+      erRow.style.marginTop = '4px';
+      erRow.appendChild(numField('바닥 높이 (' + u + ')', toUnit(elevVal), stepLen, function (v) {
+        var bottom = editor.workplaneY + fromUnit(v);
+        editor.updateItem(item.id, { y: round(bottom + item.sy / 2, 2) }, { rebuild: false, recordHistory: true });
+      }));
+      var dropWrap = document.createElement('div');
+      dropWrap.className = 'fld';
+      dropWrap.innerHTML = '<span>&nbsp;</span>';
+      var db = document.createElement('button');
+      db.className = 'tc-btn sm primary-soft';
+      db.textContent = '바닥에 붙이기';
+      db.addEventListener('click', function () { editor.dropSelectedToFloor(); });
+      dropWrap.appendChild(db);
+      erRow.appendChild(dropWrap);
+      body.appendChild(erRow);
+
+      var rTitle = document.createElement('div');
+      rTitle.className = 'sec-title';
+      rTitle.innerHTML = '<span>회전하기</span><small>현재 ' + round(item.ry, 1) + '°</small>';
+      body.appendChild(rTitle);
+      var rotBtns = document.createElement('div');
+      rotBtns.className = 'grid4';
+      [-90, -15, 15, 90].forEach(function (delta) {
+        var rb = document.createElement('button');
+        rb.className = 'tc-btn sm';
+        rb.textContent = (delta < 0 ? '↺ ' : '↻ ') + Math.abs(delta) + '°';
+        rb.addEventListener('click', function () {
+          var next = round((((Number(item.ry) || 0) + delta + 180) % 360 + 360) % 360 - 180, 1);
+          editor.updateItem(item.id, { ry: next }, { rebuild: false, recordHistory: true });
+        });
+        rotBtns.appendChild(rb);
+      });
+      body.appendChild(rotBtns);
+    }
+
+    // Door open angle
     if (item.kind === 'hinge_door') {
       var deg = Number(item.openAngle) || 0;
       var dFld = document.createElement('div');
       dFld.className = 'fld';
-      dFld.innerHTML = '<span>열림 각도: ' + deg + '°</span>';
+      dFld.style.marginTop = '6px';
+      dFld.innerHTML = '<span>문 열림 각도: ' + deg + '°</span>';
       var dRng = document.createElement('input');
       dRng.type = 'range'; dRng.min = '0'; dRng.max = '120'; dRng.step = '1'; dRng.value = deg;
       dRng.addEventListener('input', function () {
-        dFld.querySelector('span').textContent = '열림 각도: ' + dRng.value + '°';
+        dFld.querySelector('span').textContent = '문 열림 각도: ' + dRng.value + '°';
         editor.updateItem(item.id, { openAngle: Number(dRng.value) }, { rebuild: true, recordHistory: false });
       });
       dRng.addEventListener('change', function () { editor.updateItem(item.id, { openAngle: Number(dRng.value) }, { rebuild: true, recordHistory: true }); });
@@ -574,17 +715,17 @@
       var len = CRStudio.Geometry.computePipeLength(item.points);
       var info = document.createElement('div');
       info.className = 'badge-info';
-      info.style.margin = '4px 0';
-      info.textContent = '총 연장: ' + toUnit(len) + u + ' · 경유점 ' + (item.points ? item.points.length : 0) + '개';
+      info.style.margin = '6px 0';
+      info.textContent = '총 길이: ' + toUnit(len) + u + ' · 경유점 ' + (item.points ? item.points.length : 0) + '개';
       body.appendChild(info);
       var diaFld = document.createElement('div');
       diaFld.className = 'fld';
-      diaFld.innerHTML = '<span>직경 (Ø ' + toUnit(item.diameter || item.sx) + u + ')</span>';
+      diaFld.innerHTML = '<span>굵기 (Ø ' + toUnit(item.diameter || item.sx) + u + ')</span>';
       var diaInp = document.createElement('input');
       diaInp.type = 'range'; diaInp.min = '0.4'; diaInp.max = '12'; diaInp.step = '0.2';
       diaInp.value = item.diameter || item.sx || 1.2;
       diaInp.addEventListener('input', function () {
-        diaFld.querySelector('span').textContent = '직경 (Ø ' + toUnit(Number(diaInp.value)) + u + ')';
+        diaFld.querySelector('span').textContent = '굵기 (Ø ' + toUnit(Number(diaInp.value)) + u + ')';
         editor.updateItem(item.id, { diameter: Number(diaInp.value), sx: Number(diaInp.value) }, { rebuild: true, recordHistory: false });
       });
       diaInp.addEventListener('change', function () {
@@ -599,7 +740,7 @@
       var div = document.createElement('div'); div.className = 'divider'; body.appendChild(div);
       var cTitle = document.createElement('div');
       cTitle.className = 'sec-title';
-      cTitle.innerHTML = '<span>타공 편집</span><small>' + ((item.cutouts || []).length) + '개</small>';
+      cTitle.innerHTML = '<span>구멍 뚫기 (타공)</span><small>' + ((item.cutouts || []).length) + '개</small>';
       body.appendChild(cTitle);
 
       var presetWrap = document.createElement('div');
@@ -625,7 +766,7 @@
         box.className = 'cutout-item';
         var hd = document.createElement('div');
         hd.className = 'cutout-head';
-        hd.innerHTML = '<span>#' + (idx + 1) + ' ' + escapeHtml(cut.label || '타공') + '</span>';
+        hd.innerHTML = '<span>#' + (idx + 1) + ' ' + escapeHtml(cut.label || '구멍') + '</span>';
         var del = document.createElement('button');
         del.className = 'icon-btn danger'; del.textContent = '✕';
         del.addEventListener('click', function () {
@@ -640,28 +781,102 @@
           var list = (item.cutouts || []).map(function (c, i) { return i === idx ? Object.assign({}, c, patch) : c; });
           editor.updateItem(item.id, { cutouts: list }, { rebuild: true, recordHistory: true });
         };
-        row.appendChild(numField('U', toUnit(cut.u || 0), stepLen, function (v) { updateCut({ u: fromUnit(v) }); }));
-        row.appendChild(numField('V', toUnit(cut.v || 0), stepLen, function (v) { updateCut({ v: fromUnit(v) }); }));
+        row.appendChild(numField('가로위치', toUnit(cut.u || 0), stepLen, function (v) { updateCut({ u: fromUnit(v) }); }));
+        row.appendChild(numField('세로위치', toUnit(cut.v || 0), stepLen, function (v) { updateCut({ v: fromUnit(v) }); }));
         if (cut.shape === 'circle') {
-          row.appendChild(numField('Ø', toUnit(cut.diameter || 5), stepLen, function (v) { updateCut({ diameter: Math.max(0.3, fromUnit(v)) }); }));
+          row.appendChild(numField('지름', toUnit(cut.diameter || 5), stepLen, function (v) { updateCut({ diameter: Math.max(0.3, fromUnit(v)) }); }));
         } else {
-          row.appendChild(numField('W', toUnit(cut.w || 8), stepLen, function (v) { updateCut({ w: Math.max(0.3, fromUnit(v)) }); }));
-          row.appendChild(numField('H', toUnit(cut.h || 8), stepLen, function (v) { updateCut({ h: Math.max(0.3, fromUnit(v)) }); }));
+          row.appendChild(numField('가로', toUnit(cut.w || 8), stepLen, function (v) { updateCut({ w: Math.max(0.3, fromUnit(v)) }); }));
+          row.appendChild(numField('세로', toUnit(cut.h || 8), stepLen, function (v) { updateCut({ h: Math.max(0.3, fromUnit(v)) }); }));
         }
         box.appendChild(row); body.appendChild(box);
       });
     }
 
-    // Memo
+    // Collapsible Advanced Details (closed by default so beginners aren't overwhelmed!)
+    var adv = document.createElement('details');
+    adv.className = 'insp-details';
+    var sum = document.createElement('summary');
+    sum.textContent = '상세 설정 (좌표 · 핀 · 메모)';
+    adv.appendChild(sum);
+    var abody = document.createElement('div');
+    abody.className = 'insp-details-body';
+
+    var nameFld = document.createElement('div');
+    nameFld.className = 'fld';
+    nameFld.innerHTML = '<span>부품 이름</span>';
+    var nameInp = document.createElement('input');
+    nameInp.type = 'text';
+    nameInp.value = item.name || '';
+    nameInp.addEventListener('change', function () {
+      editor.updateItem(item.id, { name: nameInp.value.trim() || item.name }, { rebuild: false });
+    });
+    nameFld.appendChild(nameInp);
+    abody.appendChild(nameFld);
+
+    var catPin = document.createElement('div');
+    catPin.className = 'grid2';
+    var catFld = document.createElement('div');
+    catFld.className = 'fld';
+    catFld.innerHTML = '<span>분류</span>';
+    var catSel = document.createElement('select');
+    Object.keys(CRStudio.CATEGORY_META).forEach(function (k) {
+      var o = document.createElement('option');
+      o.value = k; o.textContent = CRStudio.CATEGORY_META[k].short;
+      if (item.category === k) o.selected = true;
+      catSel.appendChild(o);
+    });
+    catSel.addEventListener('change', function () { editor.updateItem(item.id, { category: catSel.value }, { rebuild: false }); });
+    catFld.appendChild(catSel);
+    catPin.appendChild(catFld);
+
+    var pinFld = document.createElement('div');
+    pinFld.className = 'fld';
+    pinFld.innerHTML = '<span>핀 / 채널</span>';
+    var pinInp = document.createElement('input');
+    pinInp.type = 'text';
+    pinInp.value = item.pin || '';
+    pinInp.addEventListener('change', function () { editor.updateItem(item.id, { pin: pinInp.value.trim() }, { rebuild: false }); });
+    pinFld.appendChild(pinInp);
+    catPin.appendChild(pinFld);
+    abody.appendChild(catPin);
+
+    if (item.kind !== 'pipe_path') {
+      var posTitle = document.createElement('div');
+      posTitle.className = 'sec-title';
+      posTitle.textContent = '정확한 좌표 (' + u + ')';
+      abody.appendChild(posTitle);
+      var posGrid = document.createElement('div');
+      posGrid.className = 'grid3';
+      posGrid.appendChild(numField('X', toUnit(item.x), stepLen, function (v) { editor.updateItem(item.id, { x: fromUnit(v) }); }));
+      posGrid.appendChild(numField('Y', toUnit(item.y), stepLen, function (v) { editor.updateItem(item.id, { y: fromUnit(v) }); }));
+      posGrid.appendChild(numField('Z', toUnit(item.z), stepLen, function (v) { editor.updateItem(item.id, { z: fromUnit(v) }); }));
+      abody.appendChild(posGrid);
+
+      var rotTitle = document.createElement('div');
+      rotTitle.className = 'sec-title';
+      rotTitle.textContent = '각도 (°)';
+      abody.appendChild(rotTitle);
+      var rotGrid = document.createElement('div');
+      rotGrid.className = 'grid3';
+      rotGrid.appendChild(numField('RX', round(item.rx, 1), '1', function (v) { editor.updateItem(item.id, { rx: Number(v) || 0 }); }));
+      rotGrid.appendChild(numField('RY', round(item.ry, 1), '1', function (v) { editor.updateItem(item.id, { ry: Number(v) || 0 }); }));
+      rotGrid.appendChild(numField('RZ', round(item.rz, 1), '1', function (v) { editor.updateItem(item.id, { rz: Number(v) || 0 }); }));
+      abody.appendChild(rotGrid);
+    }
+
     var memoFld = document.createElement('div');
     memoFld.className = 'fld';
-    memoFld.style.marginTop = '6px';
+    memoFld.style.marginTop = '4px';
     memoFld.innerHTML = '<span>메모</span>';
     var memoTa = document.createElement('textarea');
     memoTa.value = item.memo || '';
     memoTa.addEventListener('change', function () { editor.updateItem(item.id, { memo: memoTa.value }, { rebuild: false }); });
     memoFld.appendChild(memoTa);
-    body.appendChild(memoFld);
+    abody.appendChild(memoFld);
+
+    adv.appendChild(abody);
+    body.appendChild(adv);
   }
 
   $('close-inspector').addEventListener('click', function () { editor.clearSelection(); });
@@ -671,7 +886,7 @@
     if (item.kind === 'pipe_path') {
       $('sb-sel-dim').textContent = '배관 Ø' + toUnit(item.diameter || item.sx) + ' · 총 ' + toUnit(CRStudio.Geometry.computePipeLength(item.points)) + state.unit;
     } else {
-      $('sb-sel-dim').textContent = toUnit(item.sx) + '×' + toUnit(item.sy) + '×' + toUnit(item.sz) + state.unit;
+      $('sb-sel-dim').textContent = toUnit(item.sx) + '×' + toUnit(item.sz) + '×' + toUnit(item.sy) + state.unit;
     }
   }
 
@@ -696,10 +911,22 @@
     } else if (popId === 'popover-collision') {
       editor.clearCollisionHighlight();
     }
+    $('adv-menu').hidden = true;
   }
   $('btn-outliner').addEventListener('click', function () { toggle3DPopover('popover-outliner', 'btn-outliner'); });
   $('btn-section').addEventListener('click', function () { toggle3DPopover('popover-section', 'btn-section'); });
   $('btn-collision').addEventListener('click', function () { toggle3DPopover('popover-collision', 'btn-collision'); });
+  $('adv-pipe').addEventListener('click', function () {
+    editor.setMode(editor.mode === 'pipe_draw' ? 'select' : 'pipe_draw');
+    $('adv-menu').hidden = true;
+  });
+  $('btn-toggle-cad-gizmo').addEventListener('click', function () {
+    var next = editor.gizmoStyle === 'tinker' ? 'cad' : 'tinker';
+    editor.setGizmoStyle(next);
+    $('btn-toggle-cad-gizmo').textContent = next === 'cad' ? '⊞ CAD 3축 화살표 모드: 켜짐' : '⊞ CAD 3축 화살표 모드: 꺼짐';
+    $('gizmo-group').hidden = (next !== 'cad');
+    $('adv-menu').hidden = true;
+  });
   $('close-outliner').addEventListener('click', function () { $('popover-outliner').hidden = true; $('btn-outliner').classList.remove('active'); });
   $('close-section').addEventListener('click', function () { $('popover-section').hidden = true; $('btn-section').classList.remove('active'); });
   $('close-collision').addEventListener('click', function () { $('popover-collision').hidden = true; $('btn-collision').classList.remove('active'); editor.clearCollisionHighlight(); });
@@ -722,8 +949,8 @@
     if (!isFinite(tol) || tol < 0) tol = 0.15;
     var pairs = editor.runCollisionCheck(tol);
     var res = $('col-results');
-    if (!pairs.length) { res.innerHTML = '<span style="color:var(--ok);font-weight:700;">✓ 감지된 간섭이 없습니다.</span>'; return; }
-    res.innerHTML = '<div style="margin-bottom:4px;color:var(--danger);font-weight:700;">⚠ ' + pairs.length + '건의 간섭 의심 구간</div>';
+    if (!pairs.length) { res.innerHTML = '<span style="color:var(--ok);font-weight:700;">✓ 겹치는 부품이 없습니다.</span>'; return; }
+    res.innerHTML = '<div style="margin-bottom:4px;color:var(--danger);font-weight:700;">⚠ ' + pairs.length + '건의 겹침 의심 구간</div>';
     pairs.forEach(function (p) {
       var d = document.createElement('div');
       d.className = 'col-pair';
@@ -738,7 +965,7 @@
     var bar = $('floating-tool-bar');
     if (mode === 'pipe_draw') {
       bar.hidden = false;
-      bar.innerHTML = '<span>배관 경유점: <strong>' + state.pipePts.length + '개</strong> (' + toUnit(state.pipeLen) + state.unit + ')</span>' +
+      bar.innerHTML = '<span>배관 지점: <strong>' + state.pipePts.length + '개</strong> (' + toUnit(state.pipeLen) + state.unit + ')</span>' +
         '<button id="fb-pipe-done" class="tc-btn sm primary-soft"' + (state.pipePts.length < 2 ? ' disabled' : '') + '>완료 (Enter)</button>' +
         '<button id="fb-pipe-cancel" class="tc-btn sm">취소</button>';
       $('fb-pipe-done').addEventListener('click', function () { editor.finishPipeDraw(); });
@@ -747,11 +974,22 @@
       bar.hidden = false;
       if (state.lastMeasure) {
         var r = state.lastMeasure;
-        bar.innerHTML = '<span>직선: <strong>' + toUnit(r.dist) + state.unit + '</strong> (ΔX ' + toUnit(r.dx) + ' · ΔY ' + toUnit(r.dy) + ' · ΔZ ' + toUnit(r.dz) + ')</span><button id="fb-meas-reset" class="tc-btn sm">초기화</button>';
+        bar.innerHTML = '<span>직선 거리: <strong>' + toUnit(r.dist) + state.unit + '</strong> (가로 ' + toUnit(r.dx) + ' · 높이 ' + toUnit(r.dy) + ' · 깊이 ' + toUnit(r.dz) + ')</span><button id="fb-meas-reset" class="tc-btn sm">다시 재기</button><button id="fb-meas-done" class="tc-btn sm primary-soft">닫기</button>';
         $('fb-meas-reset').addEventListener('click', function () { editor.resetMeasure(); });
+        $('fb-meas-done').addEventListener('click', function () { editor.resetMeasure(); editor.setMode('select'); });
       } else {
-        bar.innerHTML = '<span>두 지점을 클릭해 거리를 측정하세요.</span>';
+        bar.innerHTML = '<span>두 지점을 클릭해서 거리를 재세요.</span><button id="fb-meas-done" class="tc-btn sm">닫기</button>';
+        $('fb-meas-done').addEventListener('click', function () { editor.setMode('select'); });
       }
+    } else if (mode === 'place') {
+      bar.hidden = false;
+      bar.innerHTML = '<span>파란 판이나 벽 위를 클릭해 부품을 놓으세요</span><button id="fb-place-cancel" class="tc-btn sm">취소 (Esc)</button>';
+      $('fb-place-cancel').addEventListener('click', function () { editor.clearDropPreview(); editor.setMode('select'); });
+    } else if (mode === 'workplane_pick') {
+      bar.hidden = false;
+      bar.innerHTML = '<span>위에 쌓고 싶은 물체의 윗면을 클릭하세요</span><button id="fb-wp-reset" class="tc-btn sm">바닥(Y=0) 복귀</button><button id="fb-wp-cancel" class="tc-btn sm">닫기</button>';
+      $('fb-wp-reset').addEventListener('click', function () { editor.setWorkplaneY(0); editor.setMode('select'); });
+      $('fb-wp-cancel').addEventListener('click', function () { editor.setMode('select'); });
     } else {
       bar.hidden = true;
     }
@@ -770,6 +1008,12 @@
   $('btn-redo').addEventListener('click', function () {
     if (state.ws === 'circuit') circuit.redo(); else editor.redo();
   });
+  $('btn-drop-floor').addEventListener('click', function () {
+    if (state.ws === '3d') editor.dropSelectedToFloor();
+  });
+  $('btn-mirror-x').addEventListener('click', function () {
+    if (state.ws === '3d') editor.mirrorSelectedX();
+  });
   $('btn-hide-sel').addEventListener('click', function () {
     if (state.ws === '3d') editor.hideSelected();
   });
@@ -781,16 +1025,18 @@
       var shown = circuit.toggleLabels();
       $('btn-lbl-toggle').classList.toggle('active', shown);
     } else {
-      var next = editor.labelMode === 'off' ? 'sensors' : (editor.labelMode === 'sensors' ? 'selected' : 'off');
+      var next = editor.labelMode === 'off' ? 'sensors' : (editor.labelMode === 'sensors' ? 'all' : 'off');
       editor.setLabelMode(next);
       $('sel-label').value = next;
       $('btn-lbl-toggle').classList.toggle('active', next !== 'off');
     }
   });
 
-  // 3D mode & gizmo buttons
+  // 3D mode & optional CAD gizmo buttons
   document.querySelectorAll('#mode-group button').forEach(function (b) {
-    b.addEventListener('click', function () { editor.setMode(b.dataset.mode); });
+    b.addEventListener('click', function () {
+      editor.setMode(editor.mode === b.dataset.mode ? 'select' : b.dataset.mode);
+    });
   });
   document.querySelectorAll('#gizmo-group button').forEach(function (b) {
     b.addEventListener('click', function () {
@@ -800,9 +1046,38 @@
     });
   });
 
-  // ViewCube & circular zoom nav
+  /* ===== Interactive 3D ViewCube (Click face + Drag to orbit) ===== */
+  var vcScene = document.querySelector('.vc-scene');
+  var vcJustDragged = false;
+  if (vcScene) {
+    var vcDrag = null;
+    vcScene.addEventListener('pointerdown', function (e) {
+      vcDrag = { x: e.clientX, y: e.clientY, moved: false };
+      vcJustDragged = false;
+    });
+    window.addEventListener('pointermove', function (e) {
+      if (!vcDrag) return;
+      var dx = e.clientX - vcDrag.x;
+      var dy = e.clientY - vcDrag.y;
+      if (!vcDrag.moved && dx * dx + dy * dy < 16) return;
+      vcDrag.moved = true;
+      vcDrag.x = e.clientX;
+      vcDrag.y = e.clientY;
+      editor.orbitByDelta(-dx * 0.015, -dy * 0.015);
+    });
+    window.addEventListener('pointerup', function () {
+      if (vcDrag && vcDrag.moved) {
+        vcJustDragged = true;
+        setTimeout(function () { vcJustDragged = false; }, 60);
+      }
+      vcDrag = null;
+    });
+  }
   document.querySelectorAll('[data-view]').forEach(function (b) {
-    b.addEventListener('click', function () { editor.setView(b.dataset.view); });
+    b.addEventListener('click', function () {
+      if (vcJustDragged && b.closest('.vc-scene')) return;
+      editor.setView(b.dataset.view);
+    });
   });
   $('btn-focus').addEventListener('click', function () { editor.setView('focus'); });
   $('btn-zoom-in').addEventListener('click', function () { editor.zoomStep(0.8); });
@@ -810,26 +1085,26 @@
   $('btn-proj').addEventListener('click', function () {
     var next = editor.projection === 'persp' ? 'ortho' : 'persp';
     editor.setProjection(next);
-    $('btn-proj').textContent = next === 'ortho' ? '직교' : '원근';
+    $('btn-proj').textContent = next === 'ortho' ? '평면' : '원근';
     $('btn-proj').classList.toggle('active', next === 'ortho');
   });
 
-  // Bottom-Right Floating Popovers (Snap, Settings, Export Menu)
+  // Dropdown menus
   function bindDropdown(btnId, menuId) {
     $(btnId).addEventListener('click', function (ev) {
       ev.stopPropagation();
       var menu = $(menuId);
       var willOpen = menu.hidden;
-      ['export-menu', 'popover-snap', 'popover-settings'].forEach(function (id) { $(id).hidden = true; });
+      ['export-menu', 'adv-menu', 'popover-settings'].forEach(function (id) { $(id).hidden = true; });
       menu.hidden = !willOpen;
     });
   }
   bindDropdown('btn-export-menu', 'export-menu');
-  bindDropdown('btn-snap-pop', 'popover-snap');
+  bindDropdown('btn-adv-menu', 'adv-menu');
   bindDropdown('btn-settings', 'popover-settings');
   document.addEventListener('click', function (ev) {
     if (!ev.target.closest('.dropdown-wrap')) {
-      ['export-menu', 'popover-snap', 'popover-settings'].forEach(function (id) { $(id).hidden = true; });
+      ['export-menu', 'adv-menu', 'popover-settings'].forEach(function (id) { $(id).hidden = true; });
     }
   });
 
@@ -851,6 +1126,11 @@
 
   $('sel-snap').addEventListener('change', function () { editor.setSnap(Number($('sel-snap').value), undefined); });
   $('sel-rsnap').addEventListener('change', function () { editor.setSnap(undefined, Number($('sel-rsnap').value)); });
+  $('btn-reset-wp').addEventListener('click', function () {
+    editor.setWorkplaneY(0);
+    setStatus('작업 평면을 바닥(Y=0)으로 되돌렸습니다.');
+    $('popover-settings').hidden = true;
+  });
 
   // Settings controls
   $('btn-theme').addEventListener('click', function () {
@@ -871,8 +1151,18 @@
     $('btn-airflow').textContent = next ? '켜짐' : '꺼짐';
     $('btn-airflow').classList.toggle('active', next);
   });
-  $('sel-label').addEventListener('change', function () { editor.setLabelMode($('sel-label').value); });
-  $('btn-help').addEventListener('click', function () { $('modal-help').hidden = false; $('popover-settings').hidden = true; });
+  $('sel-label').addEventListener('change', function () {
+    editor.setLabelMode($('sel-label').value);
+    $('btn-lbl-toggle').classList.toggle('active', $('sel-label').value !== 'off');
+  });
+  function openHelpModal() {
+    state.hintDismissed = false;
+    updateHintBar(editor.mode, editor.getSelectedItem());
+    $('modal-help').hidden = false;
+    $('popover-settings').hidden = true;
+  }
+  $('btn-help').addEventListener('click', openHelpModal);
+  $('btn-guide-modal').addEventListener('click', openHelpModal);
   $('close-help').addEventListener('click', function () { $('modal-help').hidden = true; });
 
   /* ===== Circuit Toolbar Controls ===== */
@@ -1161,13 +1451,14 @@
   /* ===== Template Switch ===== */
   $('sel-template').addEventListener('change', function () {
     var id = $('sel-template').value;
-    if (!confirm('현재 배치 대신 "' + $('sel-template').selectedOptions[0].textContent + '" 템플릿을 불러올까요?')) return;
+    if (!confirm('현재 배치 대신 "' + $('sel-template').selectedOptions[0].textContent + '" 모델을 불러올까요?')) return;
+    editor.setWorkplaneY(0);
     editor.loadItems(CRStudio.Templates.get(id), false);
     editor.setView('iso');
     editor.saveToLocal();
   });
 
-  /* ===== Modal Backdrop Close & Keyboard Shortcuts ===== */
+  /* ===== Modal Backdrop Close & Beginner-Friendly Keyboard Shortcuts ===== */
   document.querySelectorAll('.modal-backdrop').forEach(function (bd) {
     bd.addEventListener('click', function (ev) { if (ev.target === bd) bd.hidden = true; });
   });
@@ -1196,7 +1487,7 @@
       if (!$('modal-code').hidden) { $('modal-code').hidden = true; return; }
       if (!$('modal-help').hidden) { $('modal-help').hidden = true; return; }
       if (state.ws === 'circuit') { circuit.cancelPendingPin(); }
-      else editor.setMode('select');
+      else { editor.clearDropPreview(); editor.setMode('select'); }
     } else if (ev.key === ']') {
       setDrawerOpen(!state.drawerOpen);
     } else if (ev.key === 'Delete' || ev.key === 'Backspace') {
@@ -1204,23 +1495,38 @@
     } else if (state.ws === 'circuit') {
       if (k === 'r') circuit.rotateSelected();
     } else if (state.ws === '3d') {
-      if (k === 'enter' && editor.mode === 'pipe_draw') editor.finishPipeDraw();
+      var mult = ev.shiftKey ? 5 : 1;
+      if (ev.key === 'ArrowLeft') { ev.preventDefault(); editor.nudgeSelected(-1, 0, 0, mult); }
+      else if (ev.key === 'ArrowRight') { ev.preventDefault(); editor.nudgeSelected(1, 0, 0, mult); }
+      else if (ev.key === 'ArrowUp') {
+        ev.preventDefault();
+        if (ev.ctrlKey || ev.metaKey) editor.nudgeSelected(0, 0, 1, mult);
+        else editor.nudgeSelected(0, 1, 0, mult);
+      } else if (ev.key === 'ArrowDown') {
+        ev.preventDefault();
+        if (ev.ctrlKey || ev.metaKey) editor.nudgeSelected(0, 0, -1, mult);
+        else editor.nudgeSelected(0, -1, 0, mult);
+      } else if (ev.key === 'PageUp') { ev.preventDefault(); editor.nudgeSelected(0, 0, 1, mult); }
+      else if (ev.key === 'PageDown') { ev.preventDefault(); editor.nudgeSelected(0, 0, -1, mult); }
+      else if (k === 'enter' && editor.mode === 'pipe_draw') editor.finishPipeDraw();
+      else if (k === 'd') editor.dropSelectedToFloor();
       else if (k === 'v') editor.setMode('select');
       else if (k === 'b') editor.setMode('wall_draw');
       else if (k === 's') editor.setMode('surface_snap');
       else if (k === 'p') editor.setMode('pipe_draw');
       else if (k === 'm') editor.setMode('measure');
-      else if (k === 'w') {
-        document.querySelectorAll('#gizmo-group button').forEach(function (x) { x.classList.toggle('active', x.dataset.tmode === 'translate'); });
-        editor.setTransformMode('translate');
-      } else if (k === 'e') {
-        document.querySelectorAll('#gizmo-group button').forEach(function (x) { x.classList.toggle('active', x.dataset.tmode === 'rotate'); });
-        editor.setTransformMode('rotate');
-      } else if (k === 'r') {
-        document.querySelectorAll('#gizmo-group button').forEach(function (x) { x.classList.toggle('active', x.dataset.tmode === 'scale'); });
-        editor.setTransformMode('scale');
-      } else if (k === 'f') {
-        editor.setView('focus');
+      else if (k === 'f') editor.setView('focus');
+      else if (editor.gizmoStyle === 'cad') {
+        if (k === 'w') {
+          document.querySelectorAll('#gizmo-group button').forEach(function (x) { x.classList.toggle('active', x.dataset.tmode === 'translate'); });
+          editor.setTransformMode('translate');
+        } else if (k === 'e') {
+          document.querySelectorAll('#gizmo-group button').forEach(function (x) { x.classList.toggle('active', x.dataset.tmode === 'rotate'); });
+          editor.setTransformMode('rotate');
+        } else if (k === 'r') {
+          document.querySelectorAll('#gizmo-group button').forEach(function (x) { x.classList.toggle('active', x.dataset.tmode === 'scale'); });
+          editor.setTransformMode('scale');
+        }
       }
     }
   });
@@ -1235,5 +1541,7 @@
     editor.loadItems(CRStudio.Templates.get('v42_exact'), false);
   }
   editor.setView('iso');
+  syncViewCubeFromCamera(editor.camera);
+  updateHintBar(editor.mode, null);
   syncUndoRedo();
 })(window);

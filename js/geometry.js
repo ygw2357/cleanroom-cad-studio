@@ -713,6 +713,64 @@
       var col = boxMesh(item.sx, item.sy, item.sz, item.color || '#b0b8c1', { metalness: 0.6, roughness: 0.32 }, clippingPlanes);
       group.add(col);
       addEdges(group, col.geometry, '#6c757d', 0.65, 25, clippingPlanes);
+    } else if (item.kind === 'basic_box') {
+      var bbProps = resolveMatProps(item);
+      var bbMesh = boxMesh(item.sx, item.sy, item.sz, bbProps.color, {
+        opacity: bbProps.opacity,
+        transparent: bbProps.transparent,
+        metalness: bbProps.metalness,
+        roughness: 0.45
+      }, clippingPlanes);
+      group.add(bbMesh);
+      addEdges(group, bbMesh.geometry, bbProps.transparent ? '#5db8ff' : '#2d3748', bbProps.transparent ? 0.4 : 0.22, 25, clippingPlanes);
+    } else if (item.kind === 'basic_cyl') {
+      var bcProps = resolveMatProps(item);
+      var bcMesh = cylMesh(item.sx / 2, item.sz / 2, item.sy, 28, bcProps.color, {
+        opacity: bcProps.opacity,
+        transparent: bcProps.transparent,
+        metalness: bcProps.metalness,
+        roughness: 0.42
+      }, clippingPlanes);
+      if (Math.abs(item.sx - item.sz) > 0.01) {
+        bcMesh.scale.set(1, 1, item.sz / Math.max(0.05, item.sx));
+      }
+      group.add(bcMesh);
+      addEdges(group, bcMesh.geometry, '#2d3748', bcProps.transparent ? 0.35 : 0.2, 35, clippingPlanes);
+    } else if (item.kind === 'basic_sphere') {
+      var bsProps = resolveMatProps(item);
+      var bsGeo = new THREE.SphereGeometry(0.5, 28, 20);
+      var bsMat = makeStandardMat(bsProps.color, {
+        opacity: bsProps.opacity,
+        transparent: bsProps.transparent,
+        metalness: bsProps.metalness,
+        roughness: 0.38
+      }, clippingPlanes);
+      var bsMesh = new THREE.Mesh(bsGeo, bsMat);
+      bsMesh.scale.set(Math.max(0.05, Number(item.sx) || 1), Math.max(0.05, Number(item.sy) || 1), Math.max(0.05, Number(item.sz) || 1));
+      bsMesh.castShadow = !bsMat.transparent;
+      bsMesh.receiveShadow = true;
+      group.add(bsMesh);
+    } else if (item.kind === 'basic_wedge') {
+      var bwProps = resolveMatProps(item);
+      var wShape = new THREE.Shape();
+      wShape.moveTo(-0.5, -0.5);
+      wShape.lineTo(0.5, -0.5);
+      wShape.lineTo(0, 0.5);
+      wShape.closePath();
+      var wGeo = new THREE.ExtrudeGeometry(wShape, { depth: 1, bevelEnabled: false });
+      wGeo.translate(0, 0, -0.5);
+      wGeo.scale(Math.max(0.05, Number(item.sx) || 1), Math.max(0.05, Number(item.sy) || 1), Math.max(0.05, Number(item.sz) || 1));
+      var wMat = makeStandardMat(bwProps.color, {
+        opacity: bwProps.opacity,
+        transparent: bwProps.transparent,
+        metalness: bwProps.metalness,
+        roughness: 0.45
+      }, clippingPlanes);
+      var wMesh = new THREE.Mesh(wGeo, wMat);
+      wMesh.castShadow = !wMat.transparent;
+      wMesh.receiveShadow = true;
+      group.add(wMesh);
+      addEdges(group, wGeo, '#2d3748', bwProps.transparent ? 0.35 : 0.24, 25, clippingPlanes);
     } else if (item.kind === 'rgb_led') {
       var lPcb = boxMesh(item.sx, item.sy * 0.65, item.sz * 0.5, '#2b303a', {}, clippingPlanes);
       group.add(lPcb);

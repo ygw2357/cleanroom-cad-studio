@@ -3,13 +3,13 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>클린룸 하드웨어 CAD 스튜디오</title>
-  <link rel="stylesheet" href="css/style.css?v=20261223_2">
+  <title>클린룸 3D 만들기 — 쉬운 클린룸 CAD</title>
+  <link rel="stylesheet" href="css/style.css?v=20261224_1">
 </head>
-<body class="ws-3d drawer-closed">
-  <!-- ===== 2-Row Slim Tinkercad-style Top Chrome ===== -->
+<body class="ws-3d">
+  <!-- ===== 2-Row Clean Tinkercad-style Top Chrome ===== -->
   <header id="tc-chrome">
-    <!-- Row 1: App Title + Template Pill + Workspace Mode Tabs -->
+    <!-- Row 1: Brand + Template + Friendly Mode Tabs -->
     <div id="tc-header">
       <div class="tc-h-left">
         <span class="tc-logo" aria-hidden="true">
@@ -17,10 +17,10 @@
           <i style="background:#40c057"></i><i style="background:#22b8cf"></i><i style="background:#339af0"></i>
           <i style="background:#5c7cfa"></i><i style="background:#9775fa"></i><i style="background:#f06595"></i>
         </span>
-        <strong class="tc-brand">클린룸 CAD</strong>
-        <select id="sel-template" class="tc-pill-select" title="템플릿 선택">
-          <option value="v42_exact">v4.2 최신 434개</option>
-          <option value="modular_cleanroom">단순화 3단</option>
+        <strong class="tc-brand">클린룸 3D</strong>
+        <select id="sel-template" class="tc-pill-select" title="예제 모델 바꾸기">
+          <option value="v42_exact">v4.2 전체 모델 (434개)</option>
+          <option value="modular_cleanroom">단순화 3단 (추천)</option>
           <option value="compact_chamber">컴팩트 24×20×20</option>
           <option value="empty_workbench">빈 작업판</option>
         </select>
@@ -28,44 +28,62 @@
       </div>
 
       <nav class="tc-mode-tabs" aria-label="작업 모드 전환">
-        <button data-ws="3d" class="active">3D 도면</button>
-        <button data-ws="circuit">회로 배선</button>
-        <button data-ws="bom">핀맵 · BOM</button>
+        <button data-ws="3d" class="active">3D 만들기</button>
+        <button data-ws="circuit">회로 연결</button>
+        <button data-ws="bom">부품표 · 재단표</button>
       </nav>
     </div>
 
-    <!-- Row 2: Slim Icon Toolbar (mode-aware) -->
+    <!-- Row 2: Simple Icon Toolbar (Tinkercad style) -->
     <div id="tc-subbar">
       <div class="sb-grp">
-        <button id="btn-dup" class="tc-btn" title="복제 (Ctrl+D)">복제</button>
-        <button id="btn-del" class="tc-btn danger" title="삭제 (Del)">삭제</button>
-        <button id="btn-undo" class="tc-btn" title="실행취소 (Ctrl+Z)" disabled>↶</button>
-        <button id="btn-redo" class="tc-btn" title="다시실행 (Ctrl+Y)" disabled>↷</button>
-        <button id="btn-hide-sel" class="tc-btn" title="선택 항목 숨기기">숨김</button>
-        <button id="btn-show-all" class="tc-btn" title="숨긴 항목 모두 표시">모두표시</button>
-        <button id="btn-lbl-toggle" class="tc-btn active" title="라벨/메모 토글">라벨</button>
+        <button id="btn-dup" class="tc-btn tc-icon-btn" title="복제 (Ctrl+D)">
+          <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="7" y="7" width="10" height="10" rx="2"/><path d="M5 13H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v1"/></svg>
+          <span>복제</span>
+        </button>
+        <button id="btn-del" class="tc-btn tc-icon-btn danger" title="삭제 (Del)">
+          <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 6h14M8 6V4h4v2M5 6l1 11h8l1-11"/></svg>
+          <span>삭제</span>
+        </button>
+        <span class="sb-sep"></span>
+        <button id="btn-undo" class="tc-btn tc-icon-btn" title="되돌리기 (Ctrl+Z)" disabled>
+          <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M7 5L3 9l4 4"/><path d="M3 9h9a5 5 0 0 1 0 10h-2"/></svg>
+        </button>
+        <button id="btn-redo" class="tc-btn tc-icon-btn" title="다시 실행 (Ctrl+Y)" disabled>
+          <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M13 5l4 4-4 4"/><path d="M17 9H8a5 5 0 0 0 0 10h2"/></svg>
+        </button>
       </div>
 
-      <!-- 3D mode middle controls -->
+      <!-- 3D mode beginner-friendly actions -->
       <div class="sb-grp" id="subbar-3d">
         <span class="sb-sep"></span>
         <div id="mode-group" class="sb-inline">
-          <button data-mode="select" class="tc-btn active" title="선택 (V)">선택</button>
-          <button data-mode="wall_draw" class="tc-btn" title="벽 그리기 (B)">벽</button>
-          <button data-mode="surface_snap" class="tc-btn" title="벽면 부착 (S)">부착</button>
-          <button data-mode="pipe_draw" class="tc-btn" title="배관/배선 (P)">배관</button>
-          <button data-mode="measure" class="tc-btn" title="거리 측정 (M)">측정</button>
+          <button data-mode="wall_draw" class="tc-btn" title="작업 평면에 클릭해서 벽 만들기 (B)">🧱 벽 그리기</button>
+          <button data-mode="surface_snap" class="tc-btn" title="선택한 부품을 벽면에 딱 붙이기 (S)">🧲 벽에 붙이기</button>
         </div>
+        <button id="btn-drop-floor" class="tc-btn" title="선택한 부품을 작업 평면 바닥에 딱 내려놓기 (D)">⬇ 바닥에 놓기</button>
+        <button id="btn-mirror-x" class="tc-btn" title="선택한 부품을 좌우 반대편으로 대칭 이동">⇄ 좌우 반전</button>
         <span class="sb-sep"></span>
-        <div id="gizmo-group" class="sb-inline">
-          <button data-tmode="translate" class="tc-btn active" title="이동 기즈모 (W)">이동</button>
-          <button data-tmode="rotate" class="tc-btn" title="회전 기즈모 (E)">회전</button>
-          <button data-tmode="scale" class="tc-btn" title="크기 기즈모 (R)">크기</button>
+        <button id="btn-hide-sel" class="tc-btn" title="선택한 부품 잠깐 숨기기">👁 숨기기</button>
+        <button id="btn-show-all" class="tc-btn" title="숨긴 부품 다시 모두 보이기">모두 보이기</button>
+        <span class="sb-sep"></span>
+        <div class="dropdown-wrap">
+          <button id="btn-adv-menu" class="tc-btn" title="추가 도구 열기">고급 도구 ▾</button>
+          <div id="adv-menu" class="tc-menu left" hidden>
+            <button id="adv-pipe">〰 배관 / 덕트 그리기 (P)</button>
+            <button id="btn-section">✂ 단면 절개 (속 들여다보기)</button>
+            <button id="btn-collision">⚠ 간섭(겹침) 검사</button>
+            <button id="btn-outliner">☰ 구조 목록 (잠금 · 숨김)</button>
+            <div class="menu-sep"></div>
+            <button id="btn-toggle-cad-gizmo">⊞ CAD 3축 화살표 모드: 꺼짐</button>
+          </div>
         </div>
-        <span class="sb-sep"></span>
-        <button id="btn-section" class="tc-btn" title="단면 절개">단면 절개</button>
-        <button id="btn-collision" class="tc-btn" title="간섭 검사">간섭 검사</button>
-        <button id="btn-outliner" class="tc-btn" title="구조 목록 (잠금/숨김)">구조 목록</button>
+        <!-- Only shown when power-user CAD 3-axis gizmo mode is enabled -->
+        <div id="gizmo-group" class="sb-inline cad-gizmo-pill" hidden>
+          <button data-tmode="translate" class="tc-btn sm active" title="이동 화살표 (W)">이동</button>
+          <button data-tmode="rotate" class="tc-btn sm" title="회전 링 (E)">회전</button>
+          <button data-tmode="scale" class="tc-btn sm" title="크기 핸들 (R)">크기</button>
+        </div>
       </div>
 
       <!-- Circuit mode middle controls -->
@@ -84,9 +102,9 @@
         <button id="btn-c-code" class="tc-btn" title="핀맵 · 코드 보기">&lt;/&gt; 핀맵/코드</button>
       </div>
 
-      <!-- Right I/O -->
+      <!-- Right I/O & Beginner Help -->
       <div class="sb-grp sb-right">
-        <button id="btn-import" class="tc-btn" title="JSON 불러오기 (기존 v3.5 호환)">가져오기</button>
+        <button id="btn-import" class="tc-btn" title="저장해 둔 JSON 파일 열기">가져오기</button>
         <input id="file-import" type="file" accept=".json,application/json" hidden>
         <div class="dropdown-wrap">
           <button id="btn-export-menu" class="tc-btn primary-soft">내보내기 ▾</button>
@@ -96,6 +114,7 @@
             <button id="exp-bom-csv">BOM · 핀맵 CSV 내려받기</button>
           </div>
         </div>
+        <button id="btn-guide-modal" class="tc-btn help-pill-btn" title="쉬운 사용법 보기">? 사용법</button>
       </div>
     </div>
   </header>
@@ -105,38 +124,40 @@
     <div id="viewport"></div>
     <div id="labels"></div>
 
-    <!-- Top-Left ViewCube + Circular Navigation Buttons -->
+    <!-- Top-Left Tinkercad 3D ViewCube + Circular Navigation Buttons -->
     <div id="nav-3d-left">
-      <div class="viewcube-wrap" title="클릭해서 시점 전환">
-        <div class="viewcube-top">
-          <button data-view="top">평면</button>
-        </div>
-        <div class="viewcube-mid">
-          <button data-view="left">좌측</button>
-          <button data-view="front" class="vc-front">정면</button>
-          <button data-view="right">측면</button>
-        </div>
-        <div class="viewcube-bot">
-          <button data-view="iso">등각</button>
-          <button data-view="back">후면</button>
+      <div class="vc-scene" title="면을 클릭하면 그 방향으로 보기 · 끌어서 화면 돌리기">
+        <div id="viewcube-3d" class="vc-cube">
+          <button class="vc-face vc-front" data-view="front">정면도</button>
+          <button class="vc-face vc-back" data-view="back">후면도</button>
+          <button class="vc-face vc-right" data-view="right">우측면</button>
+          <button class="vc-face vc-left" data-view="left">좌측면</button>
+          <button class="vc-face vc-top" data-view="top">평면도</button>
+          <button class="vc-face vc-bottom" data-view="bottom">저면도</button>
         </div>
       </div>
       <div class="nav-circle-stack">
-        <button data-view="iso" class="circle-btn" title="홈 뷰">⌂</button>
-        <button id="btn-focus" class="circle-btn" title="선택 확대 (F)">⊡</button>
-        <button id="btn-zoom-in" class="circle-btn" title="줌 인 (+)">+</button>
-        <button id="btn-zoom-out" class="circle-btn" title="줌 아웃 (−)">−</button>
-        <button id="btn-proj" class="circle-btn text-sm" title="원근/직교 투영 전환">원근</button>
+        <button data-view="iso" class="circle-btn" title="처음 보기 (등각 뷰)">⌂</button>
+        <button id="btn-focus" class="circle-btn" title="선택한 부품 크게 보기 (F)">⊡</button>
+        <button id="btn-zoom-in" class="circle-btn" title="확대 (+)">+</button>
+        <button id="btn-zoom-out" class="circle-btn" title="축소 (−)">−</button>
+        <button id="btn-proj" class="circle-btn text-sm" title="원근/평면 보기 전환">원근</button>
       </div>
     </div>
 
-    <!-- Floating contextual bar for active Pipe/Measure tool -->
+    <!-- Floating contextual bar for active Pipe/Measure/Place/Workplane tool -->
     <div id="floating-tool-bar" class="tc-float-pill" hidden></div>
 
-    <!-- Selection-Only Mini Floating Inspector Popover -->
+    <!-- Bottom-Left Contextual Beginner Hint Pill -->
+    <div id="hint-bar-3d" class="tc-hint-pill">
+      <span id="hint-bar-text">💡 오른쪽 부품을 끌어다 <strong>파란 판</strong>에 놓으세요 · 빈 곳 끌기: 화면 회전 · 휠: 확대/축소</span>
+      <button id="hint-bar-close" class="icon-btn" title="안내 숨기기">✕</button>
+    </div>
+
+    <!-- Selection-Only Friendly Tinkercad Inspector Card -->
     <div id="inspector-popover" class="tc-popover" hidden>
       <div class="pop-head">
-        <strong id="insp-title">속성</strong>
+        <strong id="insp-title">셰이프</strong>
         <div class="pop-head-right">
           <span class="mini-unit-badge" id="insp-unit-lbl">cm</span>
           <button class="icon-btn" id="close-inspector" title="닫기">✕</button>
@@ -160,30 +181,30 @@
     <!-- Section Cutaway Popover -->
     <div id="popover-section" class="tc-popover left-side" hidden>
       <div class="pop-head">
-        <strong>단면 절개</strong>
+        <strong>단면 절개 (속 보기)</strong>
         <button class="icon-btn" id="close-section">✕</button>
       </div>
       <div class="pop-body">
         <div class="sec-slider-row">
-          <label><span><input type="checkbox" id="sec-x-en"> X축 절개</span><span id="sec-x-val">100%</span></label>
+          <label><span><input type="checkbox" id="sec-x-en"> X축 자르기</span><span id="sec-x-val">100%</span></label>
           <input type="range" id="sec-x-rng" min="0" max="100" value="100">
         </div>
         <div class="sec-slider-row">
-          <label><span><input type="checkbox" id="sec-y-en"> Y축 절개</span><span id="sec-y-val">100%</span></label>
+          <label><span><input type="checkbox" id="sec-y-en"> Y축 자르기</span><span id="sec-y-val">100%</span></label>
           <input type="range" id="sec-y-rng" min="0" max="100" value="100">
         </div>
         <div class="sec-slider-row">
-          <label><span><input type="checkbox" id="sec-z-en"> Z축 절개</span><span id="sec-z-val">100%</span></label>
+          <label><span><input type="checkbox" id="sec-z-en"> Z축 자르기</span><span id="sec-z-val">100%</span></label>
           <input type="range" id="sec-z-rng" min="0" max="100" value="100">
         </div>
-        <button id="sec-reset" class="tc-btn" style="width:100%;">단면 초기화</button>
+        <button id="sec-reset" class="tc-btn sm" style="width:100%;">원래대로 복구</button>
       </div>
     </div>
 
     <!-- Collision Check Popover -->
     <div id="popover-collision" class="tc-popover left-side" hidden>
       <div class="pop-head">
-        <strong>간섭 검사</strong>
+        <strong>간섭(겹침) 검사</strong>
         <button class="icon-btn" id="close-collision">✕</button>
       </div>
       <div class="pop-body">
@@ -195,28 +216,33 @@
       </div>
     </div>
 
-    <!-- Bottom-Right Compact Floating Controls (Units + Snap + Settings) -->
+    <!-- Bottom-Right Tinkercad Controls: Settings + Inline Grid Snap -->
     <div id="float-3d-br">
-      <div class="unit-pill-group" id="top-unit-group" title="치수 단위 (cm / mm / m)">
-        <button data-unit="cm" class="active">cm</button>
-        <button data-unit="mm">mm</button>
-        <button data-unit="m">m</button>
-      </div>
       <div class="dropdown-wrap up">
-        <button id="btn-snap-pop" class="tc-float-btn" title="그리드·회전 스냅">그리드 스냅</button>
-        <div id="popover-snap" class="tc-menu up right" hidden>
-          <div class="fld">
-            <span>이동 스냅</span>
-            <select id="sel-snap">
-              <option value="0">자유</option>
-              <option value="0.1">1mm</option>
-              <option value="0.25">2.5mm</option>
-              <option value="0.5" selected>5mm</option>
-              <option value="1">10mm</option>
-            </select>
+        <button id="btn-settings" class="tc-float-btn" title="화면 및 표시 설정">설정</button>
+        <div id="popover-settings" class="tc-menu up right" hidden style="min-width:228px;">
+          <div class="set-row">
+            <span>치수 단위</span>
+            <div class="unit-pill-group inline" id="top-unit-group" title="치수 단위 (cm / mm / m)">
+              <button data-unit="cm" class="active">cm</button>
+              <button data-unit="mm">mm</button>
+              <button data-unit="m">m</button>
+            </div>
           </div>
-          <div class="fld">
-            <span>회전 스냅</span>
+          <div class="set-row">
+            <span>테마</span>
+            <button id="btn-theme" class="tc-btn sm">다크 모드로</button>
+          </div>
+          <div class="set-row">
+            <span>치수선 표시</span>
+            <button id="btn-zonedim" class="tc-btn sm active">켜짐</button>
+          </div>
+          <div class="set-row">
+            <span>기류 화살표</span>
+            <button id="btn-airflow" class="tc-btn sm">꺼짐</button>
+          </div>
+          <div class="fld" style="margin-top:2px;">
+            <span>회전 각도 스냅</span>
             <select id="sel-rsnap">
               <option value="0">자유</option>
               <option value="5">5°</option>
@@ -225,37 +251,32 @@
               <option value="90">90°</option>
             </select>
           </div>
-          <div class="snap-cursor">좌표: <span id="sb-cursor">0, 0, 0</span></div>
-          <div class="snap-cursor">선택: <span id="sb-sel-dim">-</span></div>
-        </div>
-      </div>
-      <div class="dropdown-wrap up">
-        <button id="btn-settings" class="tc-float-btn" title="화면 및 표시 설정">⚙ 설정</button>
-        <div id="popover-settings" class="tc-menu up right" hidden style="min-width:210px;">
-          <div class="set-row">
-            <span>테마</span>
-            <button id="btn-theme" class="tc-btn sm">다크 모드로</button>
-          </div>
-          <div class="set-row">
-            <span>공간 치수선</span>
-            <button id="btn-zonedim" class="tc-btn sm active">켜짐</button>
-          </div>
-          <div class="set-row">
-            <span>기류 화살표</span>
-            <button id="btn-airflow" class="tc-btn sm">꺼짐</button>
-          </div>
-          <div class="fld" style="margin-top:4px;">
-            <span>라벨 표시 모드</span>
+          <div class="fld">
+            <span>라벨 표시</span>
             <select id="sel-label">
-              <option value="selected">선택만</option>
+              <option value="selected">선택한 부품만</option>
               <option value="sensors" selected>센서만</option>
               <option value="all">전체</option>
               <option value="off">끄기</option>
             </select>
           </div>
-          <button id="btn-help" class="tc-btn" style="width:100%;margin-top:4px;">단축키 안내</button>
+          <button id="btn-reset-wp" class="tc-btn sm" style="width:100%;">작업 평면 바닥으로 복귀</button>
+          <div class="snap-cursor">커서: <span id="sb-cursor">0, 0, 0</span></div>
+          <div class="snap-cursor">선택 크기: <span id="sb-sel-dim">-</span></div>
+          <button id="btn-help" class="tc-btn sm primary-soft" style="width:100%;margin-top:4px;">쉬운 사용법 · 단축키 보기</button>
         </div>
       </div>
+
+      <label class="tc-snap-inline" title="끌어서 이동할 때 칸에 딱 붙는 간격">
+        <span>그리드 스냅</span>
+        <select id="sel-snap">
+          <option value="0">끄기</option>
+          <option value="0.1">1 mm</option>
+          <option value="0.25">2.5 mm</option>
+          <option value="0.5" selected>5 mm</option>
+          <option value="1">10 mm</option>
+        </select>
+      </label>
     </div>
   </main>
 
@@ -307,9 +328,9 @@
       <div class="bom-page-head">
         <h2>핀맵 · BOM · 아크릴/포맥스 재단표</h2>
         <div class="bom-actions">
-          <button id="btn-csv-cut" class="tc-btn">재단표 CSV</button>
-          <button id="btn-csv-bom" class="tc-btn">BOM CSV</button>
-          <button id="btn-csv-pinmap" class="tc-btn primary-soft">핀맵 CSV</button>
+          <button id="btn-csv-cut" class="tc-btn sm">재단표 CSV</button>
+          <button id="btn-csv-bom" class="tc-btn sm">BOM CSV</button>
+          <button id="btn-csv-pinmap" class="tc-btn sm primary-soft">핀맵 CSV</button>
         </div>
       </div>
       <div class="bom-tabs">
@@ -321,25 +342,48 @@
     </div>
   </section>
 
-  <!-- ===== Single Right Collapsible Parts Drawer (Default Collapsed) ===== -->
-  <button id="drawer-tab" title="부품 서랍 열기">◀ 부품</button>
+  <!-- ===== Single Right Tinkercad Parts Panel (Open by Default on Desktop) ===== -->
+  <button id="drawer-toggle-tab" title="부품 서랍 열기 / 접기">❯</button>
   <aside id="parts-drawer">
-    <div class="drawer-head">
-      <strong id="drawer-title">부품 서랍</strong>
-      <button id="drawer-close" class="tc-btn sm" title="접기">▶ 접기</button>
+    <!-- Top 3 Iconic Tinkercad Tool Icons (Workplane / Ruler / Labels) -->
+    <div id="drawer-3d-tools" class="tc-drawer-icons">
+      <button id="dq-workplane" class="tc-blue-tool" title="작업 평면: 물체 윗면을 클릭해 그 높이에서 작업하기">
+        <svg viewBox="0 0 28 24" width="26" height="22" fill="none" stroke="currentColor" stroke-width="1.8">
+          <polygon points="4,18 9,7 24,7 20,18"/>
+          <line x1="6.5" y1="12.5" x2="22" y2="12.5" stroke-width="1.1"/>
+          <line x1="14" y1="7" x2="12" y2="18" stroke-width="1.1"/>
+        </svg>
+        <span>작업 평면</span>
+      </button>
+      <button id="dq-ruler" class="tc-blue-tool" title="자(측정): 두 지점을 클릭해서 거리 재기 (M)">
+        <svg viewBox="0 0 28 24" width="26" height="22" fill="none" stroke="currentColor" stroke-width="1.8">
+          <path d="M5 4v15h18" stroke-linejoin="round"/>
+          <line x1="5" y1="9" x2="9" y2="9"/>
+          <line x1="5" y1="14" x2="9" y2="14"/>
+          <line x1="11" y1="19" x2="11" y2="15"/>
+          <line x1="17" y1="19" x2="17" y2="15"/>
+        </svg>
+        <span>자 (측정)</span>
+      </button>
+      <button id="btn-lbl-toggle" class="tc-blue-tool active" title="부품 이름 라벨 켜기/끄기">
+        <svg viewBox="0 0 28 24" width="26" height="22" fill="none" stroke="currentColor" stroke-width="1.8">
+          <path d="M5 5h18v11H11l-4 4v-4H5z" stroke-linejoin="round"/>
+          <line x1="9" y1="9.5" x2="19" y2="9.5" stroke-width="1.4"/>
+          <line x1="9" y1="13" x2="15" y2="13" stroke-width="1.4"/>
+        </svg>
+        <span>라벨</span>
+      </button>
     </div>
 
-    <!-- 3D Quick Tool Strip -->
-    <div id="drawer-3d-tools" class="drawer-quick-row">
-      <button class="tc-btn sm" id="dq-wall">벽 그리기</button>
-      <button class="tc-btn sm" id="dq-snap">벽면 부착</button>
-      <button class="tc-btn sm" id="dq-outliner">구조 목록</button>
+    <!-- Circuit drawer header (shown only in Circuit mode) -->
+    <div id="drawer-circuit-head" class="drawer-head" hidden>
+      <strong id="drawer-title">회로 부품 (우리 목록)</strong>
     </div>
 
     <!-- Compact Wall Draw Config (visible when Wall Draw active) -->
     <div id="drawer-wall-cfg" class="wall-cfg-box" hidden>
       <div class="fld">
-        <span>기준 높이 Y (cm)</span>
+        <span>벽 시작 높이 Y (cm)</span>
         <div class="chip-row" id="wall-elev-chips">
           <button class="tc-btn sm active" data-elev="0">0</button>
           <button class="tc-btn sm" data-elev="6">6</button>
@@ -351,20 +395,24 @@
         <div class="fld"><span>벽 높이</span><input id="wall-height" type="number" step="0.5" min="1" value="20"></div>
         <div class="fld"><span>재질/두께</span><select id="wall-material"></select></div>
       </div>
+      <button id="btn-wall-done" class="tc-btn sm primary-soft" style="width:100%;margin-top:4px;">벽 그리기 끝내기</button>
     </div>
 
     <div class="drawer-filter">
-      <select id="cat-select" title="카테고리 선택"></select>
-      <div class="drawer-search-row">
-        <input id="cat-search" type="text" placeholder="부품 검색...">
+      <div class="drawer-cat-row">
+        <select id="cat-select" title="부품 종류 고르기"></select>
         <button id="btn-cat-view" class="tc-btn sm" title="카드/목록 보기 전환">▦</button>
       </div>
+      <div class="drawer-search-row">
+        <input id="cat-search" type="text" placeholder="🔍 부품 검색...">
+      </div>
+      <div id="drawer-tip" class="drawer-tip">부품을 끌어다 파란 판에 놓거나 클릭하세요</div>
     </div>
 
     <div id="cat-list" class="drawer-body"></div>
   </aside>
 
-  <!-- ===== Modals: Code/Pinmap & Shortcuts ===== -->
+  <!-- ===== Modals: Code/Pinmap & Friendly Beginner Guide ===== -->
   <div id="modal-code" class="modal-backdrop" hidden>
     <div class="modal-card">
       <div class="modal-head">
@@ -386,29 +434,58 @@
   </div>
 
   <div id="modal-help" class="modal-backdrop" hidden>
-    <div class="modal-card small">
+    <div class="modal-card guide-modal">
       <div class="modal-head">
-        <h2>단축키 안내</h2>
+        <h2>CAD가 처음이어도 30초면 끝! 쉬운 사용법</h2>
         <button class="icon-btn" id="close-help">✕</button>
       </div>
       <div class="modal-body">
-        <div class="kbd-list">
-          <div class="kbd-row"><span>선택 모드</span><kbd>V</kbd></div>
-          <div class="kbd-row"><span>벽 그리기</span><kbd>B</kbd></div>
-          <div class="kbd-row"><span>벽면 부착</span><kbd>S</kbd></div>
-          <div class="kbd-row"><span>배관/배선</span><kbd>P</kbd></div>
-          <div class="kbd-row"><span>거리 측정</span><kbd>M</kbd></div>
-          <div class="kbd-row"><span>이동 / 회전 / 크기</span><kbd>W / E / R</kbd></div>
-          <div class="kbd-row"><span>선택 확대</span><kbd>F</kbd></div>
-          <div class="kbd-row"><span>복제 / 삭제</span><kbd>Ctrl+D / Del</kbd></div>
-          <div class="kbd-row"><span>실행취소 / 다시</span><kbd>Ctrl+Z / Y</kbd></div>
-          <div class="kbd-row"><span>부품 서랍</span><kbd>]</kbd></div>
-          <div class="kbd-row"><span>작업 취소</span><kbd>Esc</kbd></div>
-          <div class="kbd-row"><span>배관 완료</span><kbd>Enter</kbd></div>
+        <div class="guide-grid">
+          <div class="guide-card">
+            <div class="guide-num">1</div>
+            <h3>부품 꺼내기</h3>
+            <p>오른쪽 서랍에서 원하는 도형·벽·센서를 <strong>마우스로 끌어다 파란 작업 평면에 놓으세요.</strong> 클릭한 뒤 원하는 곳을 찍어도 됩니다.</p>
+          </div>
+          <div class="guide-card">
+            <div class="guide-num">2</div>
+            <h3>크기 · 높이 · 회전 조절</h3>
+            <ul class="handle-legend">
+              <li><span class="dot-badge body"></span><strong>몸통 끌기</strong> → 바닥 위에서 이동</li>
+              <li><span class="dot-badge white-sq"></span><strong>흰 네모</strong> → 가로·깊이 / 높이 늘리기</li>
+              <li><span class="dot-badge black-sq"></span><strong>검정 네모</strong> → 한쪽 크기만 조절</li>
+              <li><span class="dot-badge black-tri"></span><strong>검정 ▲</strong> → 공중으로 들기 / 내리기</li>
+              <li><span class="dot-badge blue-arc"></span><strong>파란 곡선</strong> → 빙글 돌리기 (회전)</li>
+            </ul>
+          </div>
+          <div class="guide-card">
+            <div class="guide-num">3</div>
+            <h3>화면 둘러보기</h3>
+            <ul class="handle-legend">
+              <li><strong>빈 곳 끌기 / 우클릭 끌기</strong> → 화면 회전</li>
+              <li><strong>마우스 휠</strong> → 확대 / 축소</li>
+              <li><strong>가운데 버튼(또는 Shift+우클릭)</strong> → 화면 이동</li>
+              <li><strong>왼쪽 위 큐브 면 클릭</strong> → 정면·평면·측면 보기</li>
+            </ul>
+          </div>
+          <div class="guide-card">
+            <div class="guide-num">4</div>
+            <h3>꼭 알면 좋은 단축키</h3>
+            <div class="kbd-list compact">
+              <div class="kbd-row"><span>바닥에 딱 놓기</span><kbd>D</kbd></div>
+              <div class="kbd-row"><span>방향키 미세 이동</span><kbd>← ↑ ↓ →</kbd></div>
+              <div class="kbd-row"><span>되돌리기</span><kbd>Ctrl+Z</kbd></div>
+              <div class="kbd-row"><span>복제</span><kbd>Ctrl+D</kbd></div>
+              <div class="kbd-row"><span>삭제</span><kbd>Del</kbd></div>
+              <div class="kbd-row"><span>선택 부품 확대</span><kbd>F</kbd></div>
+              <div class="kbd-row"><span>벽 그리기 / 붙이기</span><kbd>B / S</kbd></div>
+              <div class="kbd-row"><span>부품 서랍 열기·닫기</span><kbd>]</kbd></div>
+            </div>
+          </div>
         </div>
-        <p class="empty-hint" style="margin-top:10px;">
-          팁: 3D 모드에서 빈 곳을 클릭하면 속성창이 닫혀 작업 공간이 넓어집니다. 회로 모드에서는 핀 → 핀을 차례로 클릭해 곡선/직각 점퍼선을 연결하세요.
-        </p>
+        <div class="guide-footer-tip">
+          <strong>팁:</strong> 선택했을 때 나오는 <strong>파란/초록/주황 숫자 라벨</strong>을 직접 클릭해도 숫자를 고칠 수 있습니다.
+          전문가용 3축 화살표(W/E/R)가 필요하면 상단 <strong>고급 도구 ▾ → CAD 3축 화살표 모드</strong>를 켜세요.
+        </div>
       </div>
     </div>
   </div>
@@ -419,14 +496,14 @@
   <script src="vendor/TransformControls.js"></script>
 
   <!-- App Modules -->
-  <script src="js/catalog.js?v=20261223_2"></script>
-  <script src="js/seed_v42.js?v=20261223_2"></script>
-  <script src="js/geometry.js?v=20261223_2"></script>
-  <script src="js/templates.js?v=20261223_2"></script>
-  <script src="js/cutsheet.js?v=20261223_2"></script>
-  <script src="js/editor.js?v=20261223_2"></script>
-  <script src="js/circuit_parts.js?v=20261223_2"></script>
-  <script src="js/circuit.js?v=20261223_2"></script>
-  <script src="js/app.js?v=20261223_2"></script>
+  <script src="js/catalog.js?v=20261224_1"></script>
+  <script src="js/seed_v42.js?v=20261224_1"></script>
+  <script src="js/geometry.js?v=20261224_1"></script>
+  <script src="js/templates.js?v=20261224_1"></script>
+  <script src="js/cutsheet.js?v=20261224_1"></script>
+  <script src="js/editor.js?v=20261224_1"></script>
+  <script src="js/circuit_parts.js?v=20261224_1"></script>
+  <script src="js/circuit.js?v=20261224_1"></script>
+  <script src="js/app.js?v=20261224_1"></script>
 </body>
 </html>

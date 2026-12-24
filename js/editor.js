@@ -22,6 +22,8 @@
     this.selectedId = null;
     this.mode = 'select';
     this.transformMode = 'translate';
+    this.gizmoStyle = 'tinker'; // 'tinker' (default beginner handles) | 'cad' (3-axis arrows)
+    this.workplaneY = 0;
     this.transSnap = 0.5;   // cm
     this.rotSnap = 15;      // deg
     this.unit = 'cm';
@@ -65,6 +67,13 @@
     this._dimLineEntries = [];
     this._pointerDownPos = null;
     this._directDrag = null;
+    this._handleDrag = null;
+    this._placeKind = null;
+    this._placeGhost = null;
+    this._placePose = null;
+    this._hoveredId = null;
+    this._hoveredHandle = null;
+    this._lastCamSig = '';
     this._lastBounds = new THREE.Box3(new THREE.Vector3(0, 0, -15), new THREE.Vector3(45, 82, 15));
 
     this._initScene();
@@ -130,10 +139,15 @@
     this.fillLight.position.set(-70, 50, -60);
     this.scene.add(this.fillLight);
 
-    // Controls
+    // Controls — Tinkercad-friendly: Right/Left empty-space drag orbits, Middle/Shift+Right pans, Scroll zooms
     this.controls = new THREE.OrbitControls(this.camera, this.renderer.domElement);
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.08;
+    this.controls.mouseButtons = {
+      LEFT: THREE.MOUSE.ROTATE,
+      MIDDLE: THREE.MOUSE.PAN,
+      RIGHT: THREE.MOUSE.ROTATE
+    };
     this.controls.target.set(22, 34, 0);
     this.controls.update();
 
@@ -141,6 +155,8 @@
     this.transform.setSize(0.95);
     this.transform.setTranslationSnap(this.transSnap || null);
     this.transform.setRotationSnap(this.rotSnap ? THREE.MathUtils.degToRad(this.rotSnap) : null);
+    this.transform.enabled = (this.gizmoStyle === 'cad');
+    this.transform.visible = (this.gizmoStyle === 'cad');
     this.scene.add(this.transform);
 
     var self = this;
@@ -177,41 +193,287 @@
   };
 
   P._buildGrid = function (isLight) {
-    if (this.gridMinor) {
-      this.scene.remove(this.gridMinor);
-      this.gridMinor.geometry.dispose();
+    if (this.workplaneGroup) {
+      this.scene.remove(this.workplaneGroup);
+      CRStudio.Geometry.disposeObject3D(this.workplaneGroup);
+      this.workplaneGroup = null;
     }
-    if (this.gridMajor) {
-      this.scene.remove(this.gridMajor);
-      this.gridMajor.geometry.dispose();
-    }
-    if (this.wpBorder) {
-      this.scene.remove(this.wpBorder);
-      this.wpBorder.geometry.dispose();
-      this.wpBorder.material.dispose();
-    }
-    this.gridMinor = new THREE.GridHelper(160, 160, isLight ? '#cce4f7' : '#27313f', isLight ? '#dfeefb' : '#1a222d');
-    this.gridMinor.position.set(25, -0.02, 0);
-    this.scene.add(this.gridMinor);
+    var wpSize = 160;
+    var elevated = Math.abs(this.workplaneY) > 0.01;
 
-    this.gridMajor = new THREE.GridHelper(160, 16, isLight ? '#5bb3f0' : '#39475c', isLight ? '#96cdf6' : '#2b3647');
-    this.gridMajor.position.set(25, -0.01, 0);
-    this.scene.add(this.gridMajor);
+    var canvas = document.createElement('canvas');
+    canvas.width = 1024;
+    canvas.height = 1024;
+    var ctx = canvas.getContext('2d');
 
-    var bx0 = -55, bx1 = 105, bz0 = -80, bz1 = 80;
-    var bGeo = new THREE.BufferGeometry().setFromPoints([
-      new THREE.Vector3(bx0, 0.01, bz0),
-      new THREE.Vector3(bx1, 0.01, bz0),
-      new THREE.Vector3(bx1, 0.01, bz1),
-      new THREE.Vector3(bx0, 0.01, bz1)
+    var bgFill = elevated
+      ? (isLight ? 'rgba(255, 243, 224, 0.72)' : 'rgba(66, 42, 18, 0.62)')
+      : (isLight ? 'rgba(232, 245, 255, 0.88)' : 'rgba(21, 32, 46, 0.88)');
+    var minorCol = elevated
+      ? (isLight ? 'rgba(245, 159, 0, 0.25)' : 'rgba(251, 191, 36, 0.2)')
+      : (isLight ? 'rgba(130, 198, 245, 0.42)' : 'rgba(56, 120, 178, 0.25)');
+    var majorCol = elevated
+      ? (isLight ? 'rgba(230, 119, 0, 0.55)' : 'rgba(245, 159, 0, 0.52)')
+      : (isLight ? 'rgba(56, 152, 230, 0.62)' : 'rgba(72, 148, 214, 0.52)');
+    var borderCol = elevated
+      ? (isLight ? '#f08c00' : '#f59f00')
+      : (isLight ? '#3898e6' : '#4dabf7');
+    var labelCol = elevated
+      ? (isLight ? 'rgba(217, 119, 6, 0.52)' : 'rgba(251, 191, 36, 0.55)')
+      : (isLight ? 'rgba(28, 126, 214, 0.42)' : 'rgba(116, 192, 252, 0.45)');
+
+    ctx.clearRect(0, 0, 1024, 1024);
+    ctx.fillStyle = bgFill;
+    ctx.fillRect(0, 0, 1024, 1024);
+
+    // 1cm minor grid (160 cells across 1024px)
+    var stepMinor = 1024 / 160;
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = minorCol;
+    ctx.beginPath();
+    for (var i = 1; i < 160; i++) {
+      if (i % 10 === 0) continue;
+      var p = i * stepMinor;
+      ctx.moveTo(p, 0); ctx.lineTo(p, 1024);
+      ctx.moveTo(0, p); ctx.lineTo(1024, p);
+    }
+    ctx.stroke();
+
+    // 10cm major grid (16 cells)
+    var stepMajor = 1024 / 16;
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = majorCol;
+    ctx.beginPath();
+    for (var j = 1; j < 16; j++) {
+      var mp = j * stepMajor;
+      ctx.moveTo(mp, 0); ctx.lineTo(mp, 1024);
+      ctx.moveTo(0, mp); ctx.lineTo(1024, mp);
+    }
+    ctx.stroke();
+
+    // Crisp outer border
+    ctx.lineWidth = 10;
+    ctx.strokeStyle = borderCol;
+    ctx.strokeRect(5, 5, 1014, 1014);
+
+    // Tinkercad-style corner watermarks on front edge
+    ctx.fillStyle = labelCol;
+    ctx.font = 'bold 46px "Malgun Gothic", "Apple SD Gothic Neo", sans-serif';
+    ctx.textBaseline = 'bottom';
+    ctx.textAlign = 'left';
+    ctx.fillText(elevated ? ('임시 작업 평면 (Y=' + this._fmtLen(this.workplaneY) + ')') : '작업 평면', 44, 988);
+
+    var unitName = this.unit === 'mm' ? '밀리미터' : (this.unit === 'm' ? '미터' : '센티미터');
+    ctx.font = 'bold 34px "Malgun Gothic", "Apple SD Gothic Neo", sans-serif';
+    ctx.textAlign = 'right';
+    ctx.fillText(unitName, 980, 988);
+
+    var tex = new THREE.CanvasTexture(canvas);
+    tex.anisotropy = Math.min(8, this.renderer.capabilities.getMaxAnisotropy ? this.renderer.capabilities.getMaxAnisotropy() : 4);
+    tex.needsUpdate = true;
+
+    this.workplaneGroup = new THREE.Group();
+    this.workplaneGroup.position.set(25, this.workplaneY, 0);
+
+    var planeGeo = new THREE.PlaneGeometry(wpSize, wpSize);
+    var planeMat = new THREE.MeshBasicMaterial({
+      map: tex,
+      transparent: true,
+      opacity: 1,
+      side: THREE.DoubleSide,
+      depthWrite: false
+    });
+    var planeMesh = new THREE.Mesh(planeGeo, planeMat);
+    planeMesh.rotation.x = -Math.PI / 2;
+    planeMesh.position.y = -0.015;
+    planeMesh.renderOrder = -2;
+    this.workplaneGroup.add(planeMesh);
+
+    this.scene.add(this.workplaneGroup);
+  };
+
+  P._initTinkerHandles = function () {
+    this.handleRoot = new THREE.Group();
+    this.handleRoot.visible = false;
+    this.scene.add(this.handleRoot);
+
+    this._handles = [];
+    this._handleMeshes = [];
+
+    var self = this;
+    function makeHandleMesh(geo, color, strokeColor, hitRadius, meta) {
+      var holder = new THREE.Group();
+      var mat = new THREE.MeshBasicMaterial({
+        color: color,
+        depthTest: false,
+        transparent: true,
+        opacity: 0.96
+      });
+      var vis = new THREE.Mesh(geo, mat);
+      vis.renderOrder = 45;
+      holder.add(vis);
+
+      if (strokeColor) {
+        var edges = new THREE.LineSegments(
+          new THREE.EdgesGeometry(geo, 20),
+          new THREE.LineBasicMaterial({ color: strokeColor, depthTest: false, transparent: true, opacity: 0.95 })
+        );
+        edges.renderOrder = 46;
+        holder.add(edges);
+      }
+
+      var hitGeo = new THREE.SphereGeometry(hitRadius || 1.25, 10, 8);
+      var hitMat = new THREE.MeshBasicMaterial({ visible: false });
+      var hitMesh = new THREE.Mesh(hitGeo, hitMat);
+      hitMesh.userData.handleMeta = meta;
+      hitMesh.userData.isHandle = true;
+      hitMesh.userData.visMesh = vis;
+      hitMesh.userData.baseColor = color;
+      holder.add(hitMesh);
+
+      self.handleRoot.add(holder);
+      self._handles.push({ holder: holder, vis: vis, hit: hitMesh, meta: meta });
+      self._handleMeshes.push(hitMesh);
+      return holder;
+    }
+
+    var cornerGeo = new THREE.BoxGeometry(0.95, 0.95, 0.95);
+    [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(function (pair) {
+      makeHandleMesh(cornerGeo, '#ffffff', '#1e293b', 1.35, {
+        type: 'resize_xz',
+        sxSign: pair[0],
+        szSign: pair[1],
+        cursor: 'nwse-resize',
+        tip: '모서리 끌기: 가로·깊이 함께 조절 (Shift: 비율 유지)'
+      });
+    });
+
+    var sideGeo = new THREE.BoxGeometry(0.75, 0.75, 0.75);
+    [[1, 0, 'resize_x'], [-1, 0, 'resize_x'], [0, 1, 'resize_z'], [0, -1, 'resize_z']].forEach(function (d) {
+      makeHandleMesh(sideGeo, '#1e293b', '#ffffff', 1.25, {
+        type: d[2],
+        sxSign: d[0],
+        szSign: d[1],
+        cursor: d[2] === 'resize_x' ? 'ew-resize' : 'ns-resize',
+        tip: d[2] === 'resize_x' ? '가로 크기 조절' : '깊이 크기 조절'
+      });
+    });
+
+    var topGeo = new THREE.BoxGeometry(0.95, 0.95, 0.95);
+    makeHandleMesh(topGeo, '#ffffff', '#1e293b', 1.35, {
+      type: 'resize_y',
+      cursor: 'ns-resize',
+      tip: '위쪽 네모 끌기: 높이 조절'
+    });
+
+    var coneGeo = new THREE.ConeGeometry(0.72, 1.5, 16);
+    makeHandleMesh(coneGeo, '#1e293b', '#0095d9', 1.5, {
+      type: 'lift_y',
+      cursor: 'ns-resize',
+      tip: '검정 화살표 끌기: 위로 들기 / 바닥으로 내리기'
+    });
+
+    // Rotation curved arc handle at front-bottom
+    var arcCurve = new THREE.EllipseCurve(0, 0, 1.1, 1.1, 0.25 * Math.PI, 1.25 * Math.PI, false, 0);
+    var arcPts = arcCurve.getPoints(16).map(function (p) { return new THREE.Vector3(p.x, 0, p.y); });
+    var arcGeo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(arcPts), 16, 0.14, 8, false);
+    makeHandleMesh(arcGeo, '#0095d9', null, 1.65, {
+      type: 'rotate_y',
+      cursor: 'grab',
+      tip: '회전 화살표 끌기: 돌리기 (Shift: 45°씩)'
+    });
+
+    // Dashed vertical drop guide line shown while lifting an object
+    var guideGeo = new THREE.BufferGeometry().setFromPoints([
+      new THREE.Vector3(0, 0, 0),
+      new THREE.Vector3(0, 1, 0)
     ]);
-    var bMat = new THREE.LineBasicMaterial({ color: isLight ? '#3b9ae1' : '#39475c' });
-    this.wpBorder = new THREE.LineLoop(bGeo, bMat);
-    this.scene.add(this.wpBorder);
+    this.liftGuideLine = new THREE.Line(
+      guideGeo,
+      new THREE.LineDashedMaterial({ color: '#0095d9', dashSize: 0.7, gapSize: 0.45, depthTest: false, transparent: true, opacity: 0.9 })
+    );
+    this.liftGuideLine.visible = false;
+    this.liftGuideLine.renderOrder = 39;
+    this.scene.add(this.liftGuideLine);
+  };
+
+  P._updateTinkerHandles = function () {
+    if (!this.handleRoot) return;
+    var item = this.getSelectedItem();
+    var g = item ? this.meshesById.get(item.id) : null;
+    var show = Boolean(
+      this.gizmoStyle === 'tinker' &&
+      this.mode === 'select' &&
+      item && g &&
+      item.visible !== false &&
+      !item.locked &&
+      item.kind !== 'pipe_path'
+    );
+    this.handleRoot.visible = show;
+    if (!show) {
+      if (this.liftGuideLine) this.liftGuideLine.visible = false;
+      return;
+    }
+
+    var sx = Math.max(0.2, Number(item.sx) || 1);
+    var sy = Math.max(0.15, Number(item.sy) || 1);
+    var sz = Math.max(0.2, Number(item.sz) || 1);
+    var hx = sx / 2, hy = sy / 2, hz = sz / 2;
+
+    g.updateMatrixWorld(true);
+    var wPos = new THREE.Vector3(item.x, item.y, item.z);
+    var wQuat = g.quaternion.clone();
+    var box = new THREE.Box3().setFromObject(g);
+
+    var camDist = this.camera.position.distanceTo(wPos);
+    var hScale = Math.max(0.45, Math.min(2.1, camDist * 0.017));
+    if (this.projection === 'ortho') {
+      hScale = Math.max(0.45, Math.min(2.1, 1.3 / Math.max(0.25, this.orthoCam.zoom)));
+    }
+    var offOut = hScale * 0.95;
+
+    for (var i = 0; i < this._handles.length; i++) {
+      var h = this._handles[i];
+      var m = h.meta;
+      h.holder.scale.setScalar(hScale);
+
+      if (m.type === 'resize_xz' || m.type === 'resize_x' || m.type === 'resize_z') {
+        var lx = m.sxSign * (hx + (m.sxSign ? 0.25 * hScale : 0));
+        var lz = m.szSign * (hz + (m.szSign ? 0.25 * hScale : 0));
+        var local = new THREE.Vector3(lx, -hy, lz).applyQuaternion(wQuat).add(wPos);
+        h.holder.position.copy(local);
+        h.holder.quaternion.copy(wQuat);
+      } else if (m.type === 'resize_y') {
+        var topWorld = new THREE.Vector3(0, hy + 0.35 * hScale, 0).applyQuaternion(wQuat).add(wPos);
+        h.holder.position.copy(topWorld);
+        h.holder.quaternion.copy(wQuat);
+      } else if (m.type === 'lift_y') {
+        h.holder.position.set(wPos.x, Math.max(box.max.y, wPos.y + hy) + 2.4 * hScale, wPos.z);
+        h.holder.quaternion.identity();
+      } else if (m.type === 'rotate_y') {
+        var rotLocal = new THREE.Vector3(0, -hy, hz + offOut + 1.8 * hScale).applyQuaternion(wQuat).add(wPos);
+        h.holder.position.copy(rotLocal);
+        h.holder.quaternion.copy(wQuat);
+      }
+    }
+
+    if (this.liftGuideLine) {
+      if (this._handleDrag && this._handleDrag.type === 'lift_y') {
+        var bottomY = box.min.y;
+        var arr = this.liftGuideLine.geometry.attributes.position.array;
+        arr[0] = wPos.x; arr[1] = this.workplaneY; arr[2] = wPos.z;
+        arr[3] = wPos.x; arr[4] = bottomY; arr[5] = wPos.z;
+        this.liftGuideLine.geometry.attributes.position.needsUpdate = true;
+        this.liftGuideLine.computeLineDistances();
+        this.liftGuideLine.visible = true;
+      } else {
+        this.liftGuideLine.visible = false;
+      }
+    }
   };
 
   P._initHelpers = function () {
-    // Tinkercad-style Workplane dual-level grid (1cm minor, 10cm major)
+    // Tinkercad-style Workplane (sky-blue surface + 1cm/10cm grid + corner text)
     this._buildGrid(this.theme === 'light');
 
     // Subtle ground receiver plane for shadows
@@ -224,15 +486,18 @@
     ground.receiveShadow = true;
     this.scene.add(ground);
 
-    // RGB axes
-    this.axes = new THREE.AxesHelper(18);
-    this.axes.position.set(-2, 0.05, 16);
-    this.scene.add(this.axes);
-
     // Selection bounding box helper
-    this.selBox = new THREE.BoxHelper(new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1)), '#38bdf8');
+    this.selBox = new THREE.BoxHelper(new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1)), '#0095d9');
     this.selBox.visible = false;
     this.scene.add(this.selBox);
+
+    // Subtle hover highlight box helper
+    this.hoverBox = new THREE.BoxHelper(new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1)), '#74c0fc');
+    this.hoverBox.visible = false;
+    this.scene.add(this.hoverBox);
+
+    // Tinkercad direct manipulation handles
+    this._initTinkerHandles();
 
     // Wall-draw elevation work-plane
     this.workPlaneMesh = new THREE.Mesh(
@@ -356,24 +621,96 @@
     };
     window.addEventListener('resize', this._onResize);
 
-    // Capture-phase pointerdown for direct click-and-drag on fan shapes (prevents OrbitControls from rotating)
+    // Capture-phase pointerdown: 1) Tinkercad handles  2) Direct drag on any unlocked object
     dom.addEventListener('pointerdown', function (e) {
-      if (e.button === 0 && self.mode === 'select' && !self.transform.axis && !self.transform.dragging) {
+      if (e.button === 0 && self.mode === 'select' && (!self.transform.enabled || (!self.transform.axis && !self.transform.dragging))) {
         self._updatePointer(e);
-        var hit = self._raycastObjects({ skipLocked: true, skipZones: true, skipTransparentPanels: true });
+
+        // 1. Check Tinkercad direct manipulation handles first
+        if (self.handleRoot && self.handleRoot.visible && self.gizmoStyle === 'tinker') {
+          self.raycaster.setFromCamera(self.pointer, self.camera);
+          var hHits = self.raycaster.intersectObjects(self._handleMeshes, false);
+          if (hHits.length > 0) {
+            var sel = self.getSelectedItem();
+            var sg = sel ? self.meshesById.get(sel.id) : null;
+            if (sel && sg && !sel.locked) {
+              var meta = hHits[0].object.userData.handleMeta;
+              var handleWorld = new THREE.Vector3();
+              hHits[0].object.getWorldPosition(handleWorld);
+              sg.updateMatrixWorld(true);
+              var sBox = new THREE.Box3().setFromObject(sg);
+              var origQuat = sg.quaternion.clone();
+              var camDir = new THREE.Vector3();
+              self.camera.getWorldDirection(camDir);
+              camDir.y = 0;
+              if (camDir.lengthSq() < 0.001) camDir.set(0, 0, -1);
+              camDir.normalize();
+              var vertPlane = new THREE.Plane().setFromNormalAndCoplanarPoint(camDir.clone().negate(), handleWorld);
+              var horizPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -sel.y);
+              var startPt = new THREE.Vector3();
+              var activePlane = (meta.type === 'lift_y' || meta.type === 'resize_y') ? vertPlane : horizPlane;
+              if (!self.raycaster.ray.intersectPlane(activePlane, startPt)) startPt.copy(handleWorld);
+
+              self._handleDrag = {
+                itemId: sel.id,
+                type: meta.type,
+                sxSign: meta.sxSign || 0,
+                szSign: meta.szSign || 0,
+                plane: activePlane,
+                origX: sel.x,
+                origY: sel.y,
+                origZ: sel.z,
+                origSx: Math.max(0.2, Number(sel.sx) || 1),
+                origSy: Math.max(0.15, Number(sel.sy) || 1),
+                origSz: Math.max(0.2, Number(sel.sz) || 1),
+                origRy: Number(sel.ry) || 0,
+                origBottomY: sBox.min.y,
+                origQuat: origQuat,
+                invQuat: origQuat.clone().invert(),
+                startPt: startPt.clone(),
+                startAngle: Math.atan2(startPt.x - sel.x, startPt.z - sel.z),
+                moved: false
+              };
+              self._pointerDownPos = { x: e.clientX, y: e.clientY, button: e.button };
+              self.controls.enabled = false;
+              dom.style.cursor = meta.cursor || 'grabbing';
+              self._status(meta.tip || '끌어서 조절하세요');
+              e.stopImmediatePropagation();
+              return;
+            }
+          }
+        }
+
+        // 2. Direct click-and-drag on unlocked object body (Tinkercad mode: all objects; CAD mode: fans)
+        var hit = self._raycastObjects({ skipLocked: true, skipZones: true, skipTransparentPanels: false });
         if (hit && hit.object && hit.object.userData.itemId) {
           var hitItem = self.getItemById(hit.object.userData.itemId);
-          if (hitItem && (hitItem.kind === 'fan_120' || hitItem.kind === 'fan_80')) {
-            self.select(hitItem.id);
+          var allowDirect = hitItem && hitItem.kind !== 'pipe_path' && (
+            self.gizmoStyle === 'tinker' ||
+            hitItem.kind === 'fan_120' ||
+            hitItem.kind === 'fan_80'
+          );
+          if (allowDirect) {
+            if (e.altKey) {
+              self.select(hitItem.id);
+              self.duplicateSelected();
+              hitItem = self.getSelectedItem();
+            } else if (self.selectedId !== hitItem.id) {
+              self.select(hitItem.id);
+            }
             var dragPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -hitItem.y);
-            var startPt = new THREE.Vector3();
+            var startD = new THREE.Vector3();
             self.raycaster.setFromCamera(self.pointer, self.camera);
-            if (self.raycaster.ray.intersectPlane(dragPlane, startPt)) {
+            if (self.raycaster.ray.intersectPlane(dragPlane, startD)) {
               self._directDrag = {
                 itemId: hitItem.id,
                 plane: dragPlane,
-                offsetX: hitItem.x - startPt.x,
-                offsetZ: hitItem.z - startPt.z,
+                origX: hitItem.x,
+                origZ: hitItem.z,
+                offsetX: hitItem.x - startD.x,
+                offsetZ: hitItem.z - startD.z,
+                startClientX: e.clientX,
+                startClientY: e.clientY,
                 moved: false
               };
               self._pointerDownPos = { x: e.clientX, y: e.clientY, button: e.button };
@@ -388,6 +725,12 @@
 
     dom.addEventListener('pointerdown', function (e) {
       if (e.button === 2) {
+        if (self.mode === 'place') {
+          self.clearDropPreview();
+          self.setMode('select');
+          self._status('부품 배치를 취소했습니다.');
+          return;
+        }
         if (self.mode === 'wall_draw' && self.wallStart) {
           self.wallStart = null;
           self.wallPreview.visible = false;
@@ -403,9 +746,16 @@
     });
 
     dom.addEventListener('pointermove', function (e) {
+      if (self._handleDrag) {
+        self._applyHandleDrag(e);
+        return;
+      }
       if (self._directDrag) {
-        self._updatePointer(e);
         var drag = self._directDrag;
+        var dxPx = e.clientX - drag.startClientX;
+        var dyPx = e.clientY - drag.startClientY;
+        if (!drag.moved && (dxPx * dxPx + dyPx * dyPx) < 16) return;
+        self._updatePointer(e);
         var item = self.getItemById(drag.itemId);
         if (!item) return;
         self.raycaster.setFromCamera(self.pointer, self.camera);
@@ -413,14 +763,19 @@
         if (self.raycaster.ray.intersectPlane(drag.plane, pt)) {
           var nx = self._snapVal(pt.x + drag.offsetX);
           var nz = self._snapVal(pt.z + drag.offsetZ);
-          if (nx !== item.x || nz !== item.z) {
+          if (e.shiftKey) {
+            if (Math.abs(nx - drag.origX) >= Math.abs(nz - drag.origZ)) nz = drag.origZ;
+            else nx = drag.origX;
+          }
+          if (nx !== item.x || nz !== item.z || !drag.moved) {
             drag.moved = true;
             item.x = nx;
             item.z = nz;
             var g = self.meshesById.get(item.id);
             if (g) g.position.set(item.x, item.y, item.z);
             self._updateSelectionBox();
-            self._status('팬 이동 중: X=' + self._fmtLen(item.x) + ' · Y=' + self._fmtLen(item.y) + ' · Z=' + self._fmtLen(item.z));
+            self._updateTinkerHandles();
+            self._status('이동 중: X ' + self._fmtLen(item.x) + ' · Z ' + self._fmtLen(item.z) + (e.shiftKey ? ' (직선 고정)' : ''));
             if (self.cb.onSelect) self.cb.onSelect(item);
           }
         }
@@ -429,29 +784,66 @@
       self._handlePointerMove(e);
     });
 
-    function endDirectDrag() {
-      if (!self._directDrag) return false;
-      var drag = self._directDrag;
-      self._directDrag = null;
-      self.controls.enabled = true;
-      dom.style.cursor = 'default';
-      if (drag.moved) {
-        var item = self.getItemById(drag.itemId);
-        self._recomputeBounds();
-        self._pushHistory();
-        self._emitChange();
-        self._rebuildLabels();
-        if (item) {
-          if (self.cb.onSelect) self.cb.onSelect(item);
-          self._status('"' + item.name + '" 이동 완료 (X=' + self._fmtLen(item.x) + ', Y=' + self._fmtLen(item.y) + ', Z=' + self._fmtLen(item.z) + ')');
+    function endAllDrags() {
+      var didSomething = false;
+      if (self._handleDrag) {
+        var hd = self._handleDrag;
+        self._handleDrag = null;
+        self.controls.enabled = true;
+        dom.style.cursor = 'default';
+        if (self.liftGuideLine) self.liftGuideLine.visible = false;
+        if (hd.moved) {
+          var hItem = self.getItemById(hd.itemId);
+          if (hItem) {
+            if (hd.type === 'resize_xz' || hd.type === 'resize_x' || hd.type === 'resize_z' || hd.type === 'resize_y') {
+              var hg = self.meshesById.get(hItem.id);
+              if (hg) hg.scale.set(1, 1, 1);
+              self._rebuildMesh(hItem);
+            }
+            self._recomputeBounds();
+            self._pushHistory();
+            self._emitChange();
+            self._rebuildLabels();
+            self._updateTinkerHandles();
+            if (self.cb.onSelect) self.cb.onSelect(hItem);
+            if (hd.type === 'rotate_y') {
+              self._status('"' + hItem.name + '" 회전 완료: ' + round(hItem.ry, 1) + '°');
+            } else if (hd.type === 'lift_y') {
+              var lg = self.meshesById.get(hItem.id);
+              var lb = lg ? new THREE.Box3().setFromObject(lg) : null;
+              var elev = lb ? (lb.min.y - self.workplaneY) : hItem.y;
+              self._status('"' + hItem.name + '" 바닥에서 높이: ' + self._fmtLen(elev));
+            } else {
+              self._status('"' + hItem.name + '" 크기 조절 완료 (' + self._fmtNum(hItem.sx) + '×' + self._fmtNum(hItem.sz) + '×' + self._fmtNum(hItem.sy) + self.unit + ')');
+            }
+          }
+          didSomething = true;
         }
-        return true;
       }
-      return false;
+      if (self._directDrag) {
+        var drag = self._directDrag;
+        self._directDrag = null;
+        self.controls.enabled = true;
+        dom.style.cursor = 'default';
+        if (drag.moved) {
+          var item = self.getItemById(drag.itemId);
+          self._recomputeBounds();
+          self._pushHistory();
+          self._emitChange();
+          self._rebuildLabels();
+          self._updateTinkerHandles();
+          if (item) {
+            if (self.cb.onSelect) self.cb.onSelect(item);
+            self._status('"' + item.name + '" 이동 완료 (X ' + self._fmtLen(item.x) + ', Z ' + self._fmtLen(item.z) + ')');
+          }
+          didSomething = true;
+        }
+      }
+      return didSomething;
     }
 
     dom.addEventListener('pointerup', function (e) {
-      var didDrag = endDirectDrag();
+      var didDrag = endAllDrags();
       if (!self._pointerDownPos || e.button !== 0) return;
       var dx = e.clientX - self._pointerDownPos.x;
       var dy = e.clientY - self._pointerDownPos.y;
@@ -462,7 +854,12 @@
     });
 
     dom.addEventListener('pointercancel', function () {
-      endDirectDrag();
+      endAllDrags();
+      self._pointerDownPos = null;
+    });
+
+    window.addEventListener('blur', function () {
+      endAllDrags();
       self._pointerDownPos = null;
     });
 
@@ -538,8 +935,123 @@
     return nonZone || filtered[0];
   };
 
+  P._applyHandleDrag = function (e) {
+    var hd = this._handleDrag;
+    if (!hd) return;
+    var item = this.getItemById(hd.itemId);
+    var g = this.meshesById.get(hd.itemId);
+    if (!item || !g) return;
+
+    this._updatePointer(e);
+    this.raycaster.setFromCamera(this.pointer, this.camera);
+    var pt = new THREE.Vector3();
+    if (!this.raycaster.ray.intersectPlane(hd.plane, pt)) return;
+
+    hd.moved = true;
+
+    if (hd.type === 'lift_y') {
+      var dy = pt.y - hd.startPt.y;
+      var targetBottom = this._snapVal((hd.origBottomY + dy) - this.workplaneY) + this.workplaneY;
+      var shiftY = targetBottom - hd.origBottomY;
+      item.y = round(hd.origY + shiftY, 2);
+      g.position.y = item.y;
+      this._updateSelectionBox();
+      this._updateTinkerHandles();
+      this._status('바닥에서 높이: ' + this._fmtLen(targetBottom - this.workplaneY) + ' (아래로 내리면 바닥에 밀착)');
+      if (this.cb.onSelect) this.cb.onSelect(item);
+      return;
+    }
+
+    if (hd.type === 'resize_y') {
+      var dH = pt.y - hd.startPt.y;
+      var newSy = Math.max(0.2, this._snapVal(hd.origSy + dH));
+      item.sy = newSy;
+      item.y = round(hd.origBottomY + newSy / 2, 2);
+      g.scale.set(1, newSy / hd.origSy, 1);
+      g.position.y = item.y;
+      this._updateSelectionBox();
+      this._updateTinkerHandles();
+      this._status('높이 조절: ' + this._fmtLen(newSy));
+      if (this.cb.onSelect) this.cb.onSelect(item);
+      return;
+    }
+
+    if (hd.type === 'rotate_y') {
+      var ang = Math.atan2(pt.x - item.x, pt.z - item.z);
+      var deltaDeg = THREE.MathUtils.radToDeg(ang - hd.startAngle);
+      var step = e.shiftKey ? 45 : (this.rotSnap || 15);
+      var newRy = hd.origRy + deltaDeg;
+      if (step > 0) newRy = Math.round(newRy / step) * step;
+      newRy = round(((newRy + 180) % 360 + 360) % 360 - 180, 1);
+      item.ry = newRy;
+      g.rotation.y = THREE.MathUtils.degToRad(newRy);
+      this._updateSelectionBox();
+      this._updateTinkerHandles();
+      this._status('회전 각도: ' + newRy + '°' + (e.shiftKey ? ' (45° 스냅)' : ''));
+      if (this.cb.onSelect) this.cb.onSelect(item);
+      return;
+    }
+
+    // Horizontal resize (resize_xz, resize_x, resize_z) keeping opposite side anchored
+    var worldDelta = pt.clone().sub(hd.startPt);
+    var localDelta = worldDelta.applyQuaternion(hd.invQuat);
+    var newSx = hd.origSx;
+    var newSz = hd.origSz;
+    if (hd.type === 'resize_x' || hd.type === 'resize_xz') {
+      newSx = Math.max(0.2, this._snapVal(hd.origSx + localDelta.x * hd.sxSign));
+    }
+    if (hd.type === 'resize_z' || hd.type === 'resize_xz') {
+      newSz = Math.max(0.2, this._snapVal(hd.origSz + localDelta.z * hd.szSign));
+    }
+    if (e.shiftKey && hd.type === 'resize_xz') {
+      var ratioX = newSx / hd.origSx;
+      var ratioZ = newSz / hd.origSz;
+      var uni = Math.abs(ratioX - 1) >= Math.abs(ratioZ - 1) ? ratioX : ratioZ;
+      newSx = Math.max(0.2, round(hd.origSx * uni, 2));
+      newSz = Math.max(0.2, round(hd.origSz * uni, 2));
+    }
+
+    var localShift = new THREE.Vector3(
+      (newSx - hd.origSx) * 0.5 * hd.sxSign,
+      0,
+      (newSz - hd.origSz) * 0.5 * hd.szSign
+    );
+    var worldShift = localShift.applyQuaternion(hd.origQuat);
+    item.sx = newSx;
+    item.sz = newSz;
+    item.x = round(hd.origX + worldShift.x, 2);
+    item.z = round(hd.origZ + worldShift.z, 2);
+    g.scale.set(newSx / hd.origSx, 1, newSz / hd.origSz);
+    g.position.set(item.x, item.y, item.z);
+    this._updateSelectionBox();
+    this._updateTinkerHandles();
+    this._status('크기 조절: 가로 ' + this._fmtLen(newSx) + ' × 깊이 ' + this._fmtLen(newSz));
+    if (this.cb.onSelect) this.cb.onSelect(item);
+  };
+
   P._handlePointerMove = function (e) {
     this._updatePointer(e);
+
+    if (this.mode === 'place' && this._placeKind) {
+      this.updateDropPreview(this._placeKind, e.clientX, e.clientY);
+      return;
+    }
+
+    if (this.mode === 'workplane_pick') {
+      var wh = this._raycastObjects({ skipZones: true });
+      if (wh && wh.face) {
+        var wn = wh.face.normal.clone().transformDirection(wh.object.matrixWorld).normalize();
+        this.snapGhost.position.copy(wh.point).addScaledVector(wn, 0.08);
+        var wq = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), wn);
+        this.snapGhost.quaternion.copy(wq);
+        this.snapGhost.visible = true;
+        this._status('클릭하면 Y=' + this._fmtLen(wh.point.y) + ' 높이에 임시 작업 평면을 놓습니다. (빈 곳 클릭: 바닥으로 복귀)');
+      } else {
+        this.snapGhost.visible = false;
+        this._status('빈 곳을 클릭하면 바닥(Y=0) 작업 평면으로 돌아갑니다.');
+      }
+      return;
+    }
 
     if (this.mode === 'wall_draw') {
       var pt = this._raycastElevationPlane(this.wallCfg.elevation);
@@ -601,13 +1113,67 @@
       return;
     }
 
-    // Default select mode: report cursor on floor plane
-    var fp = this._raycastElevationPlane(0);
+    // Default select mode: report cursor on workplane + handle/object hover feedback
+    var fp = this._raycastElevationPlane(this.workplaneY);
     if (fp && this.cb.onCursorMove) this.cb.onCursorMove(fp);
+
+    // Handle hover highlight
+    if (this.handleRoot && this.handleRoot.visible && this.gizmoStyle === 'tinker') {
+      this.raycaster.setFromCamera(this.pointer, this.camera);
+      var hHits = this.raycaster.intersectObjects(this._handleMeshes, false);
+      if (this._hoveredHandle && (!hHits.length || hHits[0].object !== this._hoveredHandle)) {
+        this._hoveredHandle.userData.visMesh.material.color.set(this._hoveredHandle.userData.baseColor);
+        this._hoveredHandle = null;
+      }
+      if (hHits.length > 0) {
+        var hm = hHits[0].object;
+        hm.userData.visMesh.material.color.set('#f59f00');
+        this._hoveredHandle = hm;
+        this.renderer.domElement.style.cursor = hm.userData.handleMeta.cursor || 'pointer';
+        this.hoverBox.visible = false;
+        return;
+      }
+    }
+
+    // Object hover outline
+    var hoverHit = this._raycastObjects({ skipLocked: true, skipZones: true });
+    if (hoverHit && hoverHit.object.userData.itemId && hoverHit.object.userData.itemId !== this.selectedId) {
+      var hid = hoverHit.object.userData.itemId;
+      var hg = this.meshesById.get(hid);
+      if (hg && hg.visible) {
+        this.hoverBox.setFromObject(hg);
+        this.hoverBox.visible = true;
+        this._hoveredId = hid;
+        this.renderer.domElement.style.cursor = 'grab';
+        return;
+      }
+    }
+    this.hoverBox.visible = false;
+    this._hoveredId = null;
+    this.renderer.domElement.style.cursor = 'default';
   };
 
   P._handleClick = function (e) {
     this._updatePointer(e);
+
+    if (this.mode === 'place' && this._placeKind) {
+      this.updateDropPreview(this._placeKind, e.clientX, e.clientY);
+      this.commitDropPreview();
+      return;
+    }
+
+    if (this.mode === 'workplane_pick') {
+      var wh = this._raycastObjects({ skipZones: true });
+      if (wh && wh.point) {
+        this.setWorkplaneY(round(wh.point.y, 2));
+        this._status('작업 평면을 Y=' + this._fmtLen(this.workplaneY) + ' 높이로 이동했습니다. (빈 곳 클릭으로 복귀)');
+      } else {
+        this.setWorkplaneY(0);
+        this._status('기본 바닥 작업 평면(Y=0)으로 돌아왔습니다.');
+      }
+      this.setMode('select');
+      return;
+    }
 
     if (this.mode === 'wall_draw') {
       var pt = this._raycastElevationPlane(this.wallCfg.elevation);
@@ -1019,17 +1585,22 @@
     this.selectedId = id;
     var g = this.meshesById.get(id);
     if (g && this.mode === 'select' && item.visible !== false && !item.locked && item.kind !== 'pipe_path') {
-      this.transform.attach(g);
-      this.transform.setMode(this.transformMode);
+      if (this.gizmoStyle === 'cad') {
+        this.transform.attach(g);
+        this.transform.setMode(this.transformMode);
+      } else {
+        this.transform.detach();
+      }
     } else {
       this.transform.detach();
     }
     this._updateSelectionBox();
+    this._updateTinkerHandles();
     this._rebuildLabels();
     if (focusCam) this.setView('focus');
     if (this.cb.onSelect) this.cb.onSelect(item);
-    if (this.mode === 'select' && (item.kind === 'fan_120' || item.kind === 'fan_80')) {
-      this._status('"' + item.name + '" 선택됨 — 팬을 그대로 끌어 이동(X/Z)하거나 화살표로 높이(Y)까지 조절할 수 있습니다.');
+    if (this.mode === 'select' && !item.locked && item.kind !== 'pipe_path') {
+      this._status('"' + item.name + '" 선택됨 — 몸통 끌기(이동) · 흰 네모(크기) · ▲(높이) · 곡선(회전)');
     }
   };
 
@@ -1100,9 +1671,159 @@
     if (!g) return;
     g.updateMatrixWorld(true);
     var box = new THREE.Box3().setFromObject(g);
-    var dy = box.min.y;
+    var dy = box.min.y - this.workplaneY;
     this.updateItem(sel.id, { y: round(sel.y - dy, 2) }, { rebuild: false, recordHistory: true });
-    this._status('"' + sel.name + '" 바닥(Y=0)에 밀착 완료');
+    this._status('"' + sel.name + '" 작업 평면에 딱 붙였습니다.');
+  };
+
+  P.setGizmoStyle = function (style) {
+    this.gizmoStyle = (style === 'cad') ? 'cad' : 'tinker';
+    this.transform.enabled = (this.gizmoStyle === 'cad');
+    this.transform.visible = (this.gizmoStyle === 'cad');
+    if (this.gizmoStyle === 'cad') {
+      var sel = this.getSelectedItem();
+      var g = sel ? this.meshesById.get(sel.id) : null;
+      if (sel && g && this.mode === 'select' && sel.visible !== false && !sel.locked && sel.kind !== 'pipe_path') {
+        this.transform.attach(g);
+        this.transform.setMode(this.transformMode);
+      }
+    } else {
+      this.transform.detach();
+    }
+    this._updateTinkerHandles();
+    this._status(this.gizmoStyle === 'cad' ? 'CAD 3축 화살표 모드로 전환했습니다.' : '초보자 쉬운 핸들 모드로 전환했습니다.');
+  };
+
+  P.setWorkplaneY = function (y) {
+    this.workplaneY = round(Number(y) || 0, 2);
+    this._buildGrid(this.theme === 'light');
+    this._updateTinkerHandles();
+    if (this.cb.onWorkplaneChange) this.cb.onWorkplaneChange(this.workplaneY);
+  };
+
+  P.startPlaceMode = function (kind) {
+    var tpl = CRStudio.findCatalogItem(kind);
+    if (!tpl) return;
+    this.clearDropPreview();
+    this._placeKind = kind;
+    this.setMode('place');
+    this._status('"' + tpl.name + '" 배치: 파란 작업 평면이나 벽 위에 올려놓고 클릭하세요. (취소: Esc)');
+  };
+
+  P.updateDropPreview = function (kind, clientX, clientY) {
+    var tpl = CRStudio.findCatalogItem(kind);
+    if (!tpl) return;
+    var rect = this.renderer.domElement.getBoundingClientRect();
+    this.pointer.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+    this.pointer.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+
+    if (!this._placeGhost || this._placeGhost.userData.placeKind !== kind) {
+      this.clearDropPreview();
+      var previewItem = CRStudio.createItemFromCatalog(kind, {
+        id: '__place_ghost__',
+        opacity: Math.min(0.65, tpl.opacity !== undefined ? tpl.opacity : 0.65)
+      });
+      this._placeGhost = CRStudio.Geometry.buildObject3D(previewItem, []);
+      this._placeGhost.userData.placeKind = kind;
+      this.scene.add(this._placeGhost);
+      this._placeKind = kind;
+    }
+
+    var hit = this._raycastObjects({ skipZones: true });
+    var pose = { x: 20, y: this.workplaneY + tpl.sy / 2, z: 0, rx: 0, ry: 0, rz: 0 };
+    if (hit && hit.face && !hit.object.userData.isEdge) {
+      var n = hit.face.normal.clone().transformDirection(hit.object.matrixWorld).normalize();
+      if (Math.abs(n.y) > 0.75) {
+        // Horizontal surface (top of box/floor)
+        pose.x = this._snapVal(hit.point.x);
+        pose.z = this._snapVal(hit.point.z);
+        pose.y = round(hit.point.y + tpl.sy / 2, 2);
+      } else {
+        // Vertical wall surface
+        var halfD = Math.min(tpl.sx, tpl.sz) / 2;
+        var pos = hit.point.clone().addScaledVector(n, halfD + 0.02);
+        var q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), n);
+        var eul = new THREE.Euler().setFromQuaternion(q, 'YXZ');
+        pose.x = round(pos.x, 2);
+        pose.y = round(pos.y, 2);
+        pose.z = round(pos.z, 2);
+        pose.rx = round(THREE.MathUtils.radToDeg(eul.x), 1);
+        pose.ry = round(THREE.MathUtils.radToDeg(eul.y), 1);
+        pose.rz = round(THREE.MathUtils.radToDeg(eul.z), 1);
+      }
+    } else {
+      var wp = this._raycastElevationPlane(this.workplaneY);
+      if (wp) {
+        pose.x = wp.x;
+        pose.z = wp.z;
+        pose.y = round(this.workplaneY + tpl.sy / 2, 2);
+      }
+    }
+
+    this._placePose = pose;
+    this._placeGhost.position.set(pose.x, pose.y, pose.z);
+    this._placeGhost.rotation.set(
+      THREE.MathUtils.degToRad(pose.rx),
+      THREE.MathUtils.degToRad(pose.ry),
+      THREE.MathUtils.degToRad(pose.rz)
+    );
+    this._placeGhost.visible = true;
+    if (this.cb.onCursorMove) this.cb.onCursorMove(pose);
+  };
+
+  P.commitDropPreview = function () {
+    if (!this._placeKind || !this._placePose) return null;
+    var kind = this._placeKind;
+    var pose = this._placePose;
+    this.clearDropPreview();
+    var newItem = CRStudio.createItemFromCatalog(kind, pose);
+    this.addItem(newItem);
+    this.setMode('select');
+    this._status('"' + newItem.name + '" 배치 완료! 몸통을 끌어 이동하거나 네모 핸들로 크기를 조절하세요.');
+    return newItem;
+  };
+
+  P.clearDropPreview = function () {
+    if (this._placeGhost) {
+      this.scene.remove(this._placeGhost);
+      CRStudio.Geometry.disposeObject3D(this._placeGhost);
+      this._placeGhost = null;
+    }
+    this._placeKind = null;
+    this._placePose = null;
+  };
+
+  P.nudgeSelected = function (dxScreen, dzScreen, dyStep, multiplier) {
+    var sel = this.getSelectedItem();
+    if (!sel || sel.locked || sel.kind === 'pipe_path') return;
+    var step = (this.transSnap > 0 ? this.transSnap : 0.5) * (multiplier || 1);
+    var patch = {};
+    if (dyStep) {
+      patch.y = round(sel.y + dyStep * step, 2);
+    }
+    if (dxScreen || dzScreen) {
+      var fwd = new THREE.Vector3();
+      this.camera.getWorldDirection(fwd);
+      fwd.y = 0;
+      if (fwd.lengthSq() < 0.001) fwd.set(0, 0, -1);
+      fwd.normalize();
+      var right = new THREE.Vector3().crossVectors(fwd, new THREE.Vector3(0, 1, 0)).normalize();
+      var move = new THREE.Vector3().addScaledVector(right, dxScreen * step).addScaledVector(fwd, dzScreen * step);
+      patch.x = round(sel.x + move.x, 2);
+      patch.z = round(sel.z + move.z, 2);
+    }
+    this.updateItem(sel.id, patch, { rebuild: false, recordHistory: true });
+    this._status('미세 이동: X ' + this._fmtLen(sel.x) + ' · Z ' + this._fmtLen(sel.z) + (dyStep ? ' · Y ' + this._fmtLen(sel.y) : ''));
+  };
+
+  P.orbitByDelta = function (dAzimuthRad, dPolarRad) {
+    var offset = this.camera.position.clone().sub(this.controls.target);
+    var sph = new THREE.Spherical().setFromVector3(offset);
+    sph.theta += dAzimuthRad;
+    sph.phi = Math.max(0.08, Math.min(Math.PI - 0.08, sph.phi + dPolarRad));
+    offset.setFromSpherical(sph);
+    this.camera.position.copy(this.controls.target).add(offset);
+    this.controls.update();
   };
 
   P._syncSelectedFromGizmo = function () {
@@ -1132,6 +1853,9 @@
     this.snapGhost.visible = false;
     this.cursorMarker.visible = false;
     this.workPlaneMesh.visible = (mode === 'wall_draw');
+    if (mode !== 'place') {
+      this.clearDropPreview();
+    }
     if (mode !== 'pipe_draw') {
       this.pipePoints = [];
       this._clearGroup(this.pipePreviewGroup);
@@ -1140,23 +1864,29 @@
     if (mode === 'select') {
       var sel = this.getSelectedItem();
       var g = sel ? this.meshesById.get(sel.id) : null;
-      if (sel && g && sel.visible !== false && !sel.locked && sel.kind !== 'pipe_path') {
+      if (this.gizmoStyle === 'cad' && sel && g && sel.visible !== false && !sel.locked && sel.kind !== 'pipe_path') {
         this.transform.attach(g);
+      } else {
+        this.transform.detach();
       }
+      this._updateTinkerHandles();
       this.renderer.domElement.style.cursor = 'default';
-      this._status('선택 모드: 객체 클릭 또는 W/E/R 기즈모 조작');
+      this._status('준비 완료 — 부품을 끌어 이동하거나 빈 곳을 끌어 화면을 돌려보세요');
     } else {
       this.transform.detach();
+      if (this.handleRoot) this.handleRoot.visible = false;
       this.renderer.domElement.style.cursor = 'crosshair';
       if (mode === 'wall_draw') {
-        this._status('벽 그리기 모드: 기준 높이(' + this._fmtLen(this.wallCfg.elevation) + ')에서 시작점과 끝점을 클릭하세요.');
+        this._status('벽 그리기: 작업 평면에서 시작점과 끝점을 차례로 클릭하세요 (우클릭/Esc: 끝내기)');
       } else if (mode === 'surface_snap') {
         var s = this.getSelectedItem();
-        this._status(s ? ('벽면 부착 모드: "' + s.name + '" 을(를) 붙일 벽/바닥/천장을 클릭하세요.') : '부착할 센서나 부품을 먼저 선택한 뒤 표면을 클릭하세요.');
+        this._status(s ? ('벽에 붙이기: "' + s.name + '" 을(를) 붙일 벽/바닥/천장을 클릭하세요.') : '먼저 붙일 부품을 선택한 뒤 원하는 벽면을 클릭하세요.');
+      } else if (mode === 'workplane_pick') {
+        this._status('작업 평면 이동: 위에 쌓고 싶은 물체의 윗면을 클릭하세요 (빈 곳 클릭: 바닥으로 복귀)');
       } else if (mode === 'pipe_draw') {
-        this._status('배관/배선 그리기: 경로 지점을 순서대로 클릭하고 Enter/더블클릭으로 완료하세요.');
+        this._status('배관/덕트 그리기: 지점을 차례로 클릭하고 Enter/더블클릭으로 완료하세요.');
       } else if (mode === 'measure') {
-        this._status('거리 측정 모드: 두 지점을 클릭하면 직선 거리와 ΔX/ΔY/ΔZ를 표시합니다.');
+        this._status('자(측정): 두 지점을 클릭하면 거리를 바로 알려줍니다.');
       }
     }
     if (this.cb.onModeChange) this.cb.onModeChange(mode);
@@ -1193,6 +1923,7 @@
 
   P.setUnit = function (unit) {
     this.unit = (unit === 'mm' || unit === 'm') ? unit : 'cm';
+    this._buildGrid(this.theme === 'light');
     this._rebuildLabels();
   };
 
@@ -1251,6 +1982,7 @@
     else if (preset === 'side' || preset === 'right') this.camera.position.set(center.x + dist * 1.15, center.y, center.z);
     else if (preset === 'left') this.camera.position.set(center.x - dist * 1.15, center.y, center.z);
     else if (preset === 'top') this.camera.position.set(center.x, center.y + dist * 1.25, center.z + 0.01);
+    else if (preset === 'bottom') this.camera.position.set(center.x, center.y - dist * 1.25, center.z + 0.01);
     else this.camera.position.set(center.x + dist * 0.68, center.y + dist * 0.42, center.z + dist * 0.92);
     this.controls.update();
   };
@@ -1415,7 +2147,7 @@
     if (this.dimLinesGroup) this._clearGroup(this.dimLinesGroup);
   };
 
-  P._addDimLine = function (pA, pB, tickVec, stemVec, text, axisClass, colorHex) {
+  P._addDimLine = function (pA, pB, tickVec, stemVec, text, axisClass, colorHex, editAxis) {
     var lineMat = new THREE.LineBasicMaterial({ color: colorHex, depthTest: false, transparent: true, opacity: 0.92 });
     var mainGeo = new THREE.BufferGeometry().setFromPoints([pA, pB]);
     var mainLine = new THREE.Line(mainGeo, lineMat);
@@ -1448,8 +2180,54 @@
     }, this);
 
     var el = document.createElement('div');
-    el.className = 'dim-pill dim-' + axisClass;
+    el.className = 'dim-pill dim-' + axisClass + (editAxis ? ' editable' : '');
     el.textContent = text;
+    if (editAxis) {
+      var self = this;
+      el.title = '클릭해서 숫자로 바로 수정';
+      el.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        var item = self.getSelectedItem();
+        if (!item || item.locked || item.kind === 'pipe_path' || el.querySelector('input')) return;
+        var curVal = self._fmtNum(Number(item[editAxis]) || 1);
+        el.innerHTML = '';
+        var inp = document.createElement('input');
+        inp.type = 'number';
+        inp.step = self.unit === 'mm' ? '1' : (self.unit === 'm' ? '0.01' : '0.1');
+        inp.value = curVal;
+        inp.className = 'dim-inline-inp';
+        el.appendChild(inp);
+        inp.focus();
+        inp.select();
+        var finished = false;
+        function commit() {
+          if (finished) return;
+          finished = true;
+          var n = Number(inp.value);
+          if (isFinite(n) && n > 0) {
+            var cm = self.unit === 'mm' ? (n / 10) : (self.unit === 'm' ? (n * 100) : n);
+            cm = Math.max(0.2, round(cm, 2));
+            var patch = {};
+            patch[editAxis] = cm;
+            if (editAxis === 'sy') {
+              var g = self.meshesById.get(item.id);
+              if (g) {
+                var box = new THREE.Box3().setFromObject(g);
+                patch.y = round(box.min.y + cm / 2, 2);
+              }
+            }
+            self.updateItem(item.id, patch, { rebuild: true, recordHistory: true });
+          } else {
+            self._rebuildLabels();
+          }
+        }
+        inp.addEventListener('keydown', function (kev) {
+          if (kev.key === 'Enter') { kev.preventDefault(); commit(); }
+          else if (kev.key === 'Escape') { finished = true; self._rebuildLabels(); }
+        });
+        inp.addEventListener('blur', commit);
+      });
+    }
     this.labelsContainer.appendChild(el);
     this._dimLineEntries.push({
       pos: pA.clone().add(pB).multiplyScalar(0.5),
@@ -1492,8 +2270,8 @@
             new THREE.Vector3(b.max.x, b.min.y, b.max.z + gap),
             new THREE.Vector3(0, 0, 0.7),
             new THREE.Vector3(0, 0, -gap),
-            '가로 ' + this._fmtNum(wx) + ' ' + u,
-            'x', '#38bdf8'
+            '가로 ' + this._fmtNum(sel.sx) + ' ' + u,
+            'x', '#0284c7', sel.locked ? null : 'sx'
           );
           // 세로 (Z)
           this._addDimLine(
@@ -1501,8 +2279,8 @@
             new THREE.Vector3(b.max.x + gap, b.min.y, b.max.z),
             new THREE.Vector3(0.7, 0, 0),
             new THREE.Vector3(-gap, 0, 0),
-            '세로 ' + this._fmtNum(dz) + ' ' + u,
-            'z', '#20c997'
+            '깊이 ' + this._fmtNum(sel.sz) + ' ' + u,
+            'z', '#059669', sel.locked ? null : 'sz'
           );
           // 높이 (Y)
           this._addDimLine(
@@ -1510,8 +2288,8 @@
             new THREE.Vector3(b.min.x - gap, b.max.y, b.max.z),
             new THREE.Vector3(0.7, 0, 0),
             new THREE.Vector3(gap, 0, 0),
-            '높이 ' + this._fmtNum(dy) + ' ' + u,
-            'y', '#f59f00'
+            '높이 ' + this._fmtNum(sel.sy) + ' ' + u,
+            'y', '#d97706', sel.locked ? null : 'sy'
           );
           return;
         }
@@ -1774,6 +2552,17 @@
       if (self.selBox.visible && self.selectedId) {
         var g = self.meshesById.get(self.selectedId);
         if (g) self.selBox.setFromObject(g);
+      }
+      if (self.handleRoot && self.handleRoot.visible && !self._handleDrag && !self._directDrag) {
+        self._updateTinkerHandles();
+      }
+      if (self.cb.onCameraUpdate) {
+        var e = self.camera.matrixWorldInverse.elements;
+        var sig = Math.round(e[0] * 500) + ',' + Math.round(e[1] * 500) + ',' + Math.round(e[5] * 500) + ',' + Math.round(e[10] * 500);
+        if (sig !== self._lastCamSig) {
+          self._lastCamSig = sig;
+          self.cb.onCameraUpdate(self.camera);
+        }
       }
       self._projectLabels();
       self.renderer.render(self.scene, self.camera);

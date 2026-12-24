@@ -5,6 +5,7 @@
   var CRStudio = global.CRStudio = global.CRStudio || {};
 
   CRStudio.CATEGORY_META = {
+    basic:     { label: '기본 도형',   short: '도형', color: '#e8590c', order: 0 },
     structure: { label: '구조 · 벽체', short: '구조', color: '#6ea8fe', order: 1 },
     sensor:    { label: '센서',       short: '센서', color: '#20c997', order: 2 },
     actuator:  { label: '공조 · 구동', short: '구동', color: '#f59f00', order: 3 },
@@ -125,6 +126,44 @@
   ];
 
   CRStudio.CATALOG = {
+    basic: [
+      {
+        kind: 'basic_box',
+        name: '상자',
+        sx: 10, sy: 10, sz: 10,
+        color: '#e03131',
+        opacity: 1,
+        category: 'basic',
+        memo: '기본 빨간 상자 — 자유롭게 크기와 높이를 바꿔보세요'
+      },
+      {
+        kind: 'basic_cyl',
+        name: '원기둥',
+        sx: 8, sy: 10, sz: 8,
+        color: '#f76707',
+        opacity: 1,
+        category: 'basic',
+        memo: '기본 주황 원기둥 — 기둥, 덕트, 지지대로 쓰기 좋아요'
+      },
+      {
+        kind: 'basic_sphere',
+        name: '구',
+        sx: 8, sy: 8, sz: 8,
+        color: '#1c7ed6',
+        opacity: 1,
+        category: 'basic',
+        memo: '기본 파란 구 — 모서리 표시나 조형에 사용하세요'
+      },
+      {
+        kind: 'basic_wedge',
+        name: '지붕 / 경사면',
+        sx: 10, sy: 8, sz: 10,
+        color: '#2f9e44',
+        opacity: 1,
+        category: 'basic',
+        memo: '기본 초록 지붕(삼각 경사면) — 빗면이나 받침대로 좋아요'
+      }
+    ],
     structure: [
       {
         kind: 'wall',
@@ -479,6 +518,7 @@
   };
 
   CRStudio.ALL_CATALOG = [].concat(
+    CRStudio.CATALOG.basic,
     CRStudio.CATALOG.structure,
     CRStudio.CATALOG.sensor,
     CRStudio.CATALOG.actuator,
