@@ -443,6 +443,809 @@
     group.add(horn);
   }
 
+  var _unoTopTex = null;
+  var _unoBotTex = null;
+  var _unoCapTopTex = null;
+  var _unoDipTopTex = null;
+
+  function makeSharedCanvasTex(canvas) {
+    var tex = new THREE.CanvasTexture(canvas);
+    tex.anisotropy = 4;
+    tex.needsUpdate = true;
+    tex.userData = { shared: true };
+    return tex;
+  }
+
+  function getUnoTopTexture() {
+    if (_unoTopTex) return _unoTopTex;
+    var CW = 1024, CH = 800;
+    var W = 6.9, D = 5.4;
+    var toX = function (x) { return ((x + W / 2) / W) * CW; };
+    var toY = function (z) { return ((z + D / 2) / D) * CH; };
+    var toS = function (s) { return (s / W) * CW; };
+
+    var canvas = document.createElement('canvas');
+    canvas.width = CW;
+    canvas.height = CH;
+    var ctx = canvas.getContext('2d');
+
+    // Deep cobalt-blue solder mask matching real Uno R3 photo
+    ctx.fillStyle = '#0d4c92';
+    ctx.fillRect(0, 0, CW, CH);
+
+    // Subtle lighter-blue copper traces under solder mask
+    ctx.save();
+    ctx.strokeStyle = '#1862b2';
+    ctx.lineWidth = 4.2;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    var traces = [
+      [[-2.2, -1.3], [-1.3, -1.3], [-0.9, -1.0], [0.8, -1.0], [1.4, -1.5], [2.4, -1.5]],
+      [[-2.1, -0.7], [-1.0, -0.7], [-0.5, -0.3], [0.9, -0.3], [1.6, 0.3], [2.6, 0.3]],
+      [[-2.2, 0.2], [-1.2, 0.2], [-0.4, 0.6], [1.1, 0.6], [1.7, 0.1], [2.7, 0.1]],
+      [[-1.8, -1.8], [-1.1, -1.8], [-0.7, -2.2], [1.6, -2.2]],
+      [[-0.8, -0.4], [-0.2, 0.2], [0.6, 0.2], [1.3, 0.9]],
+      [[0.1, -2.2], [0.1, -1.4], [0.5, -1.0], [0.5, -0.3], [0.9, 0.1], [0.9, 0.8]],
+      [[0.6, -2.2], [0.6, -1.6], [1.0, -1.2], [1.0, -0.1], [1.4, 0.3], [1.4, 0.9]],
+      [[1.2, -2.2], [1.2, -1.4], [1.8, -0.8], [1.8, 0.2], [2.2, 0.6]],
+      [[1.7, -2.2], [1.7, -1.2], [2.3, -0.6], [2.3, 0.7]],
+      [[-1.5, 0.9], [-0.8, 0.9], [-0.3, 1.4], [0.5, 1.4], [0.5, 2.2]],
+      [[-1.0, 1.2], [-0.4, 1.8], [0.1, 1.8], [0.1, 2.2]],
+      [[1.8, 1.6], [2.2, 2.0], [2.7, 2.0], [2.7, 2.3]],
+      [[1.2, 1.7], [1.2, 2.0], [1.7, 2.0], [1.7, 2.3]],
+      [[-2.6, -0.1], [-2.1, -0.1], [-1.7, 0.3], [-1.1, 0.3]],
+      [[-2.5, 1.4], [-1.8, 1.4], [-1.3, 1.9], [-0.6, 1.9]]
+    ];
+    traces.forEach(function (t) {
+      ctx.beginPath();
+      ctx.moveTo(toX(t[0][0]), toY(t[0][1]));
+      for (var i = 1; i < t.length; i++) ctx.lineTo(toX(t[i][0]), toY(t[i][1]));
+      ctx.stroke();
+    });
+    // Finer secondary traces
+    ctx.lineWidth = 2.2;
+    ctx.strokeStyle = '#1b6fc7';
+    for (var ti = 0; ti < 10; ti++) {
+      var tx0 = -1.2 + ti * 0.38;
+      ctx.beginPath();
+      ctx.moveTo(toX(tx0), toY(-2.35));
+      ctx.lineTo(toX(tx0), toY(-1.85));
+      ctx.lineTo(toX(tx0 + 0.25), toY(-1.60));
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // Subtle darker ground-plane patch behind bottom DIP/analog area
+    ctx.fillStyle = 'rgba(7, 46, 94, 0.45)';
+    ctx.fillRect(toX(-0.9), toY(0.7), toS(4.1), toS(1.4));
+
+    // Silver-tinned annular rings around 4 mounting holes
+    var holes = [[-2.00, -2.42], [-1.93, 2.42], [3.14, -0.92], [3.14, 2.15]];
+    holes.forEach(function (h) {
+      ctx.beginPath();
+      ctx.arc(toX(h[0]), toY(h[1]), toS(0.24), 0, Math.PI * 2);
+      ctx.fillStyle = '#c8d2dc';
+      ctx.fill();
+      ctx.strokeStyle = '#8b98a8';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    });
+
+    // JP2 2x2 solder pads (near top-left beside ATmega16U2)
+    var jpX = [-1.62, -1.36], jpZ = [-1.68, -1.42];
+    jpX.forEach(function (x) {
+      jpZ.forEach(function (z) {
+        ctx.beginPath();
+        ctx.arc(toX(x), toY(z), toS(0.085), 0, Math.PI * 2);
+        ctx.fillStyle = '#d3dbe3';
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(toX(x), toY(z), toS(0.042), 0, Math.PI * 2);
+        ctx.fillStyle = '#093466';
+        ctx.fill();
+      });
+    });
+
+    // White Arduino silkscreen markings
+    ctx.fillStyle = '#f8fafc';
+    ctx.strokeStyle = '#f8fafc';
+
+    // Infinity logo (∞ with - and +)
+    var lx = toX(0.05), ly = toY(-1.05), lr = toS(0.26);
+    ctx.lineWidth = 13;
+    ctx.beginPath();
+    ctx.arc(lx - lr * 0.96, ly, lr, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(lx + lr * 0.96, ly, lr, 0, Math.PI * 2);
+    ctx.stroke();
+    // '-' inside left circle
+    ctx.fillRect(lx - lr * 1.28, ly - 3.5, lr * 0.64, 7);
+    // '+' inside right circle
+    ctx.fillRect(lx + lr * 0.64, ly - 3.5, lr * 0.64, 7);
+    ctx.fillRect(lx + lr * 0.96 - 3.5, ly - lr * 0.32, 7, lr * 0.64);
+    ctx.font = 'bold 12px sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText('TM', lx + lr * 2.02, ly - lr * 0.85);
+
+    // Bold ARDUINO text below logo
+    ctx.font = '800 33px "Segoe UI", Arial, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('ARDUINO', lx, ly + lr * 1.65);
+
+    // Oval-bordered UNO badge to right of infinity logo
+    var ux = toX(1.30), uy = toY(-1.04);
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.roundRect ? ctx.roundRect(ux - 62, uy - 28, 124, 56, 28) : ctx.rect(ux - 62, uy - 28, 124, 56);
+    ctx.stroke();
+    ctx.font = '800 34px "Segoe UI", Arial, sans-serif';
+    ctx.fillText('UNO', ux, uy + 2);
+
+    // White divider lines near headers
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(toX(-1.45), toY(-1.72));
+    ctx.lineTo(toX(2.90), toY(-1.72));
+    ctx.stroke();
+
+    // DIGITAL(PWM~) label
+    ctx.font = 'bold 17px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('DIGITAL(PWM~)', toX(1.55), toY(-1.60));
+
+    // Rotated top header pin labels (10-pin + 8-pin)
+    var topLeftLabels = ['SCL', 'SDA', 'AREF', 'GND', '13', '12', '~11', '~10', '~9', '8'];
+    ctx.font = 'bold 16px monospace';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    topLeftLabels.forEach(function (lbl, idx) {
+      var px = -0.33 - (9 * 0.254) / 2 + idx * 0.254;
+      ctx.save();
+      ctx.translate(toX(px), toY(-1.82));
+      ctx.rotate(-Math.PI / 2);
+      ctx.fillText(lbl, 0, 0);
+      ctx.restore();
+    });
+    var topRightLabels = ['7', '~6', '~5', '4', '~3', '2', 'TX→1', 'RX←0'];
+    topRightLabels.forEach(function (lbl, idx) {
+      var px = 2.105 - (7 * 0.254) / 2 + idx * 0.254;
+      ctx.save();
+      ctx.translate(toX(px), toY(-1.82));
+      ctx.rotate(-Math.PI / 2);
+      ctx.fillText(lbl, 0, 0);
+      ctx.restore();
+    });
+
+    // POWER & ANALOG IN labels
+    ctx.textAlign = 'center';
+    ctx.font = 'bold 16px monospace';
+    ctx.fillText('POWER', toX(0.45), toY(1.69));
+    ctx.fillText('ANALOG IN', toX(2.36), toY(1.69));
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(toX(-0.62), toY(1.78));
+    ctx.lineTo(toX(1.25), toY(1.78));
+    ctx.moveTo(toX(1.68), toY(1.78));
+    ctx.lineTo(toX(3.02), toY(1.78));
+    ctx.stroke();
+
+    var pwrLabels = ['', 'IOREF', 'RESET', '3.3V', '5V', 'GND', 'GND', 'Vin'];
+    ctx.font = 'bold 14px monospace';
+    ctx.textAlign = 'right';
+    pwrLabels.forEach(function (lbl, idx) {
+      if (!lbl) return;
+      var px = 0.33 - (7 * 0.254) / 2 + idx * 0.254;
+      ctx.save();
+      ctx.translate(toX(px), toY(1.86));
+      ctx.rotate(-Math.PI / 2);
+      ctx.fillText(lbl, 0, 0);
+      ctx.restore();
+    });
+    var analogLabels = ['A0', 'A1', 'A2', 'A3', 'A4', 'A5'];
+    ctx.font = 'bold 15px monospace';
+    analogLabels.forEach(function (lbl, idx) {
+      var px = 2.362 - (5 * 0.254) / 2 + idx * 0.254;
+      ctx.save();
+      ctx.translate(toX(px), toY(1.86));
+      ctx.rotate(-Math.PI / 2);
+      ctx.fillText(lbl, 0, 0);
+      ctx.restore();
+    });
+
+    // Small component silkscreen texts
+    ctx.textAlign = 'center';
+    ctx.font = 'bold 13px monospace';
+    ctx.fillText('WWW.ARDUINO.CC - MADE IN ITALY', toX(1.38), toY(0.56));
+    ctx.font = 'bold 15px monospace';
+    ctx.fillText('L', toX(-1.14), toY(-1.68));
+    ctx.fillText('TX', toX(-1.16), toY(-1.25));
+    ctx.fillText('RX', toX(-1.16), toY(-0.98));
+    ctx.fillText('ON', toX(2.44), toY(-1.05));
+    ctx.fillText('ICSP', toX(2.96), toY(-0.62));
+    ctx.font = 'bold 11px monospace';
+    ctx.fillText('JP2', toX(-1.90), toY(-1.55));
+    ctx.fillText('RESET EN', toX(-0.78), toY(-0.48));
+
+    // Tiny white component outline boxes
+    ctx.lineWidth = 2;
+    ctx.strokeRect(toX(-1.03), toY(-1.76), toS(0.30), toS(0.16));
+    ctx.strokeRect(toX(-1.03), toY(-1.33), toS(0.30), toS(0.16));
+    ctx.strokeRect(toX(-1.03), toY(-1.06), toS(0.30), toS(0.16));
+    ctx.strokeRect(toX(2.05), toY(-1.13), toS(0.30), toS(0.16));
+
+    _unoTopTex = makeSharedCanvasTex(canvas);
+    return _unoTopTex;
+  }
+
+  function getUnoBottomTexture() {
+    if (_unoBotTex) return _unoBotTex;
+    var CW = 1024, CH = 800;
+    var W = 6.9, D = 5.4;
+    // Looking from below (-Y): +X is left (cx=0), -X is right (cx=CW, USB side)
+    var toX = function (x) { return (1 - (x + W / 2) / W) * CW; };
+    var toY = function (z) { return ((z + D / 2) / D) * CH; };
+    var toS = function (s) { return (s / W) * CW; };
+
+    var canvas = document.createElement('canvas');
+    canvas.width = CW;
+    canvas.height = CH;
+    var ctx = canvas.getContext('2d');
+
+    // Light grey-white bottom silkscreen mask (matching Photo 1)
+    ctx.fillStyle = '#d8e2ee';
+    ctx.fillRect(0, 0, CW, CH);
+
+    // Subtle light-blue traces
+    ctx.strokeStyle = '#c2d0e2';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(toX(2.8), toY(-1.5));
+    ctx.lineTo(toX(1.2), toY(-0.3));
+    ctx.lineTo(toX(-1.2), toY(-0.3));
+    ctx.moveTo(toX(2.4), toY(0.8));
+    ctx.lineTo(toX(-1.5), toY(0.8));
+    ctx.stroke();
+
+    // Large dark-blue Arduino infinity arc across bottom half (Photo 1 signature look)
+    ctx.save();
+    ctx.strokeStyle = '#0b3c75';
+    ctx.lineWidth = 86;
+    ctx.beginPath();
+    ctx.arc(toX(1.15), toY(2.25), toS(1.62), Math.PI * 0.92, Math.PI * 2.08);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(toX(-2.22), toY(2.25), toS(1.62), Math.PI * 0.92, Math.PI * 2.08);
+    ctx.stroke();
+    ctx.restore();
+
+    // Top-left dark-blue Arduino infinity logo + ARDUINO
+    var lx = toX(2.15), ly = toY(-1.58), lr = toS(0.28);
+    ctx.strokeStyle = '#0b3c75';
+    ctx.fillStyle = '#0b3c75';
+    ctx.lineWidth = 14;
+    ctx.beginPath();
+    ctx.arc(lx - lr * 0.95, ly, lr, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(lx + lr * 0.95, ly, lr, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillRect(lx - lr * 1.25, ly - 4, lr * 0.6, 8);
+    ctx.fillRect(lx + lr * 0.65, ly - 4, lr * 0.6, 8);
+    ctx.fillRect(lx + lr * 0.95 - 4, ly - lr * 0.3, 8, lr * 0.6);
+    ctx.font = '800 30px "Segoe UI", Arial, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('ARDUINO', lx, ly + lr * 1.75);
+
+    // BOARD MODEL / UNO R3 info block
+    ctx.fillStyle = '#0f294a';
+    ctx.textAlign = 'left';
+    var bx = toX(1.25);
+    ctx.font = 'bold 17px monospace';
+    ctx.fillText('BOARD MODEL', bx, toY(-1.95));
+    ctx.font = 'bold 26px monospace';
+    ctx.fillText('UNO R3', bx, toY(-1.72));
+    ctx.setLineDash([4, 3]);
+    ctx.strokeStyle = '#0f294a';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(bx, toY(-1.58)); ctx.lineTo(toX(-1.35), toY(-1.58));
+    ctx.moveTo(bx, toY(-1.12)); ctx.lineTo(toX(-1.35), toY(-1.12));
+    ctx.moveTo(bx, toY(-0.78)); ctx.lineTo(toX(-0.90), toY(-0.78));
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.font = 'bold 16px monospace';
+    ctx.fillText('OPEN-SOURCE ELECTRONICS', bx, toY(-1.42));
+    ctx.fillText('PROTOTYPING PLATFORM', bx, toY(-1.25));
+    ctx.fillText('MADE IN ITALY', bx, toY(-0.96));
+    ctx.fillText('WWW.ARDUINO.CC', bx, toY(-0.62));
+    ctx.beginPath();
+    ctx.moveTo(bx, toY(-0.46)); ctx.lineTo(toX(-1.35), toY(-0.46));
+    ctx.stroke();
+
+    // Small Italy map silhouette
+    ctx.fillStyle = '#0b3c75';
+    ctx.beginPath();
+    ctx.moveTo(toX(-1.02), toY(-1.02));
+    ctx.lineTo(toX(-1.22), toY(-0.92));
+    ctx.lineTo(toX(-1.16), toY(-0.74));
+    ctx.lineTo(toX(-1.32), toY(-0.58));
+    ctx.lineTo(toX(-1.20), toY(-0.55));
+    ctx.lineTo(toX(-1.04), toY(-0.72));
+    ctx.lineTo(toX(-0.96), toY(-0.90));
+    ctx.closePath();
+    ctx.fill();
+
+    // Bottom CE FC & ROHS text
+    ctx.fillStyle = '#0f294a';
+    ctx.font = '800 38px sans-serif';
+    ctx.fillText('CE FC', toX(2.58), toY(1.98));
+    ctx.font = 'bold 16px monospace';
+    ctx.fillText('ROHS COMPLIANT', toX(1.30), toY(1.80));
+    ctx.fillText('ZERO CARBON FOOTPRINT', toX(1.30), toY(1.98));
+    ctx.fillText('IMPATTO ZERO ®', toX(1.30), toY(2.16));
+
+    // Tiny SDA SCL silkscreen near ICSP
+    ctx.fillStyle = '#0f294a';
+    ctx.fillRect(toX(-1.05), toY(-2.22), 70, 20);
+    ctx.fillStyle = '#e9f0f8';
+    ctx.font = 'bold 12px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('SDA SCL', toX(-1.28), toY(-2.15));
+
+    // Helper for oval silver solder pads
+    function pad(x, z, r) {
+      ctx.beginPath();
+      ctx.arc(toX(x), toY(z), toS(r || 0.085), 0, Math.PI * 2);
+      ctx.fillStyle = '#9aa5b1';
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(toX(x), toY(z), toS((r || 0.085) * 0.72), 0, Math.PI * 2);
+      ctx.fillStyle = '#dfe5ec';
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(toX(x), toY(z), toS((r || 0.085) * 0.25), 0, Math.PI * 2);
+      ctx.fillStyle = '#6c757d';
+      ctx.fill();
+    }
+
+    // Header solder pads (top 10 + 8, bottom 8 + 6)
+    for (var i = 0; i < 10; i++) pad(-0.33 - 4.5 * 0.254 + i * 0.254, -2.42, 0.09);
+    for (var j = 0; j < 8; j++) pad(2.105 - 3.5 * 0.254 + j * 0.254, -2.42, 0.09);
+    for (var p = 0; p < 8; p++) pad(0.33 - 3.5 * 0.254 + p * 0.254, 2.42, 0.09);
+    for (var a = 0; a < 6; a++) pad(2.362 - 2.5 * 0.254 + a * 0.254, 2.42, 0.09);
+
+    // 2x14 DIP-28 solder pads
+    for (var d = 0; d < 14; d++) {
+      var dx = 1.15 - 6.5 * 0.254 + d * 0.254;
+      pad(dx, 1.28 - 0.39, 0.085);
+      pad(dx, 1.28 + 0.39, 0.085);
+    }
+
+    // 2x3 ICSP pads (both)
+    for (var cx = 0; cx < 3; cx++) {
+      for (var cz = 0; cz < 2; cz++) {
+        pad(-1.88 + (cx - 1) * 0.254, -1.85 + (cz - 0.5) * 0.254, 0.08);
+      }
+    }
+    for (var c2x = 0; c2x < 2; c2x++) {
+      for (var c2z = 0; c2z < 3; c2z++) {
+        pad(3.02 + (c2x - 0.5) * 0.254, -0.10 + (c2z - 1) * 0.254, 0.08);
+      }
+    }
+
+    // USB & DC jack large mechanical solder lugs
+    pad(-2.95, -1.78, 0.16);
+    pad(-2.95, -0.58, 0.16);
+    pad(-2.45, 2.05, 0.18);
+    pad(-2.98, 2.05, 0.18);
+    pad(-2.72, 1.68, 0.18);
+
+    // Mounting hole rings
+    [[-2.00, -2.42], [-1.93, 2.42], [3.14, -0.92], [3.14, 2.15]].forEach(function (h) {
+      ctx.beginPath();
+      ctx.arc(toX(h[0]), toY(h[1]), toS(0.22), 0, Math.PI * 2);
+      ctx.strokeStyle = '#6c757d';
+      ctx.lineWidth = 4;
+      ctx.stroke();
+    });
+
+    _unoBotTex = makeSharedCanvasTex(canvas);
+    return _unoBotTex;
+  }
+
+  function getUnoCapTopTexture() {
+    if (_unoCapTopTex) return _unoCapTopTex;
+    var S = 128;
+    var canvas = document.createElement('canvas');
+    canvas.width = S;
+    canvas.height = S;
+    var ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#d6dde5';
+    ctx.fillRect(0, 0, S, S);
+    // Polarity dark crescent on left side
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(S / 2, S / 2, S * 0.48, 0, Math.PI * 2);
+    ctx.clip();
+    ctx.fillStyle = '#212529';
+    ctx.fillRect(0, 0, S * 0.24, S);
+    ctx.restore();
+    // Rating text
+    ctx.fillStyle = '#1f2937';
+    ctx.font = 'bold 26px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('47', S * 0.56, S * 0.30);
+    ctx.font = 'bold 22px sans-serif';
+    ctx.fillText('25V', S * 0.56, S * 0.55);
+    ctx.fillText('VT', S * 0.56, S * 0.78);
+    _unoCapTopTex = makeSharedCanvasTex(canvas);
+    return _unoCapTopTex;
+  }
+
+  function getUnoDipTopTexture() {
+    if (_unoDipTopTex) return _unoDipTopTex;
+    var CW = 512, CH = 128;
+    var canvas = document.createElement('canvas');
+    canvas.width = CW;
+    canvas.height = CH;
+    var ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#22262c';
+    ctx.fillRect(0, 0, CW, CH);
+    // Orientation notch & dimple on left end
+    ctx.fillStyle = '#16191e';
+    ctx.beginPath();
+    ctx.arc(0, CH / 2, 22, -Math.PI / 2, Math.PI / 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(46, CH * 0.28, 8, 0, Math.PI * 2);
+    ctx.fill();
+    // Laser-etched markings
+    ctx.fillStyle = '#6c757d';
+    ctx.font = 'bold 22px monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('ATMEL 35473D', CW * 0.52, CH * 0.36);
+    ctx.font = 'bold 26px monospace';
+    ctx.fillText('ATMEGA328P U', CW * 0.52, CH * 0.68);
+    _unoDipTopTex = makeSharedCanvasTex(canvas);
+    return _unoDipTopTex;
+  }
+
+  function buildArduinoUno(item, group, clippingPlanes) {
+    var w = Math.max(0.5, Number(item.sx) || 6.9);
+    var h = Math.max(0.2, Number(item.sy) || 1.26);
+    var d = Math.max(0.5, Number(item.sz) || 5.4);
+    var op = item.opacity !== undefined ? Number(item.opacity) : 1;
+    var isTrans = op < 0.999;
+
+    function mOpts(extra) {
+      var o = Object.assign({}, extra || {});
+      if (isTrans) {
+        o.opacity = op;
+        o.transparent = true;
+      }
+      return o;
+    }
+
+    var W = 6.9, D = 5.4, H = 1.26;
+    var pcbT = 0.16;
+    var yBot = -H / 2;      // -0.63
+    var yTop = yBot + pcbT; // -0.47
+    var hdrH = 0.80;        // exact measured height above PCB top
+    var usbOverhang = 0.60; // exact measured protrusion past left PCB edge
+
+    var unoRoot = new THREE.Group();
+    unoRoot.scale.set(w / W, h / H, d / D);
+    group.add(unoRoot);
+
+    // 1. Contoured PCB Shape (2D shape (x, sy) where rotateX(-PI/2) maps sy -> -z)
+    var shape = new THREE.Shape();
+    shape.moveTo(-3.45, 2.70);   // top-left (z=-2.70)
+    shape.lineTo(-3.45, -2.70);  // bottom-left (z=+2.70)
+    shape.lineTo(3.20, -2.70);   // bottom-right (z=+2.70)
+    shape.lineTo(3.20, -2.30);   // bottom-right notch (z=+2.30)
+    shape.lineTo(3.45, -2.05);   // 45° step out (z=+2.05)
+    shape.lineTo(3.45, 1.15);    // right edge (z=-1.15)
+    shape.lineTo(3.20, 1.40);    // 45° step in (z=-1.40)
+    shape.lineTo(3.20, 2.70);    // top-right (z=-2.70)
+    shape.closePath();
+
+    var holePts = [
+      [-2.00, -2.42],
+      [-1.93, 2.42],
+      [3.14, -0.92],
+      [3.14, 2.15]
+    ];
+    holePts.forEach(function (hp) {
+      var hpPath = new THREE.Path();
+      hpPath.absarc(hp[0], -hp[1], 0.16, 0, Math.PI * 2, true);
+      shape.holes.push(hpPath);
+    });
+
+    // Extruded PCB slab
+    var pcbGeo = new THREE.ExtrudeGeometry(shape, {
+      depth: pcbT,
+      bevelEnabled: false,
+      curveSegments: 18
+    });
+    pcbGeo.rotateX(-Math.PI / 2);
+    var pcbMesh = new THREE.Mesh(pcbGeo, makeStandardMat('#0b4482', mOpts({ roughness: 0.42, metalness: 0.1 }), clippingPlanes));
+    pcbMesh.position.y = yBot;
+    pcbMesh.castShadow = !isTrans;
+    pcbMesh.receiveShadow = true;
+    unoRoot.add(pcbMesh);
+
+    // Top textured silkscreen face
+    var topGeo = new THREE.ShapeGeometry(shape, 18);
+    var topPos = topGeo.attributes.position;
+    var topUv = topGeo.attributes.uv;
+    for (var i = 0; i < topPos.count; i++) {
+      var tx = topPos.getX(i), tsy = topPos.getY(i);
+      topUv.setXY(i, (tx + W / 2) / W, (tsy + D / 2) / D);
+    }
+    topUv.needsUpdate = true;
+    topGeo.rotateX(-Math.PI / 2);
+    var topCap = new THREE.Mesh(topGeo, makeStandardMat('#ffffff', mOpts({
+      map: getUnoTopTexture(),
+      roughness: 0.36,
+      metalness: 0.08
+    }), clippingPlanes));
+    topCap.position.y = yTop + 0.004;
+    topCap.receiveShadow = true;
+    unoRoot.add(topCap);
+
+    // Bottom textured silkscreen face (facing -Y, winding flipped for FrontSide)
+    var botGeo = new THREE.ShapeGeometry(shape, 18);
+    var botPos = botGeo.attributes.position;
+    var botUv = botGeo.attributes.uv;
+    for (var bi = 0; bi < botPos.count; bi++) {
+      var bx = botPos.getX(bi), bsy = botPos.getY(bi);
+      botUv.setXY(bi, 1 - (bx + W / 2) / W, (bsy + D / 2) / D);
+    }
+    botUv.needsUpdate = true;
+    botGeo.rotateX(-Math.PI / 2);
+    if (botGeo.index) {
+      var idxArr = botGeo.index.array;
+      for (var ii = 0; ii < idxArr.length; ii += 3) {
+        var tmp = idxArr[ii + 1];
+        idxArr[ii + 1] = idxArr[ii + 2];
+        idxArr[ii + 2] = tmp;
+      }
+      botGeo.index.needsUpdate = true;
+    }
+    botGeo.computeVertexNormals();
+    var botCap = new THREE.Mesh(botGeo, makeStandardMat('#ffffff', mOpts({
+      map: getUnoBottomTexture(),
+      roughness: 0.45,
+      metalness: 0.05
+    }), clippingPlanes));
+    botCap.position.y = yBot - 0.004;
+    unoRoot.add(botCap);
+
+    // 4 metallic hole plating cylinders
+    var ringMat = makeStandardMat('#c8d0d8', mOpts({ metalness: 0.78, roughness: 0.28, side: THREE.DoubleSide }), clippingPlanes);
+    holePts.forEach(function (hp) {
+      var ring = new THREE.Mesh(new THREE.CylinderGeometry(0.162, 0.162, pcbT + 0.008, 18, 1, true), ringMat);
+      ring.position.set(hp[0], yBot + pcbT / 2, hp[1]);
+      unoRoot.add(ring);
+    });
+
+    // 2. USB Type-B Silver Connector (protrudes EXACTLY 0.60 cm past x = -3.45 -> left face at x = -4.05)
+    var usbLen = 1.60, usbH = 1.10, usbD = 1.20;
+    var usbCx = -3.45 - usbOverhang + usbLen / 2; // -3.25
+    var usbCz = -1.18;
+    var usbBody = boxMesh(usbLen, usbH, usbD, '#d6dce2', mOpts({ metalness: 0.85, roughness: 0.22 }), clippingPlanes);
+    usbBody.position.set(usbCx, yTop + usbH / 2, usbCz);
+    unoRoot.add(usbBody);
+    // Metal casing seam band
+    var usbSeam = boxMesh(0.04, usbH + 0.015, usbD + 0.015, '#7c8590', mOpts({ metalness: 0.7, roughness: 0.4 }), clippingPlanes);
+    usbSeam.position.set(-2.85, yTop + usbH / 2, usbCz);
+    unoRoot.add(usbSeam);
+    // Front opening cavity on -X face (x = -4.055)
+    var usbCav = boxMesh(0.08, 0.82, 0.86, '#15181c', mOpts({ roughness: 0.85 }), clippingPlanes);
+    usbCav.position.set(-4.02, yTop + usbH / 2, usbCz);
+    unoRoot.add(usbCav);
+    // White/beige center contact tongue
+    var usbTongue = boxMesh(0.12, 0.30, 0.42, '#e9ecef', mOpts({ roughness: 0.5 }), clippingPlanes);
+    usbTongue.position.set(-4.00, yTop + usbH / 2, usbCz);
+    unoRoot.add(usbTongue);
+    // Subtle outer rim lip around USB-B opening
+    var rimTop = boxMesh(0.06, 0.07, usbD + 0.05, '#dce2e8', mOpts({ metalness: 0.88, roughness: 0.2 }), clippingPlanes);
+    rimTop.position.set(-4.03, yTop + usbH + 0.01, usbCz);
+    unoRoot.add(rimTop);
+    var rimBot = boxMesh(0.06, 0.07, usbD + 0.05, '#dce2e8', mOpts({ metalness: 0.88, roughness: 0.2 }), clippingPlanes);
+    rimBot.position.set(-4.03, yTop + 0.02, usbCz);
+    unoRoot.add(rimBot);
+
+    // 3. DC Barrel Power Jack (bottom-left)
+    var dcBody = boxMesh(1.42, 1.08, 0.90, '#1b1f24', mOpts({ roughness: 0.62 }), clippingPlanes);
+    dcBody.position.set(-3.02, yTop + 0.54, 2.05);
+    unoRoot.add(dcBody);
+    var dcFlange = boxMesh(0.16, 1.12, 0.94, '#14171b', mOpts({ roughness: 0.58 }), clippingPlanes);
+    dcFlange.position.set(-3.66, yTop + 0.56, 2.05);
+    unoRoot.add(dcFlange);
+    var dcBore = cylMesh(0.28, 0.28, 0.14, 18, '#090b0d', mOpts({ roughness: 0.9 }), clippingPlanes);
+    dcBore.rotation.z = Math.PI / 2;
+    dcBore.position.set(-3.70, yTop + 0.54, 2.05);
+    unoRoot.add(dcBore);
+    var dcPin = cylMesh(0.09, 0.09, 0.22, 12, '#cfd6de', mOpts({ metalness: 0.86, roughness: 0.22 }), clippingPlanes);
+    dcPin.rotation.z = Math.PI / 2;
+    dcPin.position.set(-3.65, yTop + 0.54, 2.05);
+    unoRoot.add(dcPin);
+
+    // 4. Reset Push Button (top-left above USB-B)
+    var rstBase = boxMesh(0.62, 0.24, 0.62, '#ced4da', mOpts({ metalness: 0.72, roughness: 0.3 }), clippingPlanes);
+    rstBase.position.set(-2.88, yTop + 0.12, -2.28);
+    unoRoot.add(rstBase);
+    var rstBtn = cylMesh(0.16, 0.16, 0.16, 16, '#a84a3b', mOpts({ roughness: 0.45 }), clippingPlanes);
+    rstBtn.position.set(-2.88, yTop + 0.28, -2.28);
+    unoRoot.add(rstBtn);
+
+    // 5. Four Black Female Pin Headers — EXACT 0.80 cm height above yTop
+    function addFemaleHeader(pinCount, xCenter, zCenter) {
+      var pitch = 0.254;
+      var len = pinCount * pitch;
+      var depth = 0.254;
+      var hdr = boxMesh(len, hdrH, depth, '#171a1f', mOpts({ roughness: 0.52 }), clippingPlanes);
+      hdr.position.set(xCenter, yTop + hdrH / 2, zCenter);
+      unoRoot.add(hdr);
+
+      var holeMat = makeStandardMat('#07090b', mOpts({ roughness: 0.92 }), clippingPlanes);
+      var ribMat = makeStandardMat('#252a32', mOpts({ roughness: 0.55 }), clippingPlanes);
+      var holeGeo = new THREE.BoxGeometry(0.12, 0.012, 0.12);
+      var ribGeo = new THREE.BoxGeometry(0.025, 0.014, depth * 0.94);
+
+      for (var k = 0; k < pinCount; k++) {
+        var px = xCenter - ((pinCount - 1) * pitch) / 2 + k * pitch;
+        var sq = new THREE.Mesh(holeGeo, holeMat);
+        sq.position.set(px, yTop + hdrH + 0.002, zCenter);
+        unoRoot.add(sq);
+        if (k < pinCount - 1) {
+          var rib = new THREE.Mesh(ribGeo, ribMat);
+          rib.position.set(px + pitch / 2, yTop + hdrH + 0.002, zCenter);
+          unoRoot.add(rib);
+        }
+      }
+    }
+    addFemaleHeader(10, -0.33, -2.42);   // Top-Left 10-pin (SCL..8)
+    addFemaleHeader(8, 2.105, -2.42);   // Top-Right 8-pin (7..0)
+    addFemaleHeader(8, 0.33, 2.42);     // Bottom-Left 8-pin (POWER)
+    addFemaleHeader(6, 2.362, 2.42);    // Bottom-Right 6-pin (ANALOG IN)
+
+    // 6. DIP-28 Socket + ATmega328P-U IC
+    var dipX = 1.15, dipZ = 1.28;
+    var dipSocket = boxMesh(3.66, 0.26, 1.02, '#16191e', mOpts({ roughness: 0.6 }), clippingPlanes);
+    dipSocket.position.set(dipX, yTop + 0.13, dipZ);
+    unoRoot.add(dipSocket);
+
+    var dipSideMat = makeStandardMat('#22262c', mOpts({ roughness: 0.5 }), clippingPlanes);
+    var dipTopMat = makeStandardMat('#ffffff', mOpts({ map: getUnoDipTopTexture(), roughness: 0.45 }), clippingPlanes);
+    var dipGeo = new THREE.BoxGeometry(3.52, 0.32, 0.78);
+    var dipChip = new THREE.Mesh(dipGeo, [dipSideMat, dipSideMat, dipTopMat, dipSideMat, dipSideMat, dipSideMat]);
+    dipChip.position.set(dipX, yTop + 0.39, dipZ);
+    dipChip.castShadow = !isTrans;
+    dipChip.receiveShadow = true;
+    unoRoot.add(dipChip);
+
+    var legMat = makeStandardMat('#ced6de', mOpts({ metalness: 0.82, roughness: 0.26 }), clippingPlanes);
+    var legGeo = new THREE.BoxGeometry(0.06, 0.22, 0.08);
+    for (var li = 0; li < 14; li++) {
+      var lx = dipX - 6.5 * 0.254 + li * 0.254;
+      [-0.43, 0.43].forEach(function (lz) {
+        var leg = new THREE.Mesh(legGeo, legMat);
+        leg.position.set(lx, yTop + 0.28, dipZ + lz);
+        unoRoot.add(leg);
+      });
+    }
+
+    // 7. Two Silver Electrolytic Capacitors (47 25V VT)
+    var capTopMat = makeStandardMat('#ffffff', mOpts({ map: getUnoCapTopTexture(), metalness: 0.55, roughness: 0.26 }), clippingPlanes);
+    [-1.78, -1.06].forEach(function (cx) {
+      var cz = 1.72;
+      var cBase = boxMesh(0.64, 0.08, 0.64, '#1c2026', mOpts({ roughness: 0.65 }), clippingPlanes);
+      cBase.position.set(cx, yTop + 0.04, cz);
+      unoRoot.add(cBase);
+      var cCan = cylMesh(0.305, 0.305, 0.50, 20, '#d2d9e0', mOpts({ metalness: 0.80, roughness: 0.24 }), clippingPlanes);
+      cCan.position.set(cx, yTop + 0.33, cz);
+      unoRoot.add(cCan);
+      var cTop = new THREE.Mesh(new THREE.CircleGeometry(0.295, 20), capTopMat);
+      cTop.rotation.x = -Math.PI / 2;
+      cTop.position.set(cx, yTop + 0.584, cz);
+      unoRoot.add(cTop);
+    });
+
+    // 8. AMS1117 5.0 Voltage Regulator (SOT-223)
+    var regBody = boxMesh(0.36, 0.16, 0.64, '#1f2328', mOpts({ roughness: 0.52 }), clippingPlanes);
+    regBody.position.set(-2.62, yTop + 0.08, 0.72);
+    unoRoot.add(regBody);
+    var regTab = boxMesh(0.20, 0.06, 0.34, '#cfd6de', mOpts({ metalness: 0.84, roughness: 0.25 }), clippingPlanes);
+    regTab.position.set(-2.84, yTop + 0.03, 0.72);
+    unoRoot.add(regTab);
+    [-0.22, 0, 0.22].forEach(function (oz) {
+      var lead = boxMesh(0.18, 0.05, 0.09, '#cfd6de', mOpts({ metalness: 0.84, roughness: 0.25 }), clippingPlanes);
+      lead.position.set(-2.39, yTop + 0.025, 0.72 + oz);
+      unoRoot.add(lead);
+    });
+
+    // 9. Polyfuse (T050), LM358 SOIC-8 & small SMD diode/passives
+    var fuse = boxMesh(0.30, 0.11, 0.46, '#1a1e24', mOpts({ roughness: 0.5 }), clippingPlanes);
+    fuse.position.set(-2.98, yTop + 0.055, -0.25);
+    unoRoot.add(fuse);
+    [-0.20, 0.20].forEach(function (oz) {
+      var capEnd = boxMesh(0.32, 0.115, 0.08, '#ced6de', mOpts({ metalness: 0.85, roughness: 0.24 }), clippingPlanes);
+      capEnd.position.set(-2.98, yTop + 0.057, -0.25 + oz);
+      unoRoot.add(capEnd);
+    });
+    var opamp = boxMesh(0.40, 0.12, 0.50, '#1e2228', mOpts({ roughness: 0.5 }), clippingPlanes);
+    opamp.position.set(-1.60, yTop + 0.06, 0.62);
+    unoRoot.add(opamp);
+    var diode = boxMesh(0.34, 0.14, 0.20, '#1c2026', mOpts({ roughness: 0.55 }), clippingPlanes);
+    diode.position.set(-1.45, yTop + 0.07, 2.38);
+    unoRoot.add(diode);
+    // Tiny SMD passive clusters
+    [
+      [-2.12, -1.00], [-2.12, -0.78], [-2.12, -0.52], [-1.05, -0.35],
+      [-0.86, -0.35], [-0.88, -1.45], [0.76, 0.24], [2.20, -1.25]
+    ].forEach(function (pt) {
+      var smd = boxMesh(0.16, 0.06, 0.09, '#2b303a', mOpts({ roughness: 0.55 }), clippingPlanes);
+      smd.position.set(pt[0], yTop + 0.03, pt[1]);
+      unoRoot.add(smd);
+    });
+
+    // 10. 16MHz Metal Crystal Oscillator (pill-shaped silver can)
+    var xtalH = 0.30, xtalW = 0.42;
+    var xtalMat = makeStandardMat('#d8dfe6', mOpts({ metalness: 0.86, roughness: 0.18 }), clippingPlanes);
+    var xtalMid = new THREE.Mesh(new THREE.BoxGeometry(0.64, xtalH, xtalW), xtalMat);
+    xtalMid.position.set(-1.52, yTop + xtalH / 2, -0.10);
+    unoRoot.add(xtalMid);
+    [-0.32, 0.32].forEach(function (ox) {
+      var endCyl = new THREE.Mesh(new THREE.CylinderGeometry(xtalW / 2, xtalW / 2, xtalH, 16), xtalMat);
+      endCyl.position.set(-1.52 + ox, yTop + xtalH / 2, -0.10);
+      unoRoot.add(endCyl);
+    });
+
+    // 11. ATmega16U2 QFN-32 IC
+    var qfn = boxMesh(0.50, 0.10, 0.50, '#1a1e24', mOpts({ roughness: 0.5 }), clippingPlanes);
+    qfn.position.set(-1.62, yTop + 0.05, -0.95);
+    unoRoot.add(qfn);
+
+    // 12. Two 2x3 Male ICSP Headers
+    function addIcspHeader(xc, zc, colsX, rowsZ) {
+      var p = 0.254;
+      var base = boxMesh(colsX * p, 0.25, rowsZ * p, '#171a1f', mOpts({ roughness: 0.55 }), clippingPlanes);
+      base.position.set(xc, yTop + 0.125, zc);
+      unoRoot.add(base);
+      var pinMat = makeStandardMat('#d4dce4', mOpts({ metalness: 0.88, roughness: 0.2 }), clippingPlanes);
+      var pinGeo = new THREE.BoxGeometry(0.064, 0.78, 0.064);
+      for (var ix = 0; ix < colsX; ix++) {
+        for (var iz = 0; iz < rowsZ; iz++) {
+          var pin = new THREE.Mesh(pinGeo, pinMat);
+          pin.position.set(xc - ((colsX - 1) * p) / 2 + ix * p, yTop + 0.39, zc - ((rowsZ - 1) * p) / 2 + iz * p);
+          unoRoot.add(pin);
+        }
+      }
+    }
+    addIcspHeader(-1.88, -1.85, 3, 2); // ICSP-16U2 (top-left)
+    addIcspHeader(3.02, -0.10, 2, 3);  // ICSP-328P (right-middle)
+
+    // 13. Four SMD Status LEDs (L, TX, RX, green ON)
+    [
+      { x: -0.88, z: -1.68, col: '#f8f9fa', em: null },
+      { x: -0.88, z: -1.25, col: '#f8f9fa', em: null },
+      { x: -0.88, z: -0.98, col: '#f8f9fa', em: null },
+      { x: 2.20,  z: -1.05, col: '#51cf66', em: '#40c057' }
+    ].forEach(function (ld) {
+      var opts = ld.em ? { emissive: ld.em, emissiveIntensity: 0.45, roughness: 0.25 } : { roughness: 0.35 };
+      var led = boxMesh(0.20, 0.08, 0.12, ld.col, mOpts(opts), clippingPlanes);
+      led.position.set(ld.x, yTop + 0.04, ld.z);
+      unoRoot.add(led);
+    });
+  }
+
   function buildBoard(item, group, clippingPlanes) {
     var w = item.sx, h = item.sy, d = item.sz;
     var pcbColor = item.kind === 'rpi4' ? '#2b8a3e' : (item.color || '#00979c');
@@ -685,7 +1488,9 @@
       buildOV5647(item, group, clippingPlanes);
     } else if (item.kind === 'servo_sg90') {
       buildServo(item, group, clippingPlanes);
-    } else if (item.kind === 'arduino_mega' || item.kind === 'arduino_uno' || item.kind === 'rpi4') {
+    } else if (item.kind === 'arduino_uno') {
+      buildArduinoUno(item, group, clippingPlanes);
+    } else if (item.kind === 'arduino_mega' || item.kind === 'rpi4') {
       buildBoard(item, group, clippingPlanes);
     } else if (item.kind === 'hinge_door') {
       buildHingeDoor(item, group, clippingPlanes);
@@ -809,7 +1614,7 @@
       if (node.material) {
         var mats = Array.isArray(node.material) ? node.material : [node.material];
         mats.forEach(function (m) {
-          if (m.map && m.map !== _perfTex) {
+          if (m.map && m.map !== _perfTex && !(m.map.userData && m.map.userData.shared)) {
             m.map.dispose();
           }
           m.dispose();

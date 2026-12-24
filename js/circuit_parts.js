@@ -119,14 +119,76 @@
         { id:'A5(SCL)',label:'SCL',x:208,y:140,role:'i2c_scl', voltage:'5V', protocol:'I2C SCL', side:'bottom' }
       ],
       svg: function () {
-        return '<rect x="8" y="8" width="204" height="136" rx="8" fill="#00979c" stroke="#006064" stroke-width="2"/>' +
-          '<rect x="-2" y="28" width="26" height="32" rx="3" fill="#cfd6dd" stroke="#7d8894" stroke-width="1.5"/>' +
-          '<rect x="2" y="96" width="30" height="22" rx="3" fill="#2b303a"/>' +
-          '<rect x="58" y="7" width="138" height="12" rx="2" fill="#1e242c"/>' +
-          '<rect x="34" y="133" width="180" height="12" rx="2" fill="#1e242c"/>' +
-          '<rect x="92" y="88" width="90" height="26" rx="2" fill="#22272f" stroke="#495057"/>' +
-          '<text x="137" y="104" text-anchor="middle" font-size="7.5" fill="#b8c2cc" font-family="monospace">ATmega328P</text>' +
-          '<text x="64" y="54" font-size="11" font-weight="700" fill="#fff">ARDUINO UNO</text>';
+        return '' +
+          /* Contoured cobalt-blue PCB (6.9x5.4 scaled to SVG, stepped right edge) */
+          '<path d="M16 10 H199 V42 L208 51 V121 L199 130 V142 H16 Z" fill="#0d4c92" stroke="#083366" stroke-width="2" stroke-linejoin="round"/>' +
+          /* Subtle copper trace hints */
+          '<g fill="none" stroke="#1b6bc4" stroke-width="1" opacity="0.65">' +
+            '<path d="M40 50 H78 L86 58 H115"/><path d="M52 72 H82 L94 64 H158"/>' +
+            '<path d="M62 84 H98 L108 76 H172"/><path d="M120 42 V58 L138 76 H184"/>' +
+            '<path d="M74 118 H90 V98 H120"/>' +
+          '</g>' +
+          /* 4 silver-rimmed mounting holes */
+          '<circle cx="52" cy="18" r="5" fill="#d8e0e8" stroke="#64748b" stroke-width="0.8"/><circle cx="52" cy="18" r="3" fill="#0f172a" opacity="0.18"/>' +
+          '<circle cx="54" cy="134" r="5" fill="#d8e0e8" stroke="#64748b" stroke-width="0.8"/><circle cx="54" cy="134" r="3" fill="#0f172a" opacity="0.18"/>' +
+          '<circle cx="198" cy="54" r="5" fill="#d8e0e8" stroke="#64748b" stroke-width="0.8"/><circle cx="198" cy="54" r="3" fill="#0f172a" opacity="0.18"/>' +
+          '<circle cx="198" cy="124" r="5" fill="#d8e0e8" stroke="#64748b" stroke-width="0.8"/><circle cx="198" cy="124" r="3" fill="#0f172a" opacity="0.18"/>' +
+          /* Protruding silver USB-B port (left upper) */
+          '<rect x="1" y="34" width="42" height="30" rx="2" fill="#d5dce2" stroke="#64748b" stroke-width="1.3"/>' +
+          '<line x1="31" y1="34" x2="31" y2="64" stroke="#7d8894" stroke-width="1.2"/>' +
+          '<rect x="1" y="36" width="6" height="26" fill="#bcc6d0" opacity="0.7"/>' +
+          /* Reset button (silver bezel + terracotta plunger) */
+          '<rect x="24" y="13" width="16" height="16" rx="2" fill="#dce3ea" stroke="#64748b" stroke-width="1"/>' +
+          '<circle cx="32" cy="21" r="4.5" fill="#a84a3b" stroke="#6b291f" stroke-width="0.8"/>' +
+          /* Black DC barrel jack (bottom left) */
+          '<rect x="9" y="110" width="38" height="24" rx="2" fill="#1b1f24" stroke="#0b0d10" stroke-width="1.2"/>' +
+          '<rect x="9" y="113" width="7" height="18" fill="#2c323a"/>' +
+          /* Polyfuse T050 & AMS1117 regulator */
+          '<rect x="23" y="69" width="9" height="13" rx="1" fill="#181c22" stroke="#adb5bd" stroke-width="0.8"/>' +
+          '<rect x="28" y="88" width="11" height="17" rx="1" fill="#1f242b" stroke="#ced4da" stroke-width="0.8"/>' +
+          /* Two silver 47 25V electrolytic capacitors */
+          '<circle cx="58" cy="117" r="8.2" fill="#d6dde5" stroke="#64748b" stroke-width="1"/>' +
+          '<path d="M51 113 A8 8 0 0 1 65 113 Z" fill="#212529" opacity="0.85"/>' +
+          '<text x="58" y="120.5" text-anchor="middle" font-size="4.4" font-weight="700" fill="#212529">47</text>' +
+          '<circle cx="77" cy="117" r="8.2" fill="#d6dde5" stroke="#64748b" stroke-width="1"/>' +
+          '<path d="M70 113 A8 8 0 0 1 84 113 Z" fill="#212529" opacity="0.85"/>' +
+          '<text x="77" y="120.5" text-anchor="middle" font-size="4.4" font-weight="700" fill="#212529">47</text>' +
+          /* ATmega16U2 QFN + 16MHz silver crystal */
+          '<rect x="57" y="51" width="14" height="14" rx="1" fill="#1c2026" stroke="#64748b" stroke-width="0.7"/>' +
+          '<rect x="52" y="72" width="28" height="11" rx="5.5" fill="#dce3ea" stroke="#64748b" stroke-width="1"/>' +
+          /* Black top female headers (10-pin + 8-pin) */
+          '<rect x="65" y="10" width="66" height="9" rx="1" fill="#171a1f" stroke="#0b0d10" stroke-width="0.8"/>' +
+          '<rect x="135" y="10" width="54" height="9" rx="1" fill="#171a1f" stroke="#0b0d10" stroke-width="0.8"/>' +
+          /* Black bottom female headers (8-pin + 6-pin) */
+          '<rect x="85" y="133" width="56" height="9" rx="1" fill="#171a1f" stroke="#0b0d10" stroke-width="0.8"/>' +
+          '<rect x="145" y="133" width="44" height="9" rx="1" fill="#171a1f" stroke="#0b0d10" stroke-width="0.8"/>' +
+          /* ICSP 2x3 headers (top-left & right-middle) */
+          '<rect x="49" y="25" width="13" height="20" rx="1" fill="#1c2026"/>' +
+          '<g fill="#d8e0e8"><circle cx="53" cy="29" r="1.4"/><circle cx="58" cy="29" r="1.4"/><circle cx="53" cy="35" r="1.4"/><circle cx="58" cy="35" r="1.4"/><circle cx="53" cy="41" r="1.4"/><circle cx="58" cy="41" r="1.4"/></g>' +
+          '<rect x="188" y="65" width="14" height="21" rx="1" fill="#1c2026"/>' +
+          '<g fill="#d8e0e8"><circle cx="192" cy="70" r="1.4"/><circle cx="198" cy="70" r="1.4"/><circle cx="192" cy="75.5" r="1.4"/><circle cx="198" cy="75.5" r="1.4"/><circle cx="192" cy="81" r="1.4"/><circle cx="198" cy="81" r="1.4"/></g>' +
+          /* DIP-28 ATmega328P chip with silver legs */
+          '<rect x="93" y="94" width="95" height="29" rx="2" fill="#181b20" stroke="#343a40" stroke-width="0.9"/>' +
+          '<g stroke="#cfd6de" stroke-width="1.8">' +
+            '<path d="M98 92 V95 M104.5 92 V95 M111 92 V95 M117.5 92 V95 M124 92 V95 M130.5 92 V95 M137 92 V95 M143.5 92 V95 M150 92 V95 M156.5 92 V95 M163 92 V95 M169.5 92 V95 M176 92 V95 M182.5 92 V95"/>' +
+            '<path d="M98 122 V125 M104.5 122 V125 M111 122 V125 M117.5 122 V125 M124 122 V125 M130.5 122 V125 M137 122 V125 M143.5 122 V125 M150 122 V125 M156.5 122 V125 M163 122 V125 M169.5 122 V125 M176 122 V125 M182.5 122 V125"/>' +
+          '</g>' +
+          '<rect x="95" y="97" width="91" height="23" rx="1.5" fill="#23272e"/>' +
+          '<text x="140.5" y="111.5" text-anchor="middle" font-size="6.8" font-family="monospace" fill="#adb5bd">ATMEGA328P-U</text>' +
+          /* White Arduino infinity logo + UNO badge */
+          '<g fill="none" stroke="#ffffff" stroke-width="3.2" stroke-linecap="round">' +
+            '<circle cx="107" cy="48" r="8.5"/><circle cx="123" cy="48" r="8.5"/>' +
+          '</g>' +
+          '<text x="107" y="51.2" text-anchor="middle" font-size="9.5" font-weight="700" fill="#ffffff">-</text>' +
+          '<text x="123" y="51.2" text-anchor="middle" font-size="9.5" font-weight="700" fill="#ffffff">+</text>' +
+          '<text x="115" y="66" text-anchor="middle" font-size="7.5" font-weight="800" fill="#ffffff" letter-spacing="0.8">ARDUINO</text>' +
+          '<rect x="139" y="42" width="32" height="15" rx="7.5" fill="none" stroke="#ffffff" stroke-width="1.3"/>' +
+          '<text x="155" y="52.6" text-anchor="middle" font-size="8.8" font-weight="800" fill="#ffffff">UNO</text>' +
+          /* Status LEDs (L, TX, RX, green ON) */
+          '<rect x="81" y="38" width="5" height="3" rx="0.6" fill="#f8f9fa"/>' +
+          '<rect x="81" y="48" width="5" height="3" rx="0.6" fill="#f8f9fa"/>' +
+          '<rect x="81" y="55" width="5" height="3" rx="0.6" fill="#f8f9fa"/>' +
+          '<rect x="176" y="49" width="5.5" height="3.2" rx="0.6" fill="#51cf66" stroke="#b2f2bb" stroke-width="0.6"/>';
       }
     },
     rpi4: {

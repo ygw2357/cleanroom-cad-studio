@@ -481,11 +481,11 @@
       {
         kind: 'arduino_uno',
         name: 'Arduino Uno R3',
-        sx: 6.86, sy: 1.5, sz: 5.34,
-        color: '#008184',
+        sx: 6.9, sy: 1.26, sz: 5.4,
+        color: '#0d4c92',
         pin: 'USB/I2C',
         category: 'control',
-        memo: '보조 액추에이터 테스트/구동 보드'
+        memo: '실측 Arduino Uno R3 (기판 6.9×5.4cm, 암 헤더 높이 0.8cm, USB 돌출 0.6cm)'
       },
       {
         kind: 'rpi4',
