@@ -16,10 +16,10 @@
     { id: 'cyan',   label: '청록 (UART/통신)',hex: '#0c8599' }
   ];
 
-  // Exact 22 electronic/actuator items from CRStudio.CATALOG (no generic Tinkercad toys)
+  // Exact 23 electronic/actuator items from CRStudio.CATALOG (no generic Tinkercad toys)
   CP.ORDER = [
-    // 제어 보드 · 모듈 (4)
-    'arduino_mega', 'arduino_uno', 'rpi4', 'mosfet_hw532',
+    // 제어 보드 · 모듈 (5)
+    'arduino_mega', 'arduino_uno', 'sensor_shield_v5', 'rpi4', 'mosfet_hw532',
     // 센서 (12)
     'pm_g7', 'ppd42ns', 'sdp810', 'mq135', 'dht11', 'sht31',
     'ntc10k', 'bh1750', 'hcsr04', 'rc522', 'reed_sw', 'ov5647',
@@ -406,37 +406,666 @@
         svg: function () { return unoSvgCache; }
       };
     })(),
-    rpi4: {
-      kind: 'rpi4', name: 'Raspberry Pi 4 (4GB)', shortName: 'RPi 4', category: 'control', badge: 'GPIO 3.3V',
-      w: 240, h: 158,
-      pins: [
-        { id:'3V3',       label:'3V3',  x:26,  y:12, role:'power_3v3', voltage:'3.3V', protocol:'3.3V 전원', maxV:3.3, side:'top' },
-        { id:'5V',        label:'5V',   x:46,  y:12, role:'power_5v',  voltage:'5V',   protocol:'5V 전원',   side:'top' },
-        { id:'GND_1',     label:'GND1', x:66,  y:12, role:'gnd',       voltage:'0V',   protocol:'접지',      side:'top' },
-        { id:'GND_2',     label:'GND2', x:86,  y:12, role:'gnd',       voltage:'0V',   protocol:'접지',      side:'top' },
-        { id:'GPIO2(SDA)',label:'SDA',  x:106, y:12, role:'i2c_sda',   voltage:'3.3V', protocol:'I2C1 SDA',  maxV:3.3, side:'top' },
-        { id:'GPIO3(SCL)',label:'SCL',  x:126, y:12, role:'i2c_scl',   voltage:'3.3V', protocol:'I2C1 SCL',  maxV:3.3, side:'top' },
-        { id:'GPIO10(MOSI)',label:'MOSI',x:146,y:12, role:'spi',       voltage:'3.3V', protocol:'SPI0 MOSI', maxV:3.3, side:'top' },
-        { id:'GPIO9(MISO)', label:'MISO',x:166,y:12, role:'spi',       voltage:'3.3V', protocol:'SPI0 MISO', maxV:3.3, side:'top' },
-        { id:'GPIO11(SCLK)',label:'SCLK',x:186,y:12, role:'spi',       voltage:'3.3V', protocol:'SPI0 SCLK', maxV:3.3, side:'top' },
-        { id:'GPIO8(CE0)',  label:'CE0', x:204,y:12, role:'spi',       voltage:'3.3V', protocol:'SPI0 CE0',  maxV:3.3, side:'top' },
-        { id:'GPIO25(RST)', label:'G25', x:220,y:12, role:'digital',   voltage:'3.3V', protocol:'GPIO25 RST',maxV:3.3, side:'top' },
-        { id:'CSI',       label:'CSI',  x:106, y:146, role:'csi',      voltage:'3.3V', protocol:'카메라 CSI', maxV:3.3, side:'bottom' },
-        { id:'USB_SER',   label:'USB',  x:228, y:88,  role:'uart_rx',  voltage:'5V USB', protocol:'USB Serial ↔ Mega', side:'right' }
-      ],
-      svg: function () {
-        return '<rect x="8" y="8" width="224" height="142" rx="10" fill="#1f7a3f" stroke="#135229" stroke-width="2"/>' +
-          '<rect x="18" y="5" width="208" height="14" rx="2" fill="#252b33"/>' +
-          '<rect x="196" y="18" width="42" height="36" rx="3" fill="#cfd6dd" stroke="#7d8894" stroke-width="1.3"/>' +
-          '<rect x="196" y="64" width="42" height="34" rx="3" fill="#339af0" stroke="#1971c2" stroke-width="1.2"/>' +
-          '<rect x="196" y="106" width="42" height="32" rx="3" fill="#cfd6dd" stroke="#7d8894" stroke-width="1.3"/>' +
-          '<rect x="84" y="62" width="40" height="40" rx="3" fill="#adb5bd" stroke="#6c757d" stroke-width="1.5"/>' +
-          '<text x="104" y="85" text-anchor="middle" font-size="7" font-weight="700" fill="#212529">BCM2711</text>' +
-          '<rect x="92" y="138" width="28" height="12" rx="1" fill="#f8f9fa" stroke="#868e96"/>' +
-          '<text x="30" y="58" font-size="10" font-weight="700" fill="#ffffff">Raspberry Pi 4</text>' +
-          '<text x="30" y="71" font-size="7.5" fill="#d3f9d8">4GB · GPIO 3.3V 주의</text>';
+    sensor_shield_v5: (function () {
+      var S = 34;
+      var PITCH = 0.254;
+      var PITCH_PX = PITCH * S; // 8.636 px (matches Arduino Uno R3 scale exactly)
+      var OX = 14, OY = 6;
+      var BASE_W = 5.4 * S; // 183.6 px (54 mm)
+      var BW = 5.7 * S;     // 193.8 px (57 mm max width incl. +3 mm right notch)
+      var BH = 5.7 * S;     // 193.8 px (57 mm height)
+      var xBase = +(OX + BASE_W).toFixed(2); // 197.60
+      var xMax  = +(OX + BW).toFixed(2);     // 207.80
+      var yBot  = +(OY + BH).toFixed(2);     // 199.80
+      var f = function (v) { return +v.toFixed(2); };
+
+      var GVS_TOOLTIP = 'G=GND, V=5V, S=신호 — 점퍼선 색상이 아니라 기판 G·V·S 인쇄 순서 확인';
+      var COM_TOOLTIP = 'UART (D0/D1 공유 — USB 업로드·시리얼 모니터 충돌 주의)';
+      var IIC_TOOLTIP = 'I2C (A4=SDA, A5=SCL 공유)';
+      var EXT_TOOLTIP = '서보·센서용 외부 5V 입력 (외부 전원 사용 시 SEL 점퍼 캡 제거 필수)';
+
+      var allPins = [];
+      var hdrSvg = '';
+
+      function renderMaleBlock(x0, y0, cols, rows, pitch) {
+        var p = pitch || PITCH_PX;
+        var bw = f(cols * p);
+        var bh = f(rows * p);
+        var out = '<rect x="' + f(x0) + '" y="' + f(y0) + '" width="' + bw + '" height="' + bh + '" rx="1.1" fill="#1b1f24" stroke="#0d1014" stroke-width="0.75"/>';
+        for (var gx = 1; gx < cols; gx++) {
+          var lx = f(x0 + gx * p);
+          out += '<line x1="' + lx + '" y1="' + f(y0 + 0.5) + '" x2="' + lx + '" y2="' + f(y0 + bh - 0.5) + '" stroke="#0d1014" stroke-width="0.55"/>';
+        }
+        for (var gz = 1; gz < rows; gz++) {
+          var ly = f(y0 + gz * p);
+          out += '<line x1="' + f(x0 + 0.5) + '" y1="' + ly + '" x2="' + f(x0 + bw - 0.5) + '" y2="' + ly + '" stroke="#0d1014" stroke-width="0.55"/>';
+        }
+        for (var ix = 0; ix < cols; ix++) {
+          for (var iz = 0; iz < rows; iz++) {
+            var cx = f(x0 + (ix + 0.5) * p);
+            var cy = f(y0 + (iz + 0.5) * p);
+            out +=
+              '<rect x="' + f(cx - 2.15) + '" y="' + f(cy - 2.15) + '" width="4.3" height="4.3" rx="0.35" fill="#adb5bd" stroke="#343a40" stroke-width="0.45"/>' +
+              '<rect x="' + f(cx - 1.25) + '" y="' + f(cy - 1.25) + '" width="2.5" height="2.5" rx="0.2" fill="#f1f5f9"/>' +
+              '<rect x="' + f(cx - 1.05) + '" y="' + f(cy - 1.05) + '" width="1.05" height="1.05" fill="#ffffff" opacity="0.9"/>';
+          }
+        }
+        return out;
       }
-    },
+
+      function renderShroudedBox(x, y, w, h, cols, rows) {
+        var cx = x + w / 2;
+        var cy = y + h / 2;
+        var kw = Math.min(10, w * 0.18);
+        var inX = f(x + 4.5), inY = f(y + 4.0), inW = f(w - 9.0), inH = f(h - 8.0);
+        var out =
+          '<rect x="' + f(x) + '" y="' + f(y) + '" width="' + f(w) + '" height="' + f(h) + '" rx="1.2" fill="#1c2026" stroke="#0c0e12" stroke-width="0.9"/>' +
+          '<rect x="' + f(x + 1.1) + '" y="' + f(y + 1.1) + '" width="' + f(w - 2.2) + '" height="' + f(h - 2.2) + '" rx="0.6" fill="none" stroke="#343a40" stroke-width="0.5"/>' +
+          '<rect x="' + inX + '" y="' + inY + '" width="' + inW + '" height="' + inH + '" rx="0.5" fill="#0b0d10"/>' +
+          /* Polarization key notch on bottom wall */
+          '<rect x="' + f(cx - kw / 2) + '" y="' + f(y + h - 4.1) + '" width="' + f(kw) + '" height="4.2" fill="#0b0d10"/>';
+        var startX = cx - ((cols - 1) * PITCH_PX) / 2;
+        var startY = cy - ((rows - 1) * PITCH_PX) / 2;
+        for (var r = 0; r < rows; r++) {
+          for (var c = 0; c < cols; c++) {
+            var px = f(startX + c * PITCH_PX);
+            var py = f(startY + r * PITCH_PX);
+            out +=
+              '<rect x="' + f(px - 1.9) + '" y="' + f(py - 1.9) + '" width="3.8" height="3.8" rx="0.3" fill="#adb5bd" stroke="#212529" stroke-width="0.4"/>' +
+              '<rect x="' + f(px - 1.0) + '" y="' + f(py - 1.0) + '" width="2.0" height="2.0" fill="#f8fafc"/>';
+          }
+        }
+        return out;
+      }
+
+      function renderPadBox(x, y, w, h, count) {
+        var step = 7.6;
+        var startX = x + w / 2 - ((count - 1) * step) / 2;
+        var cy = f(y + h / 2);
+        var out = '<rect x="' + f(x) + '" y="' + f(y) + '" width="' + f(w) + '" height="' + f(h) + '" rx="0.8" fill="none" stroke="#f1f5f9" stroke-width="0.7" opacity="0.92"/>';
+        for (var i = 0; i < count; i++) {
+          var px = f(startX + i * step);
+          out +=
+            '<circle cx="' + px + '" cy="' + cy + '" r="2.45" fill="#d8e0e8" stroke="#64748b" stroke-width="0.45"/>' +
+            '<circle cx="' + px + '" cy="' + cy + '" r="1.05" fill="#0d2552"/>';
+        }
+        return out;
+      }
+
+      function renderApc220VerticalSocket(x, y, w, h, count) {
+        var pitch = 6.2;
+        var startY = y + h / 2 - ((count - 1) * pitch) / 2;
+        var cx = f(x + w / 2);
+        var ho = 2.45, hi = 1.1;
+        var out = '<rect x="' + f(x) + '" y="' + f(y) + '" width="' + f(w) + '" height="' + f(h) + '" rx="1.2" fill="#2b2e31" stroke="#181a1c" stroke-width="0.7"/>';
+        for (var i = 0; i < count; i++) {
+          var cy = f(startY + i * pitch);
+          var ox0 = f(cx - ho), ox1 = f(cx + ho), oy0 = f(cy - ho), oy1 = f(cy + ho);
+          var ix0 = f(cx - hi), ix1 = f(cx + hi), iy0 = f(cy - hi), iy1 = f(cy + hi);
+          out +=
+            '<polygon points="' + ox0 + ',' + oy0 + ' ' + ox1 + ',' + oy0 + ' ' + ix1 + ',' + iy0 + ' ' + ix0 + ',' + iy0 + '" fill="#1d1f21"/>' +
+            '<polygon points="' + ox0 + ',' + oy0 + ' ' + ix0 + ',' + iy0 + ' ' + ix0 + ',' + iy1 + ' ' + ox0 + ',' + oy1 + '" fill="#34373a"/>' +
+            '<polygon points="' + ox1 + ',' + oy0 + ' ' + ox1 + ',' + oy1 + ' ' + ix1 + ',' + iy1 + ' ' + ix1 + ',' + iy0 + '" fill="#464a4f"/>' +
+            '<polygon points="' + ox0 + ',' + oy1 + ' ' + ix0 + ',' + iy1 + ' ' + ix1 + ',' + iy1 + ' ' + ox1 + ',' + oy1 + '" fill="#686c71"/>' +
+            '<rect x="' + ix0 + '" y="' + iy0 + '" width="' + f(hi * 2) + '" height="' + f(hi * 2) + '" fill="#0b0c0e"/>';
+        }
+        return out;
+      }
+
+      // 2. Digital 3x16 G/V/S male header (4 blocks x 4 cols)
+      var dRows = [
+        { key: 'G', y: 63.8 },
+        { key: 'V', y: 63.8 + PITCH_PX },
+        { key: 'S', y: 63.8 + PITCH_PX * 2 }
+      ];
+      var dRowY0 = 63.8 - PITCH_PX / 2; // 59.48
+      var dBlocks = [
+        { lblX: 21.8, x0: 25.5,   cols: [['AREF','AREF','analog'], ['GND','GND','gnd'], ['D13','13','digital'], ['D12','12','digital']] },
+        { lblX: 63.8, x0: 67.54,  cols: [['D11','11','pwm'], ['D10','10','pwm'], ['D9','9','pwm'], ['D8','8','digital']] },
+        { lblX: 105.8, x0: 109.59, cols: [['D7','7','digital'], ['D6','6','pwm'], ['D5','5','pwm'], ['D4','4','digital']] },
+        { lblX: 147.9, x0: 151.63, cols: [['D3','3','pwm'], ['D2','2','digital'], ['D1','1','uart_tx'], ['D0','0','uart_rx']] }
+      ];
+      var gvsLabelsSvg = '';
+      dBlocks.forEach(function (blk) {
+        hdrSvg += renderMaleBlock(blk.x0, dRowY0, 4, 3, PITCH_PX);
+        dRows.forEach(function (rw) {
+          gvsLabelsSvg += '<text x="' + f(blk.lblX) + '" y="' + f(rw.y) + '" text-anchor="middle" dominant-baseline="central" font-size="4.4" font-weight="700" font-family="sans-serif" fill="#f8fafc">' + rw.key + '</text>';
+        });
+        blk.cols.forEach(function (col, ci) {
+          var cx = f(blk.x0 + (ci + 0.5) * PITCH_PX);
+          var txtX = col[0] === 'AREF' ? f(cx - 1.5) : cx;
+          var fs = col[0] === 'AREF' ? '3.3' : (col[0] === 'GND' ? '3.4' : '4.6');
+          var ff = (col[0] === 'AREF' || col[0] === 'GND') ? 'sans-serif' : 'monospace, sans-serif';
+          gvsLabelsSvg += '<text x="' + txtX + '" y="90.8" text-anchor="middle" dominant-baseline="central" font-size="' + fs + '" font-weight="700" font-family="' + ff + '" fill="#f8fafc">' + col[1] + '</text>';
+          dRows.forEach(function (rw) {
+            var role = rw.key === 'G' ? 'gnd' : (rw.key === 'V' ? 'power_5v' : col[2]);
+            var volt = rw.key === 'G' ? '0V' : '5V';
+            allPins.push({
+              id: col[0] + '_' + rw.key,
+              label: col[0] + ' ' + rw.key,
+              x: cx,
+              y: f(rw.y),
+              role: role,
+              voltage: volt,
+              protocol: GVS_TOOLTIP,
+              side: 'top',
+              pinStyle: 'male_pin'
+            });
+          });
+        });
+      });
+
+      // 3b. Analog 3x6 G/V/S male header
+      var aRows = [
+        { key: 'G', y: 112.8 },
+        { key: 'V', y: 112.8 + PITCH_PX },
+        { key: 'S', y: 112.8 + PITCH_PX * 2 }
+      ];
+      var aX0 = 67.5, aY0 = 112.8 - PITCH_PX / 2;
+      hdrSvg += renderMaleBlock(aX0, aY0, 6, 3, PITCH_PX);
+      aRows.forEach(function (rw) {
+        gvsLabelsSvg += '<text x="63.5" y="' + f(rw.y) + '" text-anchor="middle" dominant-baseline="central" font-size="4.4" font-weight="700" font-family="sans-serif" fill="#f8fafc">' + rw.key + '</text>';
+      });
+      var aCols = [
+        ['A0','analog'], ['A1','analog'], ['A2','analog'],
+        ['A3','analog'], ['A4','i2c_sda'], ['A5','i2c_scl']
+      ];
+      aCols.forEach(function (col, ci) {
+        var cx = f(aX0 + (ci + 0.5) * PITCH_PX);
+        gvsLabelsSvg += '<text x="' + cx + '" y="139.8" text-anchor="middle" dominant-baseline="central" font-size="4.6" font-weight="700" font-family="monospace, sans-serif" fill="#f8fafc">' + col[0] + '</text>';
+        aRows.forEach(function (rw) {
+          var role = rw.key === 'G' ? 'gnd' : (rw.key === 'V' ? 'power_5v' : col[1]);
+          var volt = rw.key === 'G' ? '0V' : '5V';
+          allPins.push({
+            id: col[0] + '_' + rw.key,
+            label: col[0] + ' ' + rw.key,
+            x: cx,
+            y: f(rw.y),
+            role: role,
+            voltage: volt,
+            protocol: GVS_TOOLTIP,
+            side: 'bottom',
+            pinStyle: 'male_pin'
+          });
+        });
+      });
+
+      // 3c. COM & IIC 4-pin headers
+      var commX0 = 136.0;
+      var comCy = 117.5, iicCy = 134.8;
+      hdrSvg += renderMaleBlock(commX0, comCy - PITCH_PX / 2, 4, 1, PITCH_PX);
+      hdrSvg += renderMaleBlock(commX0, iicCy - PITCH_PX / 2, 4, 1, PITCH_PX);
+      var comSpecs = [
+        ['COM_TX',  'TX',       'COM TX',       'uart_tx',  '5V', 'D1_S'],
+        ['COM_RX',  'RX',       'COM RX',       'uart_rx',  '5V', 'D0_S'],
+        ['COM_GND', '-',        'COM - (GND)',  'gnd',      '0V', null],
+        ['COM_5V',  '+',        'COM + (5V)',   'power_5v', '5V', null]
+      ];
+      comSpecs.forEach(function (sp, i) {
+        var cx = f(commX0 + (i + 0.5) * PITCH_PX);
+        gvsLabelsSvg += '<text x="' + cx + '" y="109.5" text-anchor="middle" dominant-baseline="central" font-size="4.0" font-weight="700" font-family="sans-serif" fill="#f8fafc">' + sp[1] + '</text>';
+        var pObj = { id: sp[0], label: sp[2], x: cx, y: f(comCy), role: sp[3], voltage: sp[4], protocol: COM_TOOLTIP, side: 'right', pinStyle: 'male_pin' };
+        if (sp[5]) pObj.sharedWith = sp[5];
+        allPins.push(pObj);
+      });
+      var iicSpecs = [
+        ['IIC_SCL', 'SCL',      'IIC SCL',      'i2c_scl',  '5V', 'A5_S'],
+        ['IIC_SDA', 'SDA',      'IIC SDA',      'i2c_sda',  '5V', 'A4_S'],
+        ['IIC_GND', '-',        'IIC - (GND)',  'gnd',      '0V', null],
+        ['IIC_5V',  '+',        'IIC + (5V)',   'power_5v', '5V', null]
+      ];
+      iicSpecs.forEach(function (sp, i) {
+        var cx = f(commX0 + (i + 0.5) * PITCH_PX);
+        gvsLabelsSvg += '<text x="' + cx + '" y="126.15" text-anchor="middle" dominant-baseline="central" font-size="3.6" font-weight="700" font-family="sans-serif" fill="#f8fafc">' + sp[1] + '</text>';
+        var pObj = { id: sp[0], label: sp[2], x: cx, y: f(iicCy), role: sp[3], voltage: sp[4], protocol: IIC_TOOLTIP, side: 'right', pinStyle: 'male_pin' };
+        if (sp[5]) pObj.sharedWith = sp[5];
+        allPins.push(pObj);
+      });
+
+      // 4a. Blue 2-pin screw terminal external power pins
+      allPins.push({
+        id: 'EXT_5V', label: 'EXT_5V +', x: 31.0, y: 166.0,
+        role: 'power_5v', voltage: '5V 외부', protocol: EXT_TOOLTIP, side: 'left', pinStyle: 'male_pin'
+      });
+      allPins.push({
+        id: 'EXT_GND', label: 'EXT_GND -', x: 31.0, y: 185.8,
+        role: 'gnd', voltage: '0V', protocol: EXT_TOOLTIP, side: 'left', pinStyle: 'male_pin'
+      });
+
+      // Right-angle pin visuals (APC220 6-pin, SD 6-pin, URF 01 4-pin)
+      var raPinsSvg = '<rect x="199.0" y="98.0" width="7.5" height="38.5" rx="0.8" fill="#1b1f24" stroke="#0c0e12" stroke-width="0.6"/>';
+      for (var ai = 0; ai < 6; ai++) {
+        var apy = f(101.75 + ai * 6.2);
+        raPinsSvg += '<rect x="206.5" y="' + f(apy - 1.2) + '" width="10.0" height="2.4" rx="0.4" fill="#d8e0e8" stroke="#495057" stroke-width="0.4"/>' +
+          '<rect x="207.2" y="' + f(apy - 0.5) + '" width="8.6" height="0.9" fill="#f8fafc" opacity="0.85"/>';
+      }
+      raPinsSvg += '<rect x="76.0" y="183.5" width="48.0" height="11.0" rx="0.8" fill="#1b1f24" stroke="#0c0e12" stroke-width="0.6"/>';
+      for (var si = 0; si < 6; si++) {
+        var spx = f(81.0 + si * 7.6);
+        raPinsSvg += '<rect x="' + f(spx - 1.2) + '" y="194.5" width="2.4" height="14.0" rx="0.4" fill="#d8e0e8" stroke="#495057" stroke-width="0.4"/>' +
+          '<rect x="' + f(spx - 0.5) + '" y="195.2" width="0.9" height="12.6" fill="#f8fafc" opacity="0.85"/>';
+      }
+      raPinsSvg += '<rect x="151.0" y="183.5" width="33.0" height="11.0" rx="0.8" fill="#1b1f24" stroke="#0c0e12" stroke-width="0.6"/>';
+      for (var ui = 0; ui < 4; ui++) {
+        var upx = f(156.1 + ui * 7.6);
+        raPinsSvg += '<rect x="' + f(upx - 1.2) + '" y="194.5" width="2.4" height="14.0" rx="0.4" fill="#d8e0e8" stroke="#495057" stroke-width="0.4"/>' +
+          '<rect x="' + f(upx - 0.5) + '" y="195.2" width="0.9" height="12.6" fill="#f8fafc" opacity="0.85"/>';
+      }
+
+      // Bottom pass-through silkscreen labels (POWER rotated, ANALOG IN 0..5 horizontal)
+      var pwrPadLabels = ['RESET', '3V3', '5V', 'GND', 'GND', 'VIN'];
+      var botPadLblSvg = '';
+      pwrPadLabels.forEach(function (t, i) {
+        var px = f(83.0 + i * 7.6);
+        botPadLblSvg += '<text x="' + px + '" y="162.8" transform="rotate(-90 ' + px + ' 162.8)" text-anchor="start" dominant-baseline="central" font-size="3.4" font-weight="700" font-family="sans-serif" fill="#f8fafc">' + t + '</text>';
+      });
+      for (var ai2 = 0; ai2 < 6; ai2++) {
+        var ax = f(141.0 + ai2 * 7.6);
+        botPadLblSvg += '<text x="' + ax + '" y="160.0" text-anchor="middle" dominant-baseline="central" font-size="4.4" font-weight="700" font-family="monospace, sans-serif" fill="#f8fafc">' + ai2 + '</text>';
+      }
+
+      var shieldSvgCache =
+        /* Contoured cobalt navy PCB (54/57 × 57 mm, 45° right notch matching Uno R3) */
+        '<path d="M' + OX + ' ' + OY +
+          ' H' + xBase +
+          ' V46.8' +
+          ' L' + xMax + ' 57.0' +
+          ' V172.6' +
+          ' L' + xBase + ' 182.8' +
+          ' V' + yBot +
+          ' H' + OX + ' Z" fill="#143A82" stroke="#0B2252" stroke-width="1.8" stroke-linejoin="round"/>' +
+        /* Subtle PCB copper traces */
+        '<g fill="none" stroke="#1F56B3" stroke-width="1.15" opacity="0.65" stroke-linecap="round" stroke-linejoin="round">' +
+          '<path d="M22 57 H188 M22 93 H175 M22 142 H188"/>' +
+          '<path d="M40 20 V56 L48 64 V86"/>' +
+          '<path d="M72 20 V56 L78 62 V86"/>' +
+          '<path d="M104 20 V56 L112 64 V86"/>' +
+          '<path d="M142 20 V56 L149 63 V86"/>' +
+          '<path d="M168 20 V56 L176 64 V86"/>' +
+          '<path d="M70 104 L76 110 V135 L84 143 V164"/>' +
+          '<path d="M98 104 L104 110 V135 L112 143 V164"/>' +
+          '<path d="M138 104 H168 V142 H180"/>' +
+          '<path d="M54 176 H76 V184 M124 184 H151"/>' +
+        '</g>' +
+        /* 3 Mounting holes (silver/gold ring + white through-hole) */
+        '<circle cx="27.57" cy="21.50" r="5.8" fill="#d8e0e8" stroke="#64748b" stroke-width="0.9"/><circle cx="27.57" cy="21.50" r="3.6" fill="#f1f5f9"/>' +
+        '<circle cx="196.17" cy="66.08" r="5.6" fill="#d8e0e8" stroke="#948f48" stroke-width="0.95"/><circle cx="196.17" cy="66.08" r="3.5" fill="#f1f5f9"/>' +
+        '<circle cx="196.17" cy="148.50" r="5.6" fill="#d8e0e8" stroke="#948f48" stroke-width="0.95"/><circle cx="196.17" cy="148.50" r="3.5" fill="#f1f5f9"/>' +
+        /* 1. Top zone: Uno pass-through pad boxes, LCD labels, shrouded box headers, left SMD parts */
+        renderPadBox(36.5, 12.2, 77.0, 8.0, 10) +
+        renderPadBox(122.0, 12.2, 62.2, 8.0, 8) +
+        '<text x="87.0" y="24.2" text-anchor="middle" dominant-baseline="central" font-size="4.6" font-weight="700" font-family="sans-serif" fill="#f8fafc">LCD-Parallel</text>' +
+        '<text x="158.0" y="24.2" text-anchor="middle" dominant-baseline="central" font-size="4.6" font-weight="700" font-family="sans-serif" fill="#f8fafc">LCD-Serial</text>' +
+        renderShroudedBox(45.0, 28.4, 84.0, 26.0, 7, 2) +
+        renderShroudedBox(135.0, 28.4, 46.0, 26.0, 3, 2) +
+        /* Left SMD LED & 102 resistor */
+        '<rect x="23.5" y="32.5" width="14.5" height="9.0" rx="0.6" fill="none" stroke="#f8fafc" stroke-width="0.65"/>' +
+        '<rect x="26.2" y="34.9" width="2.2" height="4.2" fill="#ced4da"/>' +
+        '<rect x="33.1" y="34.9" width="2.2" height="4.2" fill="#ced4da"/>' +
+        '<rect x="28.4" y="34.9" width="4.7" height="4.2" rx="0.3" fill="#ffe066" stroke="#f59f00" stroke-width="0.3"/>' +
+        '<rect x="23.5" y="43.5" width="14.5" height="9.0" rx="0.6" fill="none" stroke="#f8fafc" stroke-width="0.65"/>' +
+        '<rect x="25.6" y="45.6" width="2.0" height="4.8" fill="#ced4da"/>' +
+        '<rect x="33.9" y="45.6" width="2.0" height="4.8" fill="#ced4da"/>' +
+        '<rect x="27.6" y="45.6" width="6.3" height="4.8" fill="#16191e"/>' +
+        '<text x="30.75" y="48.1" text-anchor="middle" dominant-baseline="central" font-size="3.4" font-weight="700" font-family="monospace" fill="#f1f5f9">102</text>' +
+        /* 2 & 3. Digital 3x16, Analog 3x6, COM, IIC male pin headers + labels */
+        hdrSvg +
+        gvsLabelsSvg +
+        /* Main silkscreen title */
+        '<text x="100.0" y="99.6" text-anchor="middle" dominant-baseline="central" font-size="7.8" font-weight="800" font-family="sans-serif" fill="#ffffff" letter-spacing="0.2">Sensor Shield v5.0</text>' +
+        /* 3a. Left RESET. tactile switch */
+        '<text x="40.0" y="108.0" text-anchor="middle" dominant-baseline="central" font-size="5.0" font-weight="700" font-family="sans-serif" fill="#f8fafc">RESET.</text>' +
+        '<rect x="27.0" y="112.5" width="26.0" height="24.0" rx="0.8" fill="none" stroke="#f8fafc" stroke-width="0.7"/>' +
+        '<rect x="29.8" y="114.3" width="20.4" height="20.4" rx="1.6" fill="#dce3ea" stroke="#64748b" stroke-width="0.8"/>' +
+        '<circle cx="32.8" cy="117.3" r="1.3" fill="#495057"/>' +
+        '<circle cx="47.2" cy="117.3" r="1.3" fill="#495057"/>' +
+        '<circle cx="32.8" cy="131.7" r="1.3" fill="#495057"/>' +
+        '<circle cx="47.2" cy="131.7" r="1.3" fill="#495057"/>' +
+        '<circle cx="40.0" cy="124.5" r="6.0" fill="#1e2228" stroke="#0d0f12" stroke-width="0.9"/>' +
+        '<circle cx="38.2" cy="122.7" r="1.6" fill="#495057" opacity="0.55"/>' +
+        /* 3c. COM & IIC left labels */
+        '<text x="127.8" y="117.5" text-anchor="middle" dominant-baseline="central" font-size="4.4" font-weight="700" font-family="sans-serif" fill="#f8fafc">COM</text>' +
+        '<text x="127.8" y="134.8" text-anchor="middle" dominant-baseline="central" font-size="4.4" font-weight="700" font-family="sans-serif" fill="#f8fafc">IIC</text>' +
+        /* 3d. APC220 vertical label + 7-pin female socket + 6-pin right-angle pins */
+        '<text x="178.0" y="117.75" transform="rotate(-90 178.0 117.75)" text-anchor="middle" dominant-baseline="central" font-size="4.8" font-weight="700" font-family="sans-serif" fill="#f8fafc">APC220</text>' +
+        renderApc220VerticalSocket(184.5, 95.0, 10.0, 45.5, 7) +
+        /* 4a. SEL jumper cap + label */
+        '<text x="26.5" y="147.8" text-anchor="middle" dominant-baseline="central" font-size="4.6" font-weight="700" font-family="sans-serif" fill="#f8fafc">SEL</text>' +
+        '<rect x="36.0" y="143.5" width="14.5" height="8.6" rx="1.0" fill="#1b1f24" stroke="#0c0e12" stroke-width="0.7"/>' +
+        '<rect x="39.2" y="145.8" width="2.4" height="4.0" rx="0.3" fill="#adb5bd" opacity="0.75"/>' +
+        '<rect x="44.9" y="145.8" width="2.4" height="4.0" rx="0.3" fill="#adb5bd" opacity="0.75"/>' +
+        /* 4a. Blue 2-pin screw terminal block (protrudes left past OX=14) */
+        '<rect x="5.5" y="156.0" width="48.5" height="39.8" rx="1.8" fill="#1F82D6" stroke="#0E4D8A" stroke-width="1.2"/>' +
+        '<rect x="5.5" y="158.0" width="9.0" height="15.8" rx="0.6" fill="#114b80" opacity="0.75"/>' +
+        '<rect x="5.5" y="178.0" width="9.0" height="15.8" rx="0.6" fill="#114b80" opacity="0.75"/>' +
+        '<line x1="5.5" y1="175.9" x2="54.0" y2="175.9" stroke="#0E4D8A" stroke-width="0.9"/>' +
+        /* Screw heads with Phillips cross */
+        '<circle cx="31.0" cy="166.0" r="5.8" fill="#d8e0e8" stroke="#495057" stroke-width="0.7"/>' +
+        '<path d="M27.6 166.0 H34.4 M31.0 162.6 V169.4" stroke="#343a40" stroke-width="1.35" stroke-linecap="round"/>' +
+        '<circle cx="31.0" cy="185.8" r="5.8" fill="#d8e0e8" stroke="#495057" stroke-width="0.7"/>' +
+        '<path d="M27.6 185.8 H34.4 M31.0 182.4 V189.2" stroke="#343a40" stroke-width="1.35" stroke-linecap="round"/>' +
+        '<text x="46.0" y="166.0" text-anchor="middle" dominant-baseline="central" font-size="6.4" font-weight="800" font-family="sans-serif" fill="#ffffff">+</text>' +
+        '<text x="46.0" y="185.8" text-anchor="middle" dominant-baseline="central" font-size="7.4" font-weight="800" font-family="sans-serif" fill="#ffffff">−</text>' +
+        /* 4a. PWR LED & 102 resistor */
+        '<text x="65.5" y="158.0" text-anchor="middle" dominant-baseline="central" font-size="4.4" font-weight="700" font-family="sans-serif" fill="#f8fafc">PWR</text>' +
+        '<rect x="59.5" y="161.5" width="12.0" height="8.5" rx="0.6" fill="none" stroke="#f8fafc" stroke-width="0.6"/>' +
+        '<rect x="61.2" y="163.5" width="8.6" height="4.5" rx="0.3" fill="#51cf66" stroke="#b2f2bb" stroke-width="0.4"/>' +
+        '<rect x="59.5" y="173.5" width="12.0" height="8.5" rx="0.6" fill="none" stroke="#f8fafc" stroke-width="0.6"/>' +
+        '<rect x="61.0" y="175.4" width="1.8" height="4.7" fill="#ced4da"/>' +
+        '<rect x="68.2" y="175.4" width="1.8" height="4.7" fill="#ced4da"/>' +
+        '<rect x="62.8" y="175.4" width="5.4" height="4.7" fill="#16191e"/>' +
+        '<text x="65.5" y="177.8" text-anchor="middle" dominant-baseline="central" font-size="3.1" font-weight="700" font-family="monospace" fill="#f1f5f9">102</text>' +
+        /* 4b. Bottom-center Uno pass-through pad boxes + labels */
+        '<text x="102.0" y="146.5" text-anchor="middle" dominant-baseline="central" font-size="4.6" font-weight="700" font-family="sans-serif" fill="#f8fafc">POWER</text>' +
+        '<text x="160.0" y="146.5" text-anchor="middle" dominant-baseline="central" font-size="4.6" font-weight="700" font-family="sans-serif" fill="#f8fafc">ANALOG IN</text>' +
+        botPadLblSvg +
+        renderPadBox(78.0, 164.5, 48.0, 8.0, 6) +
+        renderPadBox(136.0, 164.5, 48.0, 8.0, 6) +
+        /* 4c. Bottom 90° right-angle header labels + pins */
+        '<text x="65.5" y="189.0" text-anchor="middle" dominant-baseline="central" font-size="4.2" font-weight="700" font-family="sans-serif" fill="#f8fafc">SD +</text>' +
+        '<text x="137.5" y="189.0" text-anchor="middle" dominant-baseline="central" font-size="3.9" font-weight="700" font-family="sans-serif" fill="#f8fafc">URF 01 +</text>' +
+        raPinsSvg;
+
+      var infoRegions = [
+        { id: 'lcd_parallel', label: 'LCD-Parallel (2×7)', x: 45.0,  y: 28.4,  w: 84.0, h: 26.0, tooltip: '병렬 LCD 모듈 연결용 슈라우드 박스 헤더 (참고 포트 · 배선 검사 제외)' },
+        { id: 'lcd_serial',   label: 'LCD-Serial (2×3)',   x: 135.0, y: 28.4,  w: 46.0, h: 26.0, tooltip: '직렬 LCD 모듈 연결용 슈라우드 박스 헤더 (참고 포트 · 배선 검사 제외)' },
+        { id: 'apc220',       label: 'APC220',             x: 184.5, y: 95.0,  w: 32.0, h: 45.5, tooltip: 'APC220 무선 통신 모듈용 7핀 소켓 및 6핀 직각 핀 (참고 포트 · 배선 검사 제외)' },
+        { id: 'sel_jumper',   label: 'SEL 점퍼',           x: 36.0,  y: 143.5, w: 14.5, h: 8.6,  tooltip: '외부 전원 선택 점퍼 — 외부 5V 터미널 사용 시 반드시 점퍼 캡 제거 (참고 · 배선 검사 제외)' },
+        { id: 'sd_port',      label: 'SD + (6핀)',         x: 76.0,  y: 183.5, w: 48.0, h: 25.0, tooltip: 'SD 카드 모듈 연결용 6핀 직각 헤더 (참고 포트 · 배선 검사 제외)' },
+        { id: 'urf01_port',   label: 'URF 01 + (4핀)',     x: 151.0, y: 183.5, w: 33.0, h: 25.0, tooltip: 'URF01 초음파 센서용 4핀 직각 헤더 (참고 포트 · 배선 검사 제외)' }
+      ];
+
+      return {
+        kind: 'sensor_shield_v5',
+        name: 'Sensor Shield V5.0',
+        shortName: 'Shield V5.0',
+        category: 'control',
+        badge: '5V · G/V/S',
+        w: 224,
+        h: 216,
+        pins: allPins,
+        infoRegions: infoRegions,
+        svg: function () { return shieldSvgCache; }
+      };
+    })(),
+    rpi4: (function () {
+      var OX = 10, OY = 6;
+      var BW = 289.0; // 85 mm × 3.4 px/mm (matches Uno R3 / Sensor Shield V5.0 scale)
+      var BH = 190.4; // 56 mm × 3.4 px/mm
+      var PITCH = 8.636; // 2.54 mm × 3.4 px/mm
+      var f = function (v) { return +v.toFixed(2); };
+
+      var TIP_5V  = '5V 전원 레일 (USB-C 입력과 직결, 최대 3A 권장)';
+      var TIP_3V3 = '3.3V 정전압 출력 (소전류 센서·모듈 전용)';
+
+      function gpioTip(phys, bcm, fn) {
+        return '물리 핀 #' + phys + ' / BCM ' + bcm + (fn ? ' (' + fn + ')' : '') +
+          ' — 3.3V 로직 전용 (5V 직결 시 보드 영구 손상 주의, 레벨 시프터 사용)';
+      }
+
+      // 40-pin GPIO (J8) exact official Raspberry Pi 4 Model B pinout
+      // Preserves all legacy pin IDs used by existing starter circuits & saved JSON
+      // [phys, id, shortLabel, role, voltage, maxV, protocol]
+      var gpioSpecs = [
+        // Column 0 (leftmost, opposite Ethernet): #1 (bottom/odd), #2 (top/even)
+        [1,  '3V3',          '3.3V', 'power_3v3', '3.3V', 3.3, TIP_3V3],
+        [2,  '5V',           '5V',   'power_5v',  '5V',   null, TIP_5V],
+        [3,  'GPIO2(SDA)',   'SDA',  'i2c_sda',   '3.3V', 3.3, gpioTip(3,  'GPIO2',  'SDA1 / I2C')],
+        [4,  '5V_2',         '5V',   'power_5v',  '5V',   null, TIP_5V],
+        [5,  'GPIO3(SCL)',   'SCL',  'i2c_scl',   '3.3V', 3.3, gpioTip(5,  'GPIO3',  'SCL1 / I2C')],
+        [6,  'GND_1',        'GND',  'gnd',       '0V',   null, '물리 핀 #6 · 접지 (GND)'],
+        [7,  'GPIO4',        'G4',   'digital',   '3.3V', 3.3, gpioTip(7,  'GPIO4',  'GPCLK0')],
+        [8,  'GPIO14',       'TXD',  'uart_tx',   '3.3V', 3.3, gpioTip(8,  'GPIO14', 'TXD / UART')],
+        [9,  'GND_2',        'GND',  'gnd',       '0V',   null, '물리 핀 #9 · 접지 (GND)'],
+        [10, 'GPIO15',       'RXD',  'uart_rx',   '3.3V', 3.3, gpioTip(10, 'GPIO15', 'RXD / UART')],
+        [11, 'GPIO17',       'G17',  'digital',   '3.3V', 3.3, gpioTip(11, 'GPIO17', '')],
+        [12, 'GPIO18',       'G18',  'pwm',       '3.3V', 3.3, gpioTip(12, 'GPIO18', 'PWM0')],
+        [13, 'GPIO27',       'G27',  'digital',   '3.3V', 3.3, gpioTip(13, 'GPIO27', '')],
+        [14, 'GND_3',        'GND',  'gnd',       '0V',   null, '물리 핀 #14 · 접지 (GND)'],
+        [15, 'GPIO22',       'G22',  'digital',   '3.3V', 3.3, gpioTip(15, 'GPIO22', '')],
+        [16, 'GPIO23',       'G23',  'digital',   '3.3V', 3.3, gpioTip(16, 'GPIO23', '')],
+        [17, '3V3_2',        '3.3V', 'power_3v3', '3.3V', 3.3, TIP_3V3],
+        [18, 'GPIO24',       'G24',  'digital',   '3.3V', 3.3, gpioTip(18, 'GPIO24', '')],
+        [19, 'GPIO10(MOSI)', 'MOSI', 'spi',       '3.3V', 3.3, gpioTip(19, 'GPIO10', 'MOSI / SPI0')],
+        [20, 'GND_4',        'GND',  'gnd',       '0V',   null, '물리 핀 #20 · 접지 (GND)'],
+        [21, 'GPIO9(MISO)',  'MISO', 'spi',       '3.3V', 3.3, gpioTip(21, 'GPIO9',  'MISO / SPI0')],
+        [22, 'GPIO25(RST)',  'G25',  'digital',   '3.3V', 3.3, gpioTip(22, 'GPIO25', 'RST')],
+        [23, 'GPIO11(SCLK)', 'SCLK', 'spi',       '3.3V', 3.3, gpioTip(23, 'GPIO11', 'SCLK / SPI0')],
+        [24, 'GPIO8(CE0)',   'CE0',  'spi',       '3.3V', 3.3, gpioTip(24, 'GPIO8',  'CE0 / SPI0')],
+        [25, 'GND_5',        'GND',  'gnd',       '0V',   null, '물리 핀 #25 · 접지 (GND)'],
+        [26, 'GPIO7',        'CE1',  'spi',       '3.3V', 3.3, gpioTip(26, 'GPIO7',  'CE1 / SPI0')],
+        [27, 'GPIO0',        'ID_SD','i2c_sda',   '3.3V', 3.3, '물리 핀 #27 / BCM GPIO0 (ID_SD) — HAT ID EEPROM 예약 핀 — 일반 센서 연결 비권장 (3.3V 로직 전용)'],
+        [28, 'GPIO1',        'ID_SC','i2c_scl',   '3.3V', 3.3, '물리 핀 #28 / BCM GPIO1 (ID_SC) — HAT ID EEPROM 예약 핀 — 일반 센서 연결 비권장 (3.3V 로직 전용)'],
+        [29, 'GPIO5',        'G5',   'digital',   '3.3V', 3.3, gpioTip(29, 'GPIO5',  '')],
+        [30, 'GND_6',        'GND',  'gnd',       '0V',   null, '물리 핀 #30 · 접지 (GND)'],
+        [31, 'GPIO6',        'G6',   'digital',   '3.3V', 3.3, gpioTip(31, 'GPIO6',  '')],
+        [32, 'GPIO12',       'G12',  'pwm',       '3.3V', 3.3, gpioTip(32, 'GPIO12', 'PWM0')],
+        [33, 'GPIO13',       'G13',  'pwm',       '3.3V', 3.3, gpioTip(33, 'GPIO13', 'PWM1')],
+        [34, 'GND_7',        'GND',  'gnd',       '0V',   null, '물리 핀 #34 · 접지 (GND)'],
+        [35, 'GPIO19',       'G19',  'pwm',       '3.3V', 3.3, gpioTip(35, 'GPIO19', 'PWM1')],
+        [36, 'GPIO16',       'G16',  'digital',   '3.3V', 3.3, gpioTip(36, 'GPIO16', '')],
+        [37, 'GPIO26',       'G26',  'digital',   '3.3V', 3.3, gpioTip(37, 'GPIO26', '')],
+        [38, 'GPIO20',       'G20',  'digital',   '3.3V', 3.3, gpioTip(38, 'GPIO20', '')],
+        [39, 'GND_8',        'GND',  'gnd',       '0V',   null, '물리 핀 #39 · 접지 (GND)'],
+        [40, 'GPIO21',       'G21',  'digital',   '3.3V', 3.3, gpioTip(40, 'GPIO21', '')]
+      ];
+
+      var gpioX0 = 34.14;
+      var gpioY0 = 10.76;
+      var gpioW  = f(20 * PITCH); // 172.72
+      var gpioH  = f(2 * PITCH);  // 17.27
+      var yEven  = f(gpioY0 + PITCH * 0.5); // 15.08 (outer board edge: 2, 4, ..., 40)
+      var yOdd   = f(gpioY0 + PITCH * 1.5); // 23.71 (inner side: 1, 3, ..., 39)
+
+      var pins = [];
+      var gpioSvg = '<rect x="' + gpioX0 + '" y="' + gpioY0 + '" width="' + gpioW + '" height="' + gpioH + '" rx="1.2" fill="#1b1f24" stroke="#0d1014" stroke-width="0.8"/>';
+      for (var gx = 1; gx < 20; gx++) {
+        var lx = f(gpioX0 + gx * PITCH);
+        gpioSvg += '<line x1="' + lx + '" y1="' + f(gpioY0 + 0.6) + '" x2="' + lx + '" y2="' + f(gpioY0 + gpioH - 0.6) + '" stroke="#0d1014" stroke-width="0.5"/>';
+      }
+      gpioSvg += '<line x1="' + f(gpioX0 + 0.6) + '" y1="' + f(gpioY0 + PITCH) + '" x2="' + f(gpioX0 + gpioW - 0.6) + '" y2="' + f(gpioY0 + PITCH) + '" stroke="#0d1014" stroke-width="0.5"/>';
+
+      gpioSpecs.forEach(function (sp) {
+        var phys = sp[0];
+        var isEven = (phys % 2 === 0);
+        var col = Math.floor((phys - 1) / 2);
+        var px = f(gpioX0 + (col + 0.5) * PITCH);
+        var py = isEven ? yEven : yOdd;
+
+        // Emphasize Pin 1 (#1 3.3V, bottom-left) with bright gold square pad rim
+        if (phys === 1) {
+          gpioSvg += '<rect x="' + f(px - 3.35) + '" y="' + f(py - 3.35) + '" width="6.7" height="6.7" rx="0.6" fill="none" stroke="#f1c40f" stroke-width="0.9"/>';
+        }
+        gpioSvg +=
+          '<rect x="' + f(px - 2.15) + '" y="' + f(py - 2.15) + '" width="4.3" height="4.3" rx="0.35" fill="#d4af37" stroke="#6c5412" stroke-width="0.45"/>' +
+          '<rect x="' + f(px - 1.25) + '" y="' + f(py - 1.25) + '" width="2.5" height="2.5" rx="0.2" fill="#ffe899"/>' +
+          '<rect x="' + f(px - 1.05) + '" y="' + f(py - 1.05) + '" width="1.05" height="1.05" fill="#ffffff" opacity="0.9"/>';
+
+        var pinObj = {
+          id: sp[1],
+          label: sp[2] + ' (#' + phys + ')',
+          x: px,
+          y: py,
+          role: sp[3],
+          voltage: sp[4],
+          protocol: sp[6],
+          side: 'top',
+          pinStyle: 'male_pin'
+        };
+        if (sp[5] !== null) pinObj.maxV = sp[5];
+        pins.push(pinObj);
+      });
+
+      // Legacy optional connectors preserved for starter circuit & OV5647 compatibility
+      pins.push({
+        id: 'CSI', label: 'CSI CAMERA', x: 165.0, y: 149.0,
+        role: 'csi', voltage: '3.3V', maxV: 3.3,
+        protocol: 'CSI CAMERA (15핀 MIPI CSI — OV5647 리본 연결용)',
+        side: 'bottom', pinStyle: 'male_pin', optional: true
+      });
+      pins.push({
+        id: 'USB_SER', label: 'USB 3.0', x: 292.0, y: 105.0,
+        role: 'uart_rx', voltage: '5V USB',
+        protocol: 'USB 3.0 호스트 / USB Serial ↔ Arduino',
+        side: 'right', pinStyle: 'male_pin', optional: true
+      });
+
+      // PoE 2x2 male header
+      var poeX0 = 208.5, poeY0 = 28.5, poeP = 7.8;
+      var poeSvg = '<rect x="' + poeX0 + '" y="' + poeY0 + '" width="' + f(poeP * 2) + '" height="' + f(poeP * 2) + '" rx="0.9" fill="#1b1f24" stroke="#0d1014" stroke-width="0.7"/>';
+      for (var pr = 0; pr < 2; pr++) {
+        for (var pc = 0; pc < 2; pc++) {
+          var ppx = f(poeX0 + (pc + 0.5) * poeP);
+          var ppy = f(poeY0 + (pr + 0.5) * poeP);
+          poeSvg +=
+            '<rect x="' + f(ppx - 1.95) + '" y="' + f(ppy - 1.95) + '" width="3.9" height="3.9" rx="0.3" fill="#d4af37" stroke="#6c5412" stroke-width="0.4"/>' +
+            '<rect x="' + f(ppx - 1.0) + '" y="' + f(ppy - 1.0) + '" width="2.0" height="2.0" fill="#fff3bf"/>';
+        }
+      }
+
+      var rpiSvgCache =
+        /* Protruding blue MicroSD card hint on left edge */
+        '<rect x="2.5" y="83.0" width="9.0" height="32.0" rx="1.6" fill="#228be6" stroke="#1864ab" stroke-width="0.8"/>' +
+        '<rect x="4.0" y="85.5" width="4.5" height="27.0" rx="0.6" fill="#74c0fc" opacity="0.45"/>' +
+        /* Main rounded emerald-green PCB (85 × 56 mm, rx = 3 mm) */
+        '<rect x="' + OX + '" y="' + OY + '" width="' + BW + '" height="' + BH + '" rx="10.2" fill="#267339" stroke="#154722" stroke-width="1.8"/>' +
+        /* Subtle copper PCB traces */
+        '<g fill="none" stroke="#318C47" stroke-width="1.2" opacity="0.65" stroke-linecap="round" stroke-linejoin="round">' +
+          '<path d="M36 44 H88 M140 62 H185 M140 86 H184 M36 138 H155"/>' +
+          '<path d="M84 30 V54 L94 64 M114 30 V54 M156 30 V58"/>' +
+          '<path d="M74 104 H89 V140 H102 V180"/>' +
+          '<path d="M126 104 V140 L138 152 V180"/>' +
+          '<path d="M177 74 H215 L224 83 H236"/>' +
+          '<path d="M210 112 H226 L234 120 H236"/>' +
+          '<path d="M58 150 H78 L86 158 V180"/>' +
+        '</g>' +
+        /* 4 Gold-rimmed M2.5 mounting holes (58 × 49 mm spacing) */
+        '<circle cx="21.90" cy="17.90" r="6.2" fill="#D4AF37" stroke="#9a7b1c" stroke-width="0.8"/><circle cx="21.90" cy="17.90" r="3.8" fill="#f8fafc"/>' +
+        '<circle cx="219.10" cy="17.90" r="6.2" fill="#D4AF37" stroke="#9a7b1c" stroke-width="0.8"/><circle cx="219.10" cy="17.90" r="3.8" fill="#f8fafc"/>' +
+        '<circle cx="21.90" cy="184.50" r="6.2" fill="#D4AF37" stroke="#9a7b1c" stroke-width="0.8"/><circle cx="21.90" cy="184.50" r="3.8" fill="#f8fafc"/>' +
+        '<circle cx="219.10" cy="184.50" r="6.2" fill="#D4AF37" stroke="#9a7b1c" stroke-width="0.8"/><circle cx="219.10" cy="184.50" r="3.8" fill="#f8fafc"/>' +
+        /* Top 40-pin GPIO (J8) + Pin-1 triangle marker + PoE 2x2 */
+        '<polygon points="30.0,23.72 32.8,22.0 32.8,25.44" fill="#f8fafc"/>' +
+        gpioSvg +
+        poeSvg +
+        /* Top silkscreen below GPIO */
+        '<rect x="103.5" y="30.5" width="23.0" height="8.0" rx="0.8" fill="none" stroke="#f8fafc" stroke-width="0.65"/>' +
+        '<text x="115.0" y="34.5" text-anchor="middle" dominant-baseline="central" font-size="4.4" font-weight="700" font-family="sans-serif" fill="#f8fafc">GPIO</text>' +
+        '<text x="164.0" y="34.0" text-anchor="middle" dominant-baseline="central" font-size="5.0" font-weight="700" font-family="sans-serif" fill="#f8fafc">Raspberry Pi 4 Model B</text>' +
+        '<text x="164.0" y="41.2" text-anchor="middle" dominant-baseline="central" font-size="3.5" font-weight="600" font-family="sans-serif" fill="#e2f3e7">© Raspberry Pi 2018</text>' +
+        '<text x="216.3" y="48.8" text-anchor="middle" dominant-baseline="central" font-size="4.2" font-weight="700" font-family="sans-serif" fill="#f8fafc">PoE</text>' +
+        /* Left DISPLAY 15-pin MIPI DSI connector + vertical label */
+        '<rect x="15.5" y="70.0" width="15.0" height="56.0" rx="1.0" fill="#1c2026" stroke="#0d1014" stroke-width="0.8"/>' +
+        '<rect x="15.5" y="72.0" width="6.2" height="52.0" rx="0.6" fill="#f1f5f9" stroke="#adb5bd" stroke-width="0.5"/>' +
+        '<text x="36.5" y="98.0" transform="rotate(-90 36.5 98.0)" text-anchor="middle" dominant-baseline="central" font-size="4.4" font-weight="700" font-family="sans-serif" fill="#f8fafc">DISPLAY</text>' +
+        /* Left-bottom SMD status LEDs (PWR red, ACT green) */
+        '<text x="17.5" y="159.1" text-anchor="middle" dominant-baseline="central" font-size="3.3" font-weight="700" font-family="sans-serif" fill="#f8fafc">PWR</text>' +
+        '<rect x="24.5" y="157.0" width="7.0" height="4.2" rx="0.5" fill="#ff4d4f" stroke="#ffa8a8" stroke-width="0.45"/>' +
+        '<text x="17.5" y="169.1" text-anchor="middle" dominant-baseline="central" font-size="3.3" font-weight="700" font-family="sans-serif" fill="#f8fafc">ACT</text>' +
+        '<rect x="24.5" y="167.0" width="7.0" height="4.2" rx="0.5" fill="#40c057" stroke="#b2f2bb" stroke-width="0.45"/>' +
+        /* Wireless RF matte silver shield can (no logo) */
+        '<rect x="42.0" y="36.5" width="36.5" height="37.0" rx="2.0" fill="#d5dce3" stroke="#7d8894" stroke-width="1.0"/>' +
+        '<rect x="44.2" y="38.7" width="32.1" height="32.6" rx="1.0" fill="#e2e8ee" stroke="#94a3b8" stroke-width="0.5"/>' +
+        /* White Raspberry Pi line-art logo */
+        '<g fill="none" stroke="#f8fafc" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round">' +
+          '<path d="M64 87 C61 81 55 81 56 85 C57 88 61 88 64 87 Z"/>' +
+          '<path d="M64 87 C67 81 73 81 72 85 C71 88 67 88 64 87 Z"/>' +
+          '<ellipse cx="64" cy="99.5" rx="9.2" ry="10.2"/>' +
+          '<circle cx="60.5" cy="94.5" r="2.6"/>' +
+          '<circle cx="67.5" cy="94.5" r="2.6"/>' +
+          '<circle cx="64" cy="99.2" r="2.7"/>' +
+          '<circle cx="58.6" cy="100.6" r="2.4"/>' +
+          '<circle cx="69.4" cy="100.6" r="2.4"/>' +
+          '<circle cx="64" cy="105.0" r="2.6"/>' +
+        '</g>' +
+        /* RUN / GLOBAL_EN 3-pin pad box (J2) */
+        '<rect x="42.0" y="114.5" width="8.0" height="22.0" rx="0.8" fill="none" stroke="#f8fafc" stroke-width="0.6"/>' +
+        '<circle cx="46.0" cy="119.0" r="2.2" fill="#d4af37" stroke="#f8fafc" stroke-width="0.35"/><circle cx="46.0" cy="119.0" r="0.9" fill="#184a26"/>' +
+        '<circle cx="46.0" cy="125.5" r="2.2" fill="#d4af37" stroke="#f8fafc" stroke-width="0.35"/><circle cx="46.0" cy="125.5" r="0.9" fill="#184a26"/>' +
+        '<circle cx="46.0" cy="132.0" r="2.2" fill="#d4af37" stroke="#f8fafc" stroke-width="0.35"/><circle cx="46.0" cy="132.0" r="0.9" fill="#184a26"/>' +
+        '<text x="52.5" y="119.5" text-anchor="start" dominant-baseline="central" font-size="3.4" font-weight="700" font-family="sans-serif" fill="#f8fafc">RUN</text>' +
+        '<text x="52.5" y="131.5" text-anchor="start" dominant-baseline="central" font-size="3.4" font-weight="700" font-family="sans-serif" fill="#f8fafc">GLOBAL_EN</text>' +
+        /* Main SoC (Broadcom BCM2711) silver metal heatspreader */
+        '<rect x="89.0" y="54.0" width="50.0" height="50.0" rx="2.0" fill="#2d343e" stroke="#16191e" stroke-width="0.9"/>' +
+        '<rect x="92.0" y="57.0" width="44.0" height="44.0" rx="3.0" fill="#cfd6dd" stroke="#7d8894" stroke-width="0.9"/>' +
+        '<rect x="94.5" y="59.5" width="39.0" height="39.0" rx="2.0" fill="#dce2e8" stroke="#adb5bd" stroke-width="0.45"/>' +
+        '<text x="114.0" y="75.5" text-anchor="middle" dominant-baseline="central" font-size="4.4" font-weight="700" font-family="sans-serif" fill="#5c6670" opacity="0.8">BROADCOM</text>' +
+        '<text x="114.0" y="83.5" text-anchor="middle" dominant-baseline="central" font-size="5.2" font-weight="800" font-family="monospace" fill="#495057" opacity="0.85">BCM2711</text>' +
+        /* LPDDR4 RAM chip */
+        '<rect x="145.0" y="58.0" width="31.5" height="47.0" rx="1.6" fill="#1d2127" stroke="#343a40" stroke-width="0.8"/>' +
+        '<circle cx="149.2" cy="62.2" r="1.1" fill="#6c757d"/>' +
+        '<text x="160.75" y="81.5" text-anchor="middle" dominant-baseline="central" font-size="4.2" font-weight="700" font-family="monospace" fill="#6c757d" opacity="0.85">LPDDR4</text>' +
+        /* Auxiliary QFN ICs: PMIC + 2R2 inductor, GbE PHY, VIA VL805 */
+        '<rect x="40.5" y="141.0" width="17.5" height="17.5" rx="1.0" fill="#1d2127" stroke="#495057" stroke-width="0.7"/>' +
+        '<rect x="61.0" y="142.5" width="12.5" height="12.5" rx="1.2" fill="#3a4048" stroke="#adb5bd" stroke-width="0.7"/>' +
+        '<text x="67.25" y="148.75" text-anchor="middle" dominant-baseline="central" font-size="3.6" font-weight="700" font-family="monospace" fill="#ced4da">2R2</text>' +
+        '<rect x="185.0" y="52.0" width="20.0" height="20.0" rx="1.0" fill="#1d2127" stroke="#495057" stroke-width="0.7"/>' +
+        '<rect x="184.0" y="92.0" width="26.0" height="26.0" rx="1.2" fill="#1d2127" stroke="#495057" stroke-width="0.75"/>' +
+        '<text x="197.0" y="105.0" text-anchor="middle" dominant-baseline="central" font-size="4.8" font-weight="700" font-family="sans-serif" fill="#868e96" opacity="0.85">VIA</text>' +
+        /* Center-bottom silkscreen marks */
+        '<text x="116.0" y="118.5" text-anchor="middle" dominant-baseline="central" font-size="5.0" font-weight="800" font-family="sans-serif" fill="#f8fafc" letter-spacing="0.4">HDMI</text>' +
+        '<text x="101.0" y="131.5" text-anchor="middle" dominant-baseline="central" font-size="5.4" font-weight="800" font-family="sans-serif" fill="#f8fafc">FC</text>' +
+        '<text x="131.0" y="131.5" text-anchor="middle" dominant-baseline="central" font-size="5.4" font-weight="800" font-family="sans-serif" fill="#f8fafc">CE</text>' +
+        '<text x="116.0" y="144.0" text-anchor="middle" dominant-baseline="central" font-size="4.4" font-weight="600" font-family="sans-serif" fill="#e9f5ec">Made in the UK</text>' +
+        /* Bottom edge ports: USB-C, micro-HDMI 0, micro-HDMI 1, CSI CAMERA, 3.5mm A/V */
+        '<text x="51.0" y="170.5" text-anchor="middle" dominant-baseline="central" font-size="4.2" font-weight="700" font-family="sans-serif" fill="#f8fafc">POWER IN</text>' +
+        '<rect x="36.0" y="176.5" width="30.0" height="24.0" rx="2.0" fill="#d5dce3" stroke="#64748b" stroke-width="1.0"/>' +
+        '<rect x="38.5" y="195.8" width="25.0" height="3.2" fill="#94a3b8" opacity="0.7"/>' +
+        '<text x="96.75" y="174.0" text-anchor="middle" dominant-baseline="central" font-size="4.2" font-weight="700" font-family="sans-serif" fill="#f8fafc">HDMI0</text>' +
+        '<rect x="85.0" y="180.0" width="23.5" height="20.5" rx="1.6" fill="#d5dce3" stroke="#64748b" stroke-width="0.9"/>' +
+        '<text x="139.75" y="174.0" text-anchor="middle" dominant-baseline="central" font-size="4.2" font-weight="700" font-family="sans-serif" fill="#f8fafc">HDMI1</text>' +
+        '<rect x="128.0" y="180.0" width="23.5" height="20.5" rx="1.6" fill="#d5dce3" stroke="#64748b" stroke-width="0.9"/>' +
+        /* Vertical CAMERA 15-pin MIPI CSI connector */
+        '<text x="165.0" y="115.5" text-anchor="middle" dominant-baseline="central" font-size="4.2" font-weight="700" font-family="sans-serif" fill="#f8fafc">CAMERA</text>' +
+        '<rect x="157.5" y="122.0" width="15.0" height="54.0" rx="1.0" fill="#1c2026" stroke="#0d1014" stroke-width="0.8"/>' +
+        '<rect x="166.3" y="124.0" width="6.2" height="50.0" rx="0.6" fill="#f1f5f9" stroke="#adb5bd" stroke-width="0.5"/>' +
+        /* 3.5mm A/V jack */
+        '<text x="192.5" y="154.5" text-anchor="middle" dominant-baseline="central" font-size="4.2" font-weight="700" font-family="sans-serif" fill="#f8fafc">A/V</text>' +
+        '<rect x="181.5" y="160.5" width="22.0" height="35.9" rx="1.2" fill="#1d2127" stroke="#0d1014" stroke-width="0.9"/>' +
+        '<rect x="186.0" y="196.4" width="13.0" height="8.1" rx="2.0" fill="#2b303a" stroke="#0d1014" stroke-width="0.8"/>' +
+        /* Right edge metal port blocks: GbE RJ45, Dual USB 3.0, Dual USB 2.0 */
+        '<rect x="227.5" y="15.5" width="80.0" height="55.5" rx="2.0" fill="#cfd6dd" stroke="#64748b" stroke-width="1.2"/>' +
+        '<rect x="230.0" y="18.0" width="75.0" height="50.5" rx="1.2" fill="#dde3ea" stroke="#94a3b8" stroke-width="0.5"/>' +
+        '<text x="267.5" y="39.0" text-anchor="middle" dominant-baseline="central" font-size="5.6" font-weight="700" font-family="sans-serif" fill="#64748b" opacity="0.8">Trxcom</text>' +
+        '<text x="267.5" y="47.0" text-anchor="middle" dominant-baseline="central" font-size="4.1" font-weight="600" font-family="monospace" fill="#64748b" opacity="0.75">TRJG0926HENL</text>' +
+        '<rect x="299.0" y="19.0" width="5.5" height="6.0" rx="0.6" fill="#40c057" opacity="0.85"/>' +
+        '<rect x="299.0" y="61.5" width="5.5" height="6.0" rx="0.6" fill="#fab005" opacity="0.85"/>' +
+        /* Dual USB 3.0 stack with blue accent strip */
+        '<text x="222.5" y="105.0" text-anchor="middle" dominant-baseline="central" font-size="4.2" font-weight="700" font-family="sans-serif" fill="#f8fafc">USB3</text>' +
+        '<rect x="235.5" y="82.0" width="72.0" height="46.0" rx="2.0" fill="#cfd6dd" stroke="#64748b" stroke-width="1.2"/>' +
+        '<rect x="238.0" y="84.5" width="65.0" height="41.0" rx="1.2" fill="#dde3ea" stroke="#94a3b8" stroke-width="0.5"/>' +
+        '<rect x="301.8" y="84.0" width="4.5" height="42.0" rx="0.8" fill="#1971c2"/>' +
+        /* Dual USB 2.0 stack with black accent strip */
+        '<rect x="235.5" y="139.0" width="72.0" height="46.0" rx="2.0" fill="#cfd6dd" stroke="#64748b" stroke-width="1.2"/>' +
+        '<rect x="238.0" y="141.5" width="65.0" height="41.0" rx="1.2" fill="#dde3ea" stroke="#94a3b8" stroke-width="0.5"/>' +
+        '<text x="268.0" y="162.0" text-anchor="middle" dominant-baseline="central" font-size="5.6" font-weight="700" font-family="sans-serif" fill="#64748b" opacity="0.75">EDAC</text>' +
+        '<rect x="301.8" y="141.0" width="4.5" height="42.0" rx="0.8" fill="#212529"/>';
+
+      var infoRegions = [
+        { id: 'usbc_power',    label: 'POWER IN (USB-C)',    x: 36.0,  y: 176.5, w: 30.0, h: 24.0, tooltip: 'USB-C 5V 3A 전원 입력 (참고 포트 · 배선 검사 제외)' },
+        { id: 'hdmi0',         label: 'HDMI0',               x: 85.0,  y: 180.0, w: 23.5, h: 20.5, tooltip: 'micro-HDMI 0 디스플레이 출력 (최대 4K60, 참고 포트 · 배선 검사 제외)' },
+        { id: 'hdmi1',         label: 'HDMI1',               x: 128.0, y: 180.0, w: 23.5, h: 20.5, tooltip: 'micro-HDMI 1 디스플레이 출력 (최대 4K, 참고 포트 · 배선 검사 제외)' },
+        { id: 'av_jack',       label: '3.5mm A/V 잭',        x: 181.5, y: 160.5, w: 22.0, h: 44.0, tooltip: '3.5mm 스테레오 오디오·컴포지트 비디오 출력 (참고 포트 · 배선 검사 제외)' },
+        { id: 'display_dsi',   label: 'DISPLAY (DSI)',       x: 15.5,  y: 70.0,  w: 15.0, h: 56.0, tooltip: '15핀 MIPI DSI 디스플레이 리본 커넥터 (참고 포트 · 배선 검사 제외)' },
+        { id: 'poe_hdr',       label: 'PoE (2×2)',           x: 208.5, y: 28.5,  w: 15.6, h: 15.6, tooltip: 'Power over Ethernet HAT 전용 4핀 헤더 (참고 포트 · 배선 검사 제외)' },
+        { id: 'ethernet_rj45', label: 'Gigabit Ethernet',    x: 227.5, y: 15.5,  w: 80.0, h: 55.5, tooltip: '기가비트 유선 이더넷 RJ45 포트 (참고 포트 · 배선 검사 제외)' },
+        { id: 'usb2_port',     label: 'Dual USB 2.0',        x: 235.5, y: 139.0, w: 72.0, h: 46.0, tooltip: 'USB 2.0 호스트 포트 2개 (참고 포트 · 배선 검사 제외)' },
+        { id: 'microsd_slot',  label: 'MicroSD 슬롯 (하단)', x: 2.5,   y: 83.0,  w: 9.0,  h: 32.0, tooltip: '기판 뒷면 OS MicroSD 카드 슬롯 (참고 · 배선 검사 제외)' }
+      ];
+
+      return {
+        kind: 'rpi4',
+        name: 'Raspberry Pi 4 Model B (4GB)',
+        shortName: 'RPi 4',
+        category: 'control',
+        badge: 'GPIO 3.3V · 40핀',
+        w: 312,
+        h: 210,
+        pins: pins,
+        infoRegions: infoRegions,
+        svg: function () { return rpiSvgCache; }
+      };
+    })(),
     mosfet_hw532: {
       kind: 'mosfet_hw532', name: 'MOSFET HW-532', shortName: 'HW-532', category: 'control', badge: 'AOD4184',
       w: 132, h: 90,

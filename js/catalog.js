@@ -488,13 +488,22 @@
         memo: '실측 Arduino Uno R3 (기판 6.9×5.4cm, 암 헤더 높이 0.8cm, USB 돌출 0.6cm)'
       },
       {
+        kind: 'sensor_shield_v5',
+        name: 'Sensor Shield V5.0',
+        sx: 5.7, sy: 2.06, sz: 5.7,
+        color: '#143A82',
+        pin: 'Uno 적층 쉴드',
+        category: 'control',
+        memo: '아두이노 우노용 Sensor Shield V5.0 (기판 5.4/5.7×5.7cm, G·V·S 헤더, 외부 5V 터미널, 하부 스태킹 핀)'
+      },
+      {
         kind: 'rpi4',
-        name: 'Raspberry Pi 4 (4GB)',
-        sx: 8.5, sy: 1.7, sz: 5.6,
-        color: '#2b8a3e',
+        name: 'Raspberry Pi 4 Model B (4GB)',
+        sx: 8.5, sy: 1.95, sz: 5.6,
+        color: '#267339',
         pin: 'USB-C 5V3A',
         category: 'control',
-        memo: '중앙 관제 서버·판단 로직·웹 대시보드'
+        memo: 'Raspberry Pi 4 Model B (85×56mm, 40핀 GPIO 3.3V, 듀얼 micro-HDMI, USB 3.0/GbE, 하부 microSD)'
       },
       {
         kind: 'mosfet_hw532',
