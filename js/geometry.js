@@ -583,27 +583,29 @@
     ctx.font = '800 34px "Segoe UI", Arial, sans-serif';
     ctx.fillText('UNO', ux, uy + 2);
 
-    // White divider lines near headers
-    ctx.lineWidth = 3;
+    // White divider line below DIGITAL (PWM~), matching Photo 0
+    ctx.lineWidth = 3.5;
     ctx.beginPath();
-    ctx.moveTo(toX(-1.45), toY(-1.72));
-    ctx.lineTo(toX(2.90), toY(-1.72));
+    ctx.moveTo(toX(-0.56), toY(-1.60));
+    ctx.lineTo(toX(3.08), toY(-1.60));
     ctx.stroke();
 
-    // DIGITAL(PWM~) label
-    ctx.font = 'bold 17px monospace';
+    // DIGITAL (PWM~) label
+    ctx.font = 'bold 18px "Segoe UI", Arial, sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('DIGITAL(PWM~)', toX(1.55), toY(-1.60));
+    ctx.textBaseline = 'middle';
+    ctx.fillText('DIGITAL (PWM~)', toX(1.38), toY(-1.76));
 
-    // Rotated top header pin labels (10-pin + 8-pin)
-    var topLeftLabels = ['SCL', 'SDA', 'AREF', 'GND', '13', '12', '~11', '~10', '~9', '8'];
-    ctx.font = 'bold 16px monospace';
-    ctx.textAlign = 'left';
+    // Rotated top header pin labels (10-pin + 8-pin); SCL/SDA left blank on top silkscreen like Photo 0
+    var topLeftLabels = ['', '', 'AREF', 'GND', '13', '12', '~11', '~10', '~9', '8'];
+    ctx.font = 'bold 17px monospace';
+    ctx.textAlign = 'right';
     ctx.textBaseline = 'middle';
     topLeftLabels.forEach(function (lbl, idx) {
+      if (!lbl) return;
       var px = -0.33 - (9 * 0.254) / 2 + idx * 0.254;
       ctx.save();
-      ctx.translate(toX(px), toY(-1.82));
+      ctx.translate(toX(px), toY(-2.21));
       ctx.rotate(-Math.PI / 2);
       ctx.fillText(lbl, 0, 0);
       ctx.restore();
@@ -612,43 +614,45 @@
     topRightLabels.forEach(function (lbl, idx) {
       var px = 2.105 - (7 * 0.254) / 2 + idx * 0.254;
       ctx.save();
-      ctx.translate(toX(px), toY(-1.82));
+      ctx.translate(toX(px), toY(-2.21));
       ctx.rotate(-Math.PI / 2);
       ctx.fillText(lbl, 0, 0);
       ctx.restore();
     });
 
-    // POWER & ANALOG IN labels
+    // POWER & ANALOG IN labels with horizontal lines above, matching Photo 1
     ctx.textAlign = 'center';
-    ctx.font = 'bold 16px monospace';
-    ctx.fillText('POWER', toX(0.45), toY(1.69));
-    ctx.fillText('ANALOG IN', toX(2.36), toY(1.69));
-    ctx.lineWidth = 2.5;
+    ctx.textBaseline = 'middle';
+    ctx.font = 'bold 16px "Segoe UI", Arial, sans-serif';
+    ctx.fillText('POWER', toX(0.72), toY(1.94));
+    ctx.fillText('ANALOG IN', toX(2.36), toY(1.94));
+    ctx.lineWidth = 3.0;
     ctx.beginPath();
-    ctx.moveTo(toX(-0.62), toY(1.78));
-    ctx.lineTo(toX(1.25), toY(1.78));
-    ctx.moveTo(toX(1.68), toY(1.78));
-    ctx.lineTo(toX(3.02), toY(1.78));
+    ctx.moveTo(toX(0.10), toY(1.83));
+    ctx.lineTo(toX(1.33), toY(1.83));
+    ctx.moveTo(toX(1.64), toY(1.83));
+    ctx.lineTo(toX(3.10), toY(1.83));
     ctx.stroke();
 
     var pwrLabels = ['', 'IOREF', 'RESET', '3.3V', '5V', 'GND', 'GND', 'Vin'];
-    ctx.font = 'bold 14px monospace';
-    ctx.textAlign = 'right';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
     pwrLabels.forEach(function (lbl, idx) {
       if (!lbl) return;
       var px = 0.33 - (7 * 0.254) / 2 + idx * 0.254;
+      ctx.font = (lbl === 'IOREF' || lbl === 'RESET') ? 'bold 13px monospace' : 'bold 14px monospace';
       ctx.save();
-      ctx.translate(toX(px), toY(1.86));
+      ctx.translate(toX(px), toY(2.25));
       ctx.rotate(-Math.PI / 2);
       ctx.fillText(lbl, 0, 0);
       ctx.restore();
     });
     var analogLabels = ['A0', 'A1', 'A2', 'A3', 'A4', 'A5'];
-    ctx.font = 'bold 15px monospace';
+    ctx.font = 'bold 14px monospace';
     analogLabels.forEach(function (lbl, idx) {
       var px = 2.362 - (5 * 0.254) / 2 + idx * 0.254;
       ctx.save();
-      ctx.translate(toX(px), toY(1.86));
+      ctx.translate(toX(px), toY(2.25));
       ctx.rotate(-Math.PI / 2);
       ctx.fillText(lbl, 0, 0);
       ctx.restore();
@@ -1085,29 +1089,108 @@
     rstBtn.position.set(-2.88, yTop + 0.28, -2.28);
     unoRoot.add(rstBtn);
 
-    // 5. Four Black Female Pin Headers — EXACT 0.80 cm height above yTop
+    // 5. Four Black Female Pin Headers — EXACT 0.80 cm height above yTop, recessed & beveled sockets
     function addFemaleHeader(pinCount, xCenter, zCenter) {
       var pitch = 0.254;
-      var len = pinCount * pitch;
       var depth = 0.254;
-      var hdr = boxMesh(len, hdrH, depth, '#171a1f', mOpts({ roughness: 0.52 }), clippingPlanes);
-      hdr.position.set(xCenter, yTop + hdrH / 2, zCenter);
-      unoRoot.add(hdr);
+      var len = pinCount * pitch;
+      var halfL = len / 2;
+      var halfD = depth / 2;
+      var ho = 0.104;
+      var hi = 0.048;
+      var bevelH = 0.068;
+      var cavityDepth = 0.24;
+      var yBev = hdrH - bevelH;
+      var yHoleBot = hdrH - cavityDepth;
 
-      var holeMat = makeStandardMat('#07090b', mOpts({ roughness: 0.92 }), clippingPlanes);
-      var ribMat = makeStandardMat('#252a32', mOpts({ roughness: 0.55 }), clippingPlanes);
-      var holeGeo = new THREE.BoxGeometry(0.12, 0.012, 0.12);
-      var ribGeo = new THREE.BoxGeometry(0.025, 0.014, depth * 0.94);
+      function pushQuad(arr, p0, p1, p2, p3) {
+        arr.push(
+          p0[0], p0[1], p0[2], p1[0], p1[1], p1[2], p2[0], p2[1], p2[2],
+          p0[0], p0[1], p0[2], p2[0], p2[1], p2[2], p3[0], p3[1], p3[2]
+        );
+      }
+
+      var grpHousing = [];
+      var grpBevel = [];
+      var grpBore = [];
+
+      // Outer housing walls (front +Z, back -Z, left -X, right +X, bottom -Y)
+      pushQuad(grpHousing, [-halfL, hdrH,  halfD], [-halfL, 0,  halfD], [ halfL, 0,  halfD], [ halfL, hdrH,  halfD]);
+      pushQuad(grpHousing, [ halfL, hdrH, -halfD], [ halfL, 0, -halfD], [-halfL, 0, -halfD], [-halfL, hdrH, -halfD]);
+      pushQuad(grpHousing, [-halfL, hdrH, -halfD], [-halfL, 0, -halfD], [-halfL, 0,  halfD], [-halfL, hdrH,  halfD]);
+      pushQuad(grpHousing, [ halfL, hdrH,  halfD], [ halfL, 0,  halfD], [ halfL, 0, -halfD], [ halfL, hdrH, -halfD]);
+      pushQuad(grpHousing, [-halfL, 0, -halfD], [ halfL, 0, -halfD], [ halfL, 0,  halfD], [-halfL, 0,  halfD]);
 
       for (var k = 0; k < pinCount; k++) {
-        var px = xCenter - ((pinCount - 1) * pitch) / 2 + k * pitch;
-        var sq = new THREE.Mesh(holeGeo, holeMat);
-        sq.position.set(px, yTop + hdrH + 0.002, zCenter);
-        unoRoot.add(sq);
-        if (k < pinCount - 1) {
-          var rib = new THREE.Mesh(ribGeo, ribMat);
-          rib.position.set(px + pitch / 2, yTop + hdrH + 0.002, zCenter);
-          unoRoot.add(rib);
+        var px = -((pinCount - 1) * pitch) / 2 + k * pitch;
+        var cellMinX = px - pitch / 2;
+        var cellMaxX = px + pitch / 2;
+
+        // Per-pin flat top rim (4 strips around [-ho, +ho] x [-ho, +ho], normal +Y)
+        pushQuad(grpHousing, [cellMinX, hdrH, -halfD], [cellMinX, hdrH, -ho],    [cellMaxX, hdrH, -ho],    [cellMaxX, hdrH, -halfD]);
+        pushQuad(grpHousing, [cellMinX, hdrH,  ho],    [cellMinX, hdrH,  halfD], [cellMaxX, hdrH,  halfD], [cellMaxX, hdrH,  ho]);
+        pushQuad(grpHousing, [cellMinX, hdrH, -ho],    [cellMinX, hdrH,  ho],    [px - ho,  hdrH,  ho],    [px - ho,  hdrH, -ho]);
+        pushQuad(grpHousing, [px + ho,  hdrH, -ho],    [px + ho,  hdrH,  ho],    [cellMaxX, hdrH,  ho],    [cellMaxX, hdrH, -ho]);
+
+        // 4 angled inward bevel funnel walls (sloping hdrH -> yBev)
+        pushQuad(grpBevel, [px - ho, hdrH, -ho], [px - hi, yBev, -hi], [px + hi, yBev, -hi], [px + ho, hdrH, -ho]); // north (+Y,+Z)
+        pushQuad(grpBevel, [px + ho, hdrH,  ho], [px + hi, yBev,  hi], [px - hi, yBev,  hi], [px - ho, hdrH,  ho]); // south (+Y,-Z)
+        pushQuad(grpBevel, [px - ho, hdrH,  ho], [px - hi, yBev,  hi], [px - hi, yBev, -hi], [px - ho, hdrH, -ho]); // west (+X,+Y)
+        pushQuad(grpBevel, [px + ho, hdrH, -ho], [px + hi, yBev, -hi], [px + hi, yBev,  hi], [px + ho, hdrH,  ho]); // east (-X,+Y)
+
+        // Deep inner square bore walls (yBev -> yHoleBot) + bore floor (+Y)
+        pushQuad(grpBore, [px - hi, yBev, -hi], [px - hi, yHoleBot, -hi], [px + hi, yHoleBot, -hi], [px + hi, yBev, -hi]);
+        pushQuad(grpBore, [px + hi, yBev,  hi], [px + hi, yHoleBot,  hi], [px - hi, yHoleBot,  hi], [px - hi, yBev,  hi]);
+        pushQuad(grpBore, [px - hi, yBev,  hi], [px - hi, yHoleBot,  hi], [px - hi, yHoleBot, -hi], [px - hi, yBev, -hi]);
+        pushQuad(grpBore, [px + hi, yBev, -hi], [px + hi, yHoleBot, -hi], [px + hi, yHoleBot,  hi], [px + hi, yBev,  hi]);
+        pushQuad(grpBore, [px - hi, yHoleBot, -hi], [px - hi, yHoleBot,  hi], [px + hi, yHoleBot,  hi], [px + hi, yHoleBot, -hi]);
+      }
+
+      var c0 = grpHousing.length / 3;
+      var c1 = grpBevel.length / 3;
+      var c2 = grpBore.length / 3;
+      var positions = new Float32Array(grpHousing.length + grpBevel.length + grpBore.length);
+      positions.set(grpHousing, 0);
+      positions.set(grpBevel, grpHousing.length);
+      positions.set(grpBore, grpHousing.length + grpBevel.length);
+
+      var hdrGeo = new THREE.BufferGeometry();
+      hdrGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+      hdrGeo.addGroup(0, c0, 0);
+      hdrGeo.addGroup(c0, c1, 1);
+      hdrGeo.addGroup(c0 + c1, c2, 2);
+      hdrGeo.computeVertexNormals();
+
+      var hdrMats = [
+        makeStandardMat('#23272d', mOpts({ roughness: 0.58, metalness: 0.06 }), clippingPlanes),
+        makeStandardMat('#484e57', mOpts({ roughness: 0.30, metalness: 0.16 }), clippingPlanes),
+        makeStandardMat('#07080a', mOpts({ roughness: 0.96, metalness: 0.0 }), clippingPlanes)
+      ];
+      var hdrMesh = new THREE.Mesh(hdrGeo, hdrMats);
+      hdrMesh.position.set(xCenter, yTop, zCenter);
+      hdrMesh.castShadow = !isTrans;
+      hdrMesh.receiveShadow = true;
+      unoRoot.add(hdrMesh);
+
+      // Internal metallic spring-contact leaves + subtle molding seam lines between pins
+      var contactMat = makeStandardMat('#9aa3ad', mOpts({ metalness: 0.88, roughness: 0.22 }), clippingPlanes);
+      var contactGeo = new THREE.BoxGeometry(0.012, 0.07, 0.05);
+      var seamMat = makeStandardMat('#14171b', mOpts({ roughness: 0.72 }), clippingPlanes);
+      var seamGeo = new THREE.BoxGeometry(0.014, hdrH - 0.04, 0.006);
+
+      for (var m = 0; m < pinCount; m++) {
+        var mpx = xCenter - ((pinCount - 1) * pitch) / 2 + m * pitch;
+        [-1, 1].forEach(function (side) {
+          var leaf = new THREE.Mesh(contactGeo, contactMat);
+          leaf.position.set(mpx + side * (hi - 0.008), yTop + yHoleBot + 0.045, zCenter);
+          unoRoot.add(leaf);
+        });
+        if (m < pinCount - 1) {
+          [-1, 1].forEach(function (face) {
+            var seam = new THREE.Mesh(seamGeo, seamMat);
+            seam.position.set(mpx + pitch / 2, yTop + hdrH / 2, zCenter + face * (halfD + 0.002));
+            unoRoot.add(seam);
+          });
         }
       }
     }

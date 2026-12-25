@@ -98,99 +98,248 @@
           '<circle cx="216" cy="116" r="3" fill="#ffd43b"/>';
       }
     },
-    arduino_uno: {
-      kind: 'arduino_uno', name: 'Arduino Uno R3', shortName: 'Uno R3', category: 'control', badge: '5V · 14 IO',
-      w: 220, h: 152,
-      pins: [
-        { id:'D3',  label:'D3',  x:72,  y:12, role:'pwm', voltage:'5V', protocol:'PWM', side:'top' },
-        { id:'D5',  label:'D5',  x:94,  y:12, role:'pwm', voltage:'5V', protocol:'PWM', side:'top' },
-        { id:'D6',  label:'D6',  x:116, y:12, role:'pwm', voltage:'5V', protocol:'PWM', side:'top' },
-        { id:'D9',  label:'D9',  x:138, y:12, role:'pwm', voltage:'5V', protocol:'PWM', side:'top' },
-        { id:'D10', label:'D10', x:160, y:12, role:'pwm', voltage:'5V', protocol:'PWM', side:'top' },
-        { id:'D11', label:'D11', x:182, y:12, role:'pwm', voltage:'5V', protocol:'PWM', side:'top' },
-        { id:'3V3', label:'3V3', x:46,  y:140, role:'power_3v3', voltage:'3.3V', protocol:'전원 출력', side:'bottom' },
-        { id:'5V',  label:'5V',  x:68,  y:140, role:'power_5v',  voltage:'5V',   protocol:'전원 출력', side:'bottom' },
-        { id:'GND_1',label:'GND',x:90,  y:140, role:'gnd', voltage:'0V', protocol:'접지', side:'bottom' },
-        { id:'GND_2',label:'GND2',x:112,y:140, role:'gnd', voltage:'0V', protocol:'접지', side:'bottom' },
-        { id:'VIN', label:'VIN', x:134, y:140, role:'power_12v', voltage:'7~12V', protocol:'외부 전원', side:'bottom' },
-        { id:'A0',  label:'A0',  x:156, y:140, role:'analog', voltage:'5V', protocol:'ADC0', side:'bottom' },
-        { id:'A1',  label:'A1',  x:174, y:140, role:'analog', voltage:'5V', protocol:'ADC1', side:'bottom' },
-        { id:'A4(SDA)',label:'SDA',x:192,y:140,role:'i2c_sda', voltage:'5V', protocol:'I2C SDA', side:'bottom' },
-        { id:'A5(SCL)',label:'SCL',x:208,y:140,role:'i2c_scl', voltage:'5V', protocol:'I2C SCL', side:'bottom' }
-      ],
-      svg: function () {
+    arduino_uno: (function () {
+      var S = 34;
+      var CX = 141.3;
+      var CY = 96;
+      var PITCH = 0.254;
+      var PITCH_PX = PITCH * S;
+      var toX = function (bx) { return +(CX + bx * S).toFixed(2); };
+      var toY = function (bz) { return +(CY + bz * S).toFixed(2); };
+
+      function makeHeaderPins(specs, xCenter, bz, side) {
+        var n = specs.length;
+        return specs.map(function (sp, idx) {
+          var bx = xCenter - ((n - 1) * PITCH) / 2 + idx * PITCH;
+          return {
+            id: sp[0],
+            label: sp[1],
+            x: toX(bx),
+            y: toY(bz),
+            role: sp[2],
+            voltage: sp[3],
+            protocol: sp[4],
+            side: side,
+            socket: true
+          };
+        });
+      }
+
+      var topLeftPins = makeHeaderPins([
+        ['SCL',     'SCL',  'i2c_scl',  '5V',   'I2C SCL (상단)'],
+        ['SDA',     'SDA',  'i2c_sda',  '5V',   'I2C SDA (상단)'],
+        ['AREF',    'AREF', 'analog',   '0~5V', '아날로그 기준 전압'],
+        ['GND_TOP', 'GND',  'gnd',      '0V',   '접지'],
+        ['D13',     'D13',  'digital',  '5V',   'SCK / 내장 LED'],
+        ['D12',     'D12',  'digital',  '5V',   'MISO / GPIO'],
+        ['D11',     '~D11', 'pwm',      '5V',   'PWM / MOSI'],
+        ['D10',     '~D10', 'pwm',      '5V',   'PWM / SS'],
+        ['D9',      '~D9',  'pwm',      '5V',   'PWM'],
+        ['D8',      'D8',   'digital',  '5V',   'GPIO']
+      ], -0.33, -2.42, 'top');
+
+      var topRightPins = makeHeaderPins([
+        ['D7', 'D7',   'digital', '5V', 'GPIO'],
+        ['D6', '~D6',  'pwm',     '5V', 'PWM'],
+        ['D5', '~D5',  'pwm',     '5V', 'PWM'],
+        ['D4', 'D4',   'digital', '5V', 'GPIO'],
+        ['D3', '~D3',  'pwm',     '5V', 'PWM / INT1'],
+        ['D2', 'D2',   'digital', '5V', 'GPIO / INT0'],
+        ['D1', 'TX→1', 'uart_tx', '5V', 'UART TX'],
+        ['D0', 'RX←0', 'uart_rx', '5V', 'UART RX']
+      ], 2.105, -2.42, 'top');
+
+      var botLeftPins = makeHeaderPins([
+        ['NC',    'NC',    'digital',   '0V',    '미연결 (예비 핀)'],
+        ['IOREF', 'IOREF', 'power_5v',  '5V',    'IO 기준 전압'],
+        ['RESET', 'RESET', 'digital',   '5V',    '리셋 (Active Low)'],
+        ['3V3',   '3.3V',  'power_3v3', '3.3V',  '전원 출력'],
+        ['5V',    '5V',    'power_5v',  '5V',    '전원 출력'],
+        ['GND_1', 'GND',   'gnd',       '0V',    '접지'],
+        ['GND_2', 'GND',   'gnd',       '0V',    '접지'],
+        ['VIN',   'Vin',   'power_12v', '7~12V', '외부 전원 입력']
+      ], 0.33, 2.42, 'bottom');
+
+      var botRightPins = makeHeaderPins([
+        ['A0',      'A0', 'analog',  '0~5V', 'ADC0'],
+        ['A1',      'A1', 'analog',  '0~5V', 'ADC1'],
+        ['A2',      'A2', 'analog',  '0~5V', 'ADC2'],
+        ['A3',      'A3', 'analog',  '0~5V', 'ADC3'],
+        ['A4(SDA)', 'A4', 'i2c_sda', '5V',   'ADC4 / I2C SDA'],
+        ['A5(SCL)', 'A5', 'i2c_scl', '5V',   'ADC5 / I2C SCL']
+      ], 2.362, 2.42, 'bottom');
+
+      function renderFemaleHeaderSvg(pinPositions, yCenter) {
+        var firstX = pinPositions[0].x;
+        var lastX = pinPositions[pinPositions.length - 1].x;
+        var hx = +(firstX - PITCH_PX / 2 - 0.8).toFixed(2);
+        var hw = +(lastX - firstX + PITCH_PX + 1.6).toFixed(2);
+        var hh = 10.4;
+        var hy = +(yCenter - hh / 2).toFixed(2);
+        var ho = 3.6;
+        var hi = 1.65;
+
+        var out = '<rect x="' + hx + '" y="' + hy + '" width="' + hw + '" height="' + hh + '" rx="1.6" fill="#2b2e31" stroke="#181a1c" stroke-width="0.7"/>';
+        pinPositions.forEach(function (p) {
+          var cx = p.x;
+          var cy = yCenter;
+          var ox0 = +(cx - ho).toFixed(2), ox1 = +(cx + ho).toFixed(2);
+          var oy0 = +(cy - ho).toFixed(2), oy1 = +(cy + ho).toFixed(2);
+          var ix0 = +(cx - hi).toFixed(2), ix1 = +(cx + hi).toFixed(2);
+          var iy0 = +(cy - hi).toFixed(2), iy1 = +(cy + hi).toFixed(2);
+          out +=
+            /* 4 beveled trapezoid faces matching Tinkercad / attached photo shading */
+            '<polygon points="' + ox0 + ',' + oy0 + ' ' + ox1 + ',' + oy0 + ' ' + ix1 + ',' + iy0 + ' ' + ix0 + ',' + iy0 + '" fill="#1d1f21"/>' +
+            '<polygon points="' + ox0 + ',' + oy0 + ' ' + ix0 + ',' + iy0 + ' ' + ix0 + ',' + iy1 + ' ' + ox0 + ',' + oy1 + '" fill="#34373a"/>' +
+            '<polygon points="' + ox1 + ',' + oy0 + ' ' + ox1 + ',' + oy1 + ' ' + ix1 + ',' + iy1 + ' ' + ix1 + ',' + iy0 + '" fill="#464a4f"/>' +
+            '<polygon points="' + ox0 + ',' + oy1 + ' ' + ix0 + ',' + iy1 + ' ' + ix1 + ',' + iy1 + ' ' + ox1 + ',' + oy1 + '" fill="#686c71"/>' +
+            /* Center deep square socket hole + subtle outer mouth rim */
+            '<rect x="' + ix0 + '" y="' + iy0 + '" width="' + (hi * 2).toFixed(2) + '" height="' + (hi * 2).toFixed(2) + '" fill="#0b0c0e"/>' +
+            '<rect x="' + ox0 + '" y="' + oy0 + '" width="' + (ho * 2).toFixed(2) + '" height="' + (ho * 2).toFixed(2) + '" fill="none" stroke="#16181a" stroke-width="0.35"/>';
+        });
+        return out;
+      }
+
+      function renderVerticalLabels(pins, texts, yAnchor, anchor, fontSize) {
+        var out = '';
+        pins.forEach(function (p, i) {
+          var t = texts[i];
+          if (!t) return;
+          out += '<text x="' + p.x + '" y="' + yAnchor + '" transform="rotate(-90 ' + p.x + ' ' + yAnchor + ')" ' +
+            'text-anchor="' + anchor + '" dominant-baseline="central" font-size="' + fontSize + '" font-weight="700" ' +
+            'font-family="monospace, sans-serif" fill="#f1f5f9">' + t + '</text>';
+        });
+        return out;
+      }
+
+      var unoSvgCache = (function () {
+        var topY = toY(-2.42);
+        var botY = toY(2.42);
+        var topLeftTexts = ['', '', 'AREF', 'GND', '13', '12', '~11', '~10', '~9', '8'];
+        var topRightTexts = ['7', '~6', '~5', '4', '~3', '2', 'TX→1', 'RX←0'];
+        var botLeftTexts = ['', 'IOREF', 'RESET', '3.3V', '5V', 'GND', 'GND', 'Vin'];
+        var botRightTexts = ['A0', 'A1', 'A2', 'A3', 'A4', 'A5'];
+
+        var legPathsTop = '', legPathsBot = '';
+        var dipX = toX(1.15);
+        var dipY = toY(1.10);
+        for (var li = 0; li < 14; li++) {
+          var lx = +(dipX + (-6.5 * PITCH + li * PITCH) * S).toFixed(2);
+          legPathsTop += 'M' + lx + ' ' + (dipY - 14.5).toFixed(2) + ' V' + (dipY - 10.5).toFixed(2) + ' ';
+          legPathsBot += 'M' + lx + ' ' + (dipY + 10.5).toFixed(2) + ' V' + (dipY + 14.5).toFixed(2) + ' ';
+        }
+
         return '' +
           /* Contoured cobalt-blue PCB (6.9x5.4 scaled to SVG, stepped right edge) */
-          '<path d="M16 10 H199 V42 L208 51 V121 L199 130 V142 H16 Z" fill="#0d4c92" stroke="#083366" stroke-width="2" stroke-linejoin="round"/>' +
+          '<path d="M' + toX(-3.45) + ' ' + toY(-2.70) +
+            ' H' + toX(3.20) +
+            ' V' + toY(-1.40) +
+            ' L' + toX(3.45) + ' ' + toY(-1.15) +
+            ' V' + toY(2.05) +
+            ' L' + toX(3.20) + ' ' + toY(2.30) +
+            ' V' + toY(2.70) +
+            ' H' + toX(-3.45) + ' Z" fill="#0d4c92" stroke="#083366" stroke-width="2" stroke-linejoin="round"/>' +
           /* Subtle copper trace hints */
-          '<g fill="none" stroke="#1b6bc4" stroke-width="1" opacity="0.65">' +
-            '<path d="M40 50 H78 L86 58 H115"/><path d="M52 72 H82 L94 64 H158"/>' +
-            '<path d="M62 84 H98 L108 76 H172"/><path d="M120 42 V58 L138 76 H184"/>' +
-            '<path d="M74 118 H90 V98 H120"/>' +
+          '<g fill="none" stroke="#1b6bc4" stroke-width="1.2" opacity="0.6">' +
+            '<path d="M' + toX(-2.2) + ' ' + toY(-1.3) + ' H' + toX(-0.9) + ' L' + toX(-0.5) + ' ' + toY(-0.9) + ' H' + toX(1.4) + '"/>' +
+            '<path d="M' + toX(-2.1) + ' ' + toY(-0.6) + ' H' + toX(-0.8) + ' L' + toX(-0.3) + ' ' + toY(-0.2) + ' H' + toX(1.7) + '"/>' +
+            '<path d="M' + toX(-2.2) + ' ' + toY(0.2) + ' H' + toX(-1.1) + ' L' + toX(-0.5) + ' ' + toY(0.6) + ' H' + toX(2.4) + '"/>' +
+            '<path d="M' + toX(0.1) + ' ' + toY(-2.2) + ' V' + toY(-1.2) + ' L' + toX(0.6) + ' ' + toY(-0.7) + ' H' + toX(2.5) + '"/>' +
+            '<path d="M' + toX(-1.5) + ' ' + toY(1.2) + ' H' + toX(-0.6) + ' V' + toY(0.5) + ' H' + toX(1.1) + '"/>' +
           '</g>' +
           /* 4 silver-rimmed mounting holes */
-          '<circle cx="52" cy="18" r="5" fill="#d8e0e8" stroke="#64748b" stroke-width="0.8"/><circle cx="52" cy="18" r="3" fill="#0f172a" opacity="0.18"/>' +
-          '<circle cx="54" cy="134" r="5" fill="#d8e0e8" stroke="#64748b" stroke-width="0.8"/><circle cx="54" cy="134" r="3" fill="#0f172a" opacity="0.18"/>' +
-          '<circle cx="198" cy="54" r="5" fill="#d8e0e8" stroke="#64748b" stroke-width="0.8"/><circle cx="198" cy="54" r="3" fill="#0f172a" opacity="0.18"/>' +
-          '<circle cx="198" cy="124" r="5" fill="#d8e0e8" stroke="#64748b" stroke-width="0.8"/><circle cx="198" cy="124" r="3" fill="#0f172a" opacity="0.18"/>' +
+          '<circle cx="' + toX(-2.00) + '" cy="' + toY(-2.42) + '" r="6.8" fill="#d8e0e8" stroke="#64748b" stroke-width="0.9"/><circle cx="' + toX(-2.00) + '" cy="' + toY(-2.42) + '" r="4.2" fill="#f1f5f9"/>' +
+          '<circle cx="' + toX(-1.93) + '" cy="' + toY(2.42) + '" r="6.8" fill="#d8e0e8" stroke="#64748b" stroke-width="0.9"/><circle cx="' + toX(-1.93) + '" cy="' + toY(2.42) + '" r="4.2" fill="#f1f5f9"/>' +
+          '<circle cx="' + toX(3.14) + '" cy="' + toY(-0.92) + '" r="6.4" fill="#d8e0e8" stroke="#948f48" stroke-width="1"/><circle cx="' + toX(3.14) + '" cy="' + toY(-0.92) + '" r="4.1" fill="#f1f5f9"/>' +
+          '<circle cx="' + toX(3.14) + '" cy="' + toY(2.15) + '" r="6.4" fill="#d8e0e8" stroke="#948f48" stroke-width="1"/><circle cx="' + toX(3.14) + '" cy="' + toY(2.15) + '" r="4.1" fill="#f1f5f9"/>' +
           /* Protruding silver USB-B port (left upper) */
-          '<rect x="1" y="34" width="42" height="30" rx="2" fill="#d5dce2" stroke="#64748b" stroke-width="1.3"/>' +
-          '<line x1="31" y1="34" x2="31" y2="64" stroke="#7d8894" stroke-width="1.2"/>' +
-          '<rect x="1" y="36" width="6" height="26" fill="#bcc6d0" opacity="0.7"/>' +
+          '<rect x="' + toX(-4.05) + '" y="' + toY(-1.78) + '" width="' + (1.60 * S).toFixed(1) + '" height="' + (1.20 * S).toFixed(1) + '" rx="2.5" fill="#d5dce2" stroke="#64748b" stroke-width="1.3"/>' +
+          '<line x1="' + toX(-2.85) + '" y1="' + toY(-1.78) + '" x2="' + toX(-2.85) + '" y2="' + toY(-0.58) + '" stroke="#7d8894" stroke-width="1.3"/>' +
+          '<rect x="' + toX(-4.05) + '" y="' + toY(-1.70) + '" width="8" height="' + (1.04 * S).toFixed(1) + '" fill="#bcc6d0" opacity="0.7"/>' +
           /* Reset button (silver bezel + terracotta plunger) */
-          '<rect x="24" y="13" width="16" height="16" rx="2" fill="#dce3ea" stroke="#64748b" stroke-width="1"/>' +
-          '<circle cx="32" cy="21" r="4.5" fill="#a84a3b" stroke="#6b291f" stroke-width="0.8"/>' +
+          '<rect x="' + toX(-3.19) + '" y="' + toY(-2.59) + '" width="' + (0.62 * S).toFixed(1) + '" height="' + (0.62 * S).toFixed(1) + '" rx="2" fill="#dce3ea" stroke="#64748b" stroke-width="1"/>' +
+          '<circle cx="' + toX(-2.88) + '" cy="' + toY(-2.28) + '" r="5.6" fill="#a84a3b" stroke="#6b291f" stroke-width="0.9"/>' +
           /* Black DC barrel jack (bottom left) */
-          '<rect x="9" y="110" width="38" height="24" rx="2" fill="#1b1f24" stroke="#0b0d10" stroke-width="1.2"/>' +
-          '<rect x="9" y="113" width="7" height="18" fill="#2c323a"/>' +
+          '<rect x="' + toX(-3.73) + '" y="' + toY(1.60) + '" width="' + (1.42 * S).toFixed(1) + '" height="' + (0.90 * S).toFixed(1) + '" rx="2" fill="#1b1f24" stroke="#0b0d10" stroke-width="1.2"/>' +
+          '<rect x="' + toX(-3.73) + '" y="' + toY(1.68) + '" width="9" height="' + (0.74 * S).toFixed(1) + '" fill="#2c323a"/>' +
           /* Polyfuse T050 & AMS1117 regulator */
-          '<rect x="23" y="69" width="9" height="13" rx="1" fill="#181c22" stroke="#adb5bd" stroke-width="0.8"/>' +
-          '<rect x="28" y="88" width="11" height="17" rx="1" fill="#1f242b" stroke="#ced4da" stroke-width="0.8"/>' +
+          '<rect x="' + toX(-3.13) + '" y="' + toY(-0.48) + '" width="10.5" height="15.5" rx="1.2" fill="#181c22" stroke="#adb5bd" stroke-width="0.9"/>' +
+          '<rect x="' + toX(-2.80) + '" y="' + toY(0.40) + '" width="12.5" height="21.5" rx="1.2" fill="#1f242b" stroke="#ced4da" stroke-width="0.9"/>' +
           /* Two silver 47 25V electrolytic capacitors */
-          '<circle cx="58" cy="117" r="8.2" fill="#d6dde5" stroke="#64748b" stroke-width="1"/>' +
-          '<path d="M51 113 A8 8 0 0 1 65 113 Z" fill="#212529" opacity="0.85"/>' +
-          '<text x="58" y="120.5" text-anchor="middle" font-size="4.4" font-weight="700" fill="#212529">47</text>' +
-          '<circle cx="77" cy="117" r="8.2" fill="#d6dde5" stroke="#64748b" stroke-width="1"/>' +
-          '<path d="M70 113 A8 8 0 0 1 84 113 Z" fill="#212529" opacity="0.85"/>' +
-          '<text x="77" y="120.5" text-anchor="middle" font-size="4.4" font-weight="700" fill="#212529">47</text>' +
+          '<circle cx="' + toX(-1.78) + '" cy="' + toY(1.72) + '" r="10.2" fill="#d6dde5" stroke="#64748b" stroke-width="1"/>' +
+          '<path d="M' + (toX(-1.78) - 9.8).toFixed(2) + ' ' + toY(1.72) + ' A10.2 10.2 0 0 1 ' + (toX(-1.78) + 9.8).toFixed(2) + ' ' + toY(1.72) + ' Z" fill="#212529" opacity="0.85"/>' +
+          '<text x="' + toX(-1.78) + '" y="' + (toY(1.72) + 4.2).toFixed(2) + '" text-anchor="middle" font-size="5.5" font-weight="700" fill="#212529">47</text>' +
+          '<circle cx="' + toX(-1.06) + '" cy="' + toY(1.72) + '" r="10.2" fill="#d6dde5" stroke="#64748b" stroke-width="1"/>' +
+          '<path d="M' + (toX(-1.06) - 9.8).toFixed(2) + ' ' + toY(1.72) + ' A10.2 10.2 0 0 1 ' + (toX(-1.06) + 9.8).toFixed(2) + ' ' + toY(1.72) + ' Z" fill="#212529" opacity="0.85"/>' +
+          '<text x="' + toX(-1.06) + '" y="' + (toY(1.72) + 4.2).toFixed(2) + '" text-anchor="middle" font-size="5.5" font-weight="700" fill="#212529">47</text>' +
           /* ATmega16U2 QFN + 16MHz silver crystal */
-          '<rect x="57" y="51" width="14" height="14" rx="1" fill="#1c2026" stroke="#64748b" stroke-width="0.7"/>' +
-          '<rect x="52" y="72" width="28" height="11" rx="5.5" fill="#dce3ea" stroke="#64748b" stroke-width="1"/>' +
-          /* Black top female headers (10-pin + 8-pin) */
-          '<rect x="65" y="10" width="66" height="9" rx="1" fill="#171a1f" stroke="#0b0d10" stroke-width="0.8"/>' +
-          '<rect x="135" y="10" width="54" height="9" rx="1" fill="#171a1f" stroke="#0b0d10" stroke-width="0.8"/>' +
-          /* Black bottom female headers (8-pin + 6-pin) */
-          '<rect x="85" y="133" width="56" height="9" rx="1" fill="#171a1f" stroke="#0b0d10" stroke-width="0.8"/>' +
-          '<rect x="145" y="133" width="44" height="9" rx="1" fill="#171a1f" stroke="#0b0d10" stroke-width="0.8"/>' +
+          '<rect x="' + toX(-1.87) + '" y="' + toY(-1.20) + '" width="17" height="17" rx="1.2" fill="#1c2026" stroke="#64748b" stroke-width="0.8"/>' +
+          '<rect x="' + toX(-2.04) + '" y="' + toY(-0.31) + '" width="36" height="14.2" rx="7.1" fill="#dce3ea" stroke="#64748b" stroke-width="1"/>' +
           /* ICSP 2x3 headers (top-left & right-middle) */
-          '<rect x="49" y="25" width="13" height="20" rx="1" fill="#1c2026"/>' +
-          '<g fill="#d8e0e8"><circle cx="53" cy="29" r="1.4"/><circle cx="58" cy="29" r="1.4"/><circle cx="53" cy="35" r="1.4"/><circle cx="58" cy="35" r="1.4"/><circle cx="53" cy="41" r="1.4"/><circle cx="58" cy="41" r="1.4"/></g>' +
-          '<rect x="188" y="65" width="14" height="21" rx="1" fill="#1c2026"/>' +
-          '<g fill="#d8e0e8"><circle cx="192" cy="70" r="1.4"/><circle cx="198" cy="70" r="1.4"/><circle cx="192" cy="75.5" r="1.4"/><circle cx="198" cy="75.5" r="1.4"/><circle cx="192" cy="81" r="1.4"/><circle cx="198" cy="81" r="1.4"/></g>' +
-          /* DIP-28 ATmega328P chip with silver legs */
-          '<rect x="93" y="94" width="95" height="29" rx="2" fill="#181b20" stroke="#343a40" stroke-width="0.9"/>' +
-          '<g stroke="#cfd6de" stroke-width="1.8">' +
-            '<path d="M98 92 V95 M104.5 92 V95 M111 92 V95 M117.5 92 V95 M124 92 V95 M130.5 92 V95 M137 92 V95 M143.5 92 V95 M150 92 V95 M156.5 92 V95 M163 92 V95 M169.5 92 V95 M176 92 V95 M182.5 92 V95"/>' +
-            '<path d="M98 122 V125 M104.5 122 V125 M111 122 V125 M117.5 122 V125 M124 122 V125 M130.5 122 V125 M137 122 V125 M143.5 122 V125 M150 122 V125 M156.5 122 V125 M163 122 V125 M169.5 122 V125 M176 122 V125 M182.5 122 V125"/>' +
+          '<rect x="' + toX(-2.26) + '" y="' + toY(-2.10) + '" width="25.8" height="17.2" rx="1" fill="#1c2026"/>' +
+          '<g fill="#d8e0e8">' +
+            '<circle cx="' + toX(-2.13) + '" cy="' + toY(-1.98) + '" r="1.7"/><circle cx="' + toX(-1.88) + '" cy="' + toY(-1.98) + '" r="1.7"/><circle cx="' + toX(-1.63) + '" cy="' + toY(-1.98) + '" r="1.7"/>' +
+            '<circle cx="' + toX(-2.13) + '" cy="' + toY(-1.72) + '" r="1.7"/><circle cx="' + toX(-1.88) + '" cy="' + toY(-1.72) + '" r="1.7"/><circle cx="' + toX(-1.63) + '" cy="' + toY(-1.72) + '" r="1.7"/>' +
           '</g>' +
-          '<rect x="95" y="97" width="91" height="23" rx="1.5" fill="#23272e"/>' +
-          '<text x="140.5" y="111.5" text-anchor="middle" font-size="6.8" font-family="monospace" fill="#adb5bd">ATMEGA328P-U</text>' +
+          '<rect x="' + toX(2.77) + '" y="' + toY(-0.48) + '" width="17.2" height="25.8" rx="1" fill="#1c2026"/>' +
+          '<g fill="#d8e0e8">' +
+            '<circle cx="' + toX(2.89) + '" cy="' + toY(-0.35) + '" r="1.7"/><circle cx="' + toX(3.15) + '" cy="' + toY(-0.35) + '" r="1.7"/>' +
+            '<circle cx="' + toX(2.89) + '" cy="' + toY(-0.10) + '" r="1.7"/><circle cx="' + toX(3.15) + '" cy="' + toY(-0.10) + '" r="1.7"/>' +
+            '<circle cx="' + toX(2.89) + '" cy="' + toY(0.15) + '" r="1.7"/><circle cx="' + toX(3.15) + '" cy="' + toY(0.15) + '" r="1.7"/>' +
+          '</g>' +
+          /* DIP-28 ATmega328P-U chip with 28 silver legs */
+          '<rect x="' + (dipX - 62.2).toFixed(2) + '" y="' + (dipY - 14.5).toFixed(2) + '" width="124.4" height="29" rx="2" fill="#181b20" stroke="#343a40" stroke-width="0.9"/>' +
+          '<g stroke="#cfd6de" stroke-width="2.1">' +
+            '<path d="' + legPathsTop + '"/><path d="' + legPathsBot + '"/>' +
+          '</g>' +
+          '<rect x="' + (dipX - 59.8).toFixed(2) + '" y="' + (dipY - 11.2).toFixed(2) + '" width="119.6" height="22.4" rx="1.5" fill="#23272e"/>' +
+          '<text x="' + dipX + '" y="' + (dipY + 2.6).toFixed(2) + '" text-anchor="middle" font-size="8" font-family="monospace" fill="#adb5bd">ATMEGA328P-U</text>' +
           /* White Arduino infinity logo + UNO badge */
           '<g fill="none" stroke="#ffffff" stroke-width="3.2" stroke-linecap="round">' +
-            '<circle cx="107" cy="48" r="8.5"/><circle cx="123" cy="48" r="8.5"/>' +
+            '<circle cx="' + (toX(0.05) - 8.6).toFixed(2) + '" cy="' + toY(-0.92) + '" r="8.8"/>' +
+            '<circle cx="' + (toX(0.05) + 8.6).toFixed(2) + '" cy="' + toY(-0.92) + '" r="8.8"/>' +
           '</g>' +
-          '<text x="107" y="51.2" text-anchor="middle" font-size="9.5" font-weight="700" fill="#ffffff">-</text>' +
-          '<text x="123" y="51.2" text-anchor="middle" font-size="9.5" font-weight="700" fill="#ffffff">+</text>' +
-          '<text x="115" y="66" text-anchor="middle" font-size="7.5" font-weight="800" fill="#ffffff" letter-spacing="0.8">ARDUINO</text>' +
-          '<rect x="139" y="42" width="32" height="15" rx="7.5" fill="none" stroke="#ffffff" stroke-width="1.3"/>' +
-          '<text x="155" y="52.6" text-anchor="middle" font-size="8.8" font-weight="800" fill="#ffffff">UNO</text>' +
+          '<text x="' + (toX(0.05) - 8.6).toFixed(2) + '" y="' + (toY(-0.92) + 3.2).toFixed(2) + '" text-anchor="middle" font-size="9.5" font-weight="700" fill="#ffffff">-</text>' +
+          '<text x="' + (toX(0.05) + 8.6).toFixed(2) + '" y="' + (toY(-0.92) + 3.2).toFixed(2) + '" text-anchor="middle" font-size="9.5" font-weight="700" fill="#ffffff">+</text>' +
+          '<text x="' + toX(0.05) + '" y="' + (toY(-0.92) + 15.8).toFixed(2) + '" text-anchor="middle" font-size="7.8" font-weight="800" fill="#ffffff" letter-spacing="0.9">ARDUINO</text>' +
+          '<rect x="' + (toX(1.32) - 18).toFixed(2) + '" y="' + (toY(-0.92) - 8.5).toFixed(2) + '" width="36" height="17" rx="8.5" fill="none" stroke="#ffffff" stroke-width="1.4"/>' +
+          '<text x="' + toX(1.32) + '" y="' + (toY(-0.92) + 3.2).toFixed(2) + '" text-anchor="middle" font-size="9.2" font-weight="800" fill="#ffffff">UNO</text>' +
           /* Status LEDs (L, TX, RX, green ON) */
-          '<rect x="81" y="38" width="5" height="3" rx="0.6" fill="#f8f9fa"/>' +
-          '<rect x="81" y="48" width="5" height="3" rx="0.6" fill="#f8f9fa"/>' +
-          '<rect x="81" y="55" width="5" height="3" rx="0.6" fill="#f8f9fa"/>' +
-          '<rect x="176" y="49" width="5.5" height="3.2" rx="0.6" fill="#51cf66" stroke="#b2f2bb" stroke-width="0.6"/>';
-      }
-    },
+          '<rect x="' + toX(-0.95) + '" y="' + toY(-1.60) + '" width="6.5" height="3.6" rx="0.6" fill="#f8f9fa"/>' +
+          '<rect x="' + toX(-0.95) + '" y="' + toY(-1.26) + '" width="6.5" height="3.6" rx="0.6" fill="#f8f9fa"/>' +
+          '<rect x="' + toX(-0.95) + '" y="' + toY(-0.98) + '" width="6.5" height="3.6" rx="0.6" fill="#f8f9fa"/>' +
+          '<rect x="' + toX(2.12) + '" y="' + toY(-1.05) + '" width="7" height="4" rx="0.6" fill="#51cf66" stroke="#b2f2bb" stroke-width="0.6"/>' +
+          /* Top & Bottom silkscreen labels and divider lines (matching Photo 0 & Photo 1) */
+          renderVerticalLabels(topLeftPins, topLeftTexts, 21.8, 'end', 6.4) +
+          renderVerticalLabels(topRightPins, topRightTexts, 21.8, 'end', 6.4) +
+          '<text x="' + toX(1.38) + '" y="42.8" text-anchor="middle" font-size="6.4" font-weight="700" font-family="sans-serif" fill="#f1f5f9">DIGITAL (PWM~)</text>' +
+          '<line x1="' + toX(-0.58) + '" y1="46.8" x2="' + toX(3.08) + '" y2="46.8" stroke="#f1f5f9" stroke-width="1.2"/>' +
+          renderVerticalLabels(botLeftPins, botLeftTexts, 170.4, 'start', 5.4) +
+          renderVerticalLabels(botRightPins, botRightTexts, 170.4, 'start', 5.8) +
+          '<text x="' + toX(0.72) + '" y="156.6" text-anchor="middle" font-size="6.2" font-weight="700" font-family="sans-serif" fill="#f1f5f9">POWER</text>' +
+          '<text x="' + toX(2.36) + '" y="156.6" text-anchor="middle" font-size="6.2" font-weight="700" font-family="sans-serif" fill="#f1f5f9">ANALOG IN</text>' +
+          '<line x1="' + toX(0.10) + '" y1="151.6" x2="' + toX(1.33) + '" y2="151.6" stroke="#f1f5f9" stroke-width="1.15"/>' +
+          '<line x1="' + toX(1.64) + '" y1="151.6" x2="' + toX(3.10) + '" y2="151.6" stroke="#f1f5f9" stroke-width="1.15"/>' +
+          /* Realistic 3D-beveled female pin headers (10, 8, 8, 6 = 32 sockets) */
+          renderFemaleHeaderSvg(topLeftPins, topY) +
+          renderFemaleHeaderSvg(topRightPins, topY) +
+          renderFemaleHeaderSvg(botLeftPins, botY) +
+          renderFemaleHeaderSvg(botRightPins, botY);
+      })();
+
+      return {
+        kind: 'arduino_uno',
+        name: 'Arduino Uno R3',
+        shortName: 'Uno R3',
+        category: 'control',
+        badge: '5V · 32핀 실측',
+        socketStyle: 'female_header',
+        w: 264,
+        h: 192,
+        pins: topLeftPins.concat(topRightPins, botLeftPins, botRightPins),
+        svg: function () { return unoSvgCache; }
+      };
+    })(),
     rpi4: {
       kind: 'rpi4', name: 'Raspberry Pi 4 (4GB)', shortName: 'RPi 4', category: 'control', badge: 'GPIO 3.3V',
       w: 240, h: 158,

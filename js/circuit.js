@@ -158,7 +158,7 @@
       var mx = e.clientX - rect.left;
       var my = e.clientY - rect.top;
       var factor = e.deltaY < 0 ? 1.12 : 0.89;
-      var nextScale = Math.max(0.3, Math.min(2.6, self.view.scale * factor));
+      var nextScale = Math.max(0.3, Math.min(4.2, self.view.scale * factor));
       var ratio = nextScale / self.view.scale;
       self.view.x = mx - (mx - self.view.x) * ratio;
       self.view.y = my - (my - self.view.y) * ratio;
@@ -264,6 +264,11 @@
     this.drcIssues.forEach(function (iss) {
       if (iss.wireId) errorWireIds[iss.wireId] = iss.severity;
     });
+    var connectedPinColor = {};
+    this.wires.forEach(function (w) {
+      connectedPinColor[w.from.node + '::' + w.from.pin] = w.color || '#2f9e44';
+      connectedPinColor[w.to.node + '::' + w.to.pin] = w.color || '#2f9e44';
+    });
 
     // 1. Render parts (nodes)
     this.nodes.forEach(function (nd) {
@@ -307,29 +312,67 @@
           return gw && ((gw.from.node === nd.id && gw.from.pin === pin.id) || (gw.to.node === nd.id && gw.to.pin === pin.id));
         })();
 
-        // Generous transparent hit target for easy pin-to-pin wiring
-        var pHit = el('circle', {
-          cx: pin.x, cy: pin.y, r: 9,
-          fill: 'transparent', class: 'circuit-pin-hit'
-        }, pinG);
+        var isSocket = Boolean(pin.socket || def.socketStyle === 'female_header');
+        var plugColor = connectedPinColor[nd.id + '::' + pin.id];
+        var pHit;
+        var pHover = null;
 
-        el('circle', {
-          cx: pin.x, cy: pin.y, r: isPending || isGuidePin ? 6.5 : 5,
-          fill: CP.pinColor(pin.role),
-          stroke: isPending || isGuidePin ? '#f59f00' : '#ffffff',
-          'stroke-width': isPending || isGuidePin ? 2.5 : 1.6,
-          'pointer-events': 'none',
-          class: 'circuit-pin' + (isGuidePin ? ' pulse-pin' : '')
-        }, pinG);
+        if (isSocket) {
+          // If a jumper wire is plugged in, draw a realistic DuPont collar + wire-colored tip inside the socket hole
+          if (plugColor) {
+            el('rect', {
+              x: pin.x - 2.1, y: pin.y - 2.1, width: 4.2, height: 4.2, rx: 0.4,
+              fill: '#1a1d21', stroke: '#495057', 'stroke-width': 0.5,
+              'pointer-events': 'none'
+            }, pinG);
+            el('rect', {
+              x: pin.x - 1.3, y: pin.y - 1.3, width: 2.6, height: 2.6, rx: 0.3,
+              fill: plugColor,
+              'pointer-events': 'none'
+            }, pinG);
+          }
+
+          // Square socket highlight frame (transparent at rest so beveled female header shows cleanly)
+          pHover = el('rect', {
+            x: pin.x - 3.7, y: pin.y - 3.7, width: 7.4, height: 7.4, rx: 0.8,
+            'pointer-events': 'none',
+            class: 'circuit-pin-socket' + (isPending ? ' is-pending' : '') + (isGuidePin ? ' pulse-pin is-guide' : '')
+          }, pinG);
+
+          // Non-overlapping rectangular hit target matching socket pitch
+          pHit = el('rect', {
+            x: pin.x - 4.1, y: pin.y - 5.5, width: 8.2, height: 11,
+            fill: 'transparent', class: 'circuit-pin-hit circuit-pin-socket-hit'
+          }, pinG);
+        } else {
+          // Generous transparent hit target for easy pin-to-pin wiring
+          pHit = el('circle', {
+            cx: pin.x, cy: pin.y, r: 9,
+            fill: 'transparent', class: 'circuit-pin-hit'
+          }, pinG);
+
+          el('circle', {
+            cx: pin.x, cy: pin.y, r: isPending || isGuidePin ? 6.5 : 5,
+            fill: CP.pinColor(pin.role),
+            stroke: isPending || isGuidePin ? '#f59f00' : '#ffffff',
+            'stroke-width': isPending || isGuidePin ? 2.5 : 1.6,
+            'pointer-events': 'none',
+            class: 'circuit-pin' + (isGuidePin ? ' pulse-pin' : '')
+          }, pinG);
+        }
 
         pHit.style.cursor = 'crosshair';
         pHit.addEventListener('pointerenter', function (e) {
+          if (pHover) pHover.classList.add('is-hover');
           self.tooltip.hidden = false;
           self.tooltip.innerHTML = '<strong>' + (nd.label || def.name) + '</strong> · <code>' + pin.label + '</code><br><span>' + pin.voltage + ' · ' + pin.protocol + '</span>';
           self._moveTooltip(e);
         });
         pHit.addEventListener('pointermove', function (e) { self._moveTooltip(e); });
-        pHit.addEventListener('pointerleave', function () { self.tooltip.hidden = true; });
+        pHit.addEventListener('pointerleave', function () {
+          if (pHover) pHover.classList.remove('is-hover');
+          self.tooltip.hidden = true;
+        });
         pHit.addEventListener('pointerdown', function (e) {
           if (e.button !== 0) return;
           e.stopPropagation();
@@ -550,7 +593,7 @@
   P.zoomStep = function (factor) {
     var r = this.svg.getBoundingClientRect();
     var mx = r.width / 2, my = r.height / 2;
-    var nextScale = Math.max(0.3, Math.min(2.6, this.view.scale * factor));
+    var nextScale = Math.max(0.3, Math.min(4.2, this.view.scale * factor));
     var ratio = nextScale / this.view.scale;
     this.view.x = mx - (mx - this.view.x) * ratio;
     this.view.y = my - (my - this.view.y) * ratio;
