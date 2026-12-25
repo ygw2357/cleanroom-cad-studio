@@ -1380,22 +1380,129 @@
           '<text x="56" y="57" text-anchor="middle" font-size="6.5" fill="#ffdeeb">±125Pa</text>';
       }
     },
-    mq135: {
-      kind: 'mq135', name: 'MQ-135 유해가스', shortName: 'MQ-135', category: 'sensor', badge: '5V · ADC',
-      w: 112, h: 86,
-      pins: [
-        { id:'VCC_5V', label:'VCC', x:26, y:78, role:'power_5v', voltage:'5V', protocol:'전원 (히터)', side:'bottom' },
-        { id:'GND',    label:'GND', x:46, y:78, role:'gnd',      voltage:'0V', protocol:'접지', side:'bottom' },
-        { id:'DOUT',   label:'DO',  x:66, y:78, role:'digital',  voltage:'5V', protocol:'디지털 출력', side:'bottom' },
-        { id:'AOUT',   label:'AO',  x:86, y:78, role:'analog',   voltage:'0~5V', protocol:'아날로그 출력', side:'bottom' }
-      ],
-      svg: function () {
-        return '<rect x="14" y="10" width="84" height="66" rx="6" fill="#2b4f81" stroke="#1b3356" stroke-width="2"/>' +
-          '<circle cx="56" cy="38" r="20" fill="#adb5bd" stroke="#495057" stroke-width="2"/>' +
-          '<circle cx="56" cy="38" r="14" fill="none" stroke="#e67700" stroke-width="2" stroke-dasharray="3 2"/>' +
-          '<text x="56" y="41" text-anchor="middle" font-size="8" font-weight="700" fill="#212529">MQ135</text>';
+    mq135: (function () {
+      var PITCH = 8.636; // 2.54 mm × 3.4 px/mm (matches Uno R3 / Sensor Shield / RPi4 / PPD42NS / PM-G7)
+      var CX = 44.0;
+      var pinX = function (i) { return +(CX - 1.5 * PITCH + i * PITCH).toFixed(2); };
+
+      // Front (Mesh side, pins up) left → right: AO · DO · GND · VCC
+      // (Rear silkscreen reversed: VCC · GND · DO · AO)
+      // Preserves legacy pin IDs (AOUT, DOUT, GND, VCC_5V) for starter wire w_13 & saved JSON
+      var pins = [
+        {
+          id: 'AOUT', label: 'AO', x: pinX(0), y: 14.5,
+          role: 'analog', voltage: '0~5V', side: 'top', pinStyle: 'male_pin',
+          protocol: 'AO (Analog Output): 가스·공기질 농도 비례 아날로그 전압 출력 (0~5V → 아두이노 A0~A5 연결 권장, 라즈베리파이 직결 시 ADC·레벨 변환 필요)'
+        },
+        {
+          id: 'DOUT', label: 'DO', x: pinX(1), y: 14.5,
+          role: 'digital', voltage: '5V', optional: true, side: 'top', pinStyle: 'male_pin',
+          protocol: 'DO (Digital Output): 뒷면 파란 가변저항(3362) 임계값 초과 시 LOW 출력 (선택 연결 — 아날로그만 쓸 경우 미연결 가능)'
+        },
+        {
+          id: 'GND', label: 'GND', x: pinX(2), y: 14.5,
+          role: 'gnd', voltage: '0V', side: 'top', pinStyle: 'male_pin',
+          protocol: 'GND: 0V 공통 접지'
+        },
+        {
+          id: 'VCC_5V', label: 'VCC', x: pinX(3), y: 14.5,
+          role: 'power_5v', voltage: '5V', side: 'top', pinStyle: 'male_pin',
+          protocol: 'VCC: DC 5V 전원 입력 (내부 히터 약 150~180 mA 소모 — 예열 시 발열 정상, 다수 센서 사용 시 외부 5V 전원 레일 권장)'
+        }
+      ];
+
+      var topPinsSvg = '';
+      var topPadsSvg = '';
+      for (var i = 0; i < 4; i++) {
+        var px = pinX(i);
+        topPinsSvg +=
+          '<rect x="' + (px - 1.3).toFixed(2) + '" y="9.7" width="2.6" height="32.3" rx="0.4" fill="#cfd6dd" stroke="#495057" stroke-width="0.45"/>' +
+          '<rect x="' + (px - 0.55).toFixed(2) + '" y="10.5" width="1.1" height="30.7" fill="#f8fafc" opacity="0.88"/>';
+        topPadsSvg +=
+          '<circle cx="' + px + '" cy="48.5" r="2.5" fill="#d8e0e8" stroke="#64748b" stroke-width="0.45"/>' +
+          '<circle cx="' + px + '" cy="48.5" r="1.05" fill="#0d2552"/>';
       }
-    },
+
+      var mqSvgCache =
+        '<defs>' +
+          '<linearGradient id="mq135-ring-grad" x1="0%" y1="0%" x2="100%" y2="100%">' +
+            '<stop offset="0%" stop-color="#E6ECF2"/>' +
+            '<stop offset="35%" stop-color="#AEB8C4"/>' +
+            '<stop offset="70%" stop-color="#6F7A86"/>' +
+            '<stop offset="100%" stop-color="#D6DCE3"/>' +
+          '</linearGradient>' +
+          '<radialGradient id="mq135-dome-grad" cx="38%" cy="32%" r="68%">' +
+            '<stop offset="0%" stop-color="#ffffff" stop-opacity="0.52"/>' +
+            '<stop offset="48%" stop-color="#c8d2dc" stop-opacity="0.12"/>' +
+            '<stop offset="82%" stop-color="#2b333d" stop-opacity="0.34"/>' +
+            '<stop offset="100%" stop-color="#11161c" stop-opacity="0.62"/>' +
+          '</radialGradient>' +
+          '<pattern id="mq135-mesh-pat" width="4" height="4" patternUnits="userSpaceOnUse">' +
+            '<rect width="4" height="4" fill="#909aa6"/>' +
+            '<path d="M0 2 L2 0 L4 2 L2 4 Z" fill="#464f59" stroke="#cfd6de" stroke-width="0.5"/>' +
+          '</pattern>' +
+        '</defs>' +
+        /* 1. Top protruding 4 straight silver male pins (~9.5 mm) */
+        topPinsSvg +
+        /* 2. Cobalt navy PCB (20 × 32 mm) */
+        '<rect x="10.0" y="42.0" width="68.0" height="108.8" rx="2.0" fill="#113C8A" stroke="#0A2457" stroke-width="1.6"/>' +
+        /* Subtle light-blue copper traces */
+        '<g fill="none" stroke="#1D56BA" stroke-width="1.15" opacity="0.68" stroke-linecap="round" stroke-linejoin="round">' +
+          '<path d="M31 51 V62 M40 51 V62 M48 51 V62 M57 51 V62"/>' +
+          '<path d="M18 66 H25 L30 74 V86"/>' +
+          '<path d="M57 58 L65.5 67 V74"/>' +
+        '</g>' +
+        /* 4 Corner Ø 3 mm mounting holes (silver ring + white through-hole) */
+        '<circle cx="18.0" cy="49.5" r="5.8" fill="#d8e0e8" stroke="#64748b" stroke-width="0.8"/><circle cx="18.0" cy="49.5" r="3.6" fill="#f8fafc"/>' +
+        '<circle cx="70.0" cy="49.5" r="5.8" fill="#d8e0e8" stroke="#64748b" stroke-width="0.8"/><circle cx="70.0" cy="49.5" r="3.6" fill="#f8fafc"/>' +
+        '<circle cx="17.0" cy="143.5" r="5.4" fill="#d8e0e8" stroke="#64748b" stroke-width="0.75"/><circle cx="17.0" cy="143.5" r="3.4" fill="#f8fafc"/>' +
+        '<circle cx="71.0" cy="143.5" r="5.4" fill="#d8e0e8" stroke="#64748b" stroke-width="0.75"/><circle cx="71.0" cy="143.5" r="3.4" fill="#f8fafc"/>' +
+        /* Top 4 circular solder pads + front-view labels (AO · DO · GND · VCC) */
+        topPadsSvg +
+        '<text x="' + pinX(0) + '" y="58.5" text-anchor="middle" dominant-baseline="central" font-size="3.4" font-weight="700" font-family="sans-serif" fill="#f8fafc">AO</text>' +
+        '<text x="' + pinX(1) + '" y="58.5" text-anchor="middle" dominant-baseline="central" font-size="3.4" font-weight="700" font-family="sans-serif" fill="#f8fafc">DO</text>' +
+        '<text x="' + pinX(2) + '" y="58.5" text-anchor="middle" dominant-baseline="central" font-size="3.1" font-weight="700" font-family="sans-serif" fill="#f8fafc">GND</text>' +
+        '<text x="' + pinX(3) + '" y="58.5" text-anchor="middle" dominant-baseline="central" font-size="3.1" font-weight="700" font-family="sans-serif" fill="#f8fafc">VCC</text>' +
+        /* Upper-mid Flying-Fish silkscreen + 2 rear trimmer solder pads */
+        '<text x="40.5" y="69.5" text-anchor="middle" dominant-baseline="central" font-size="6.4" font-weight="800" font-family="sans-serif" fill="#f8fafc" letter-spacing="0.15">Flying-Fish</text>' +
+        '<circle cx="65.5" cy="67.0" r="2.0" fill="#d8e0e8" stroke="#64748b" stroke-width="0.4"/><circle cx="65.5" cy="67.0" r="0.85" fill="#0d2552"/>' +
+        '<circle cx="65.5" cy="74.0" r="2.0" fill="#d8e0e8" stroke="#64748b" stroke-width="0.4"/><circle cx="65.5" cy="74.0" r="0.85" fill="#0d2552"/>' +
+        /* 3. Bottom large circular stainless steel mesh sensor head (Ø ~19.5 mm) */
+        '<circle cx="44.0" cy="113.8" r="33.2" fill="#07193A" opacity="0.5"/>' +
+        '<circle cx="44.0" cy="113.0" r="33.0" fill="url(#mq135-ring-grad)" stroke="#495057" stroke-width="0.9"/>' +
+        '<circle cx="44.0" cy="113.0" r="29.2" fill="none" stroke="#f8fafc" stroke-width="0.65" opacity="0.55"/>' +
+        '<circle cx="44.0" cy="113.0" r="26.8" fill="#2c333b" stroke="#6c757d" stroke-width="0.6"/>' +
+        '<circle cx="44.0" cy="113.0" r="26.3" fill="url(#mq135-mesh-pat)"/>' +
+        '<circle cx="44.0" cy="113.0" r="26.3" fill="url(#mq135-dome-grad)"/>';
+
+      var infoRegions = [
+        {
+          id: 'mesh_head',
+          label: 'MQ-135 센서 메쉬 헤드',
+          x: 11.0, y: 80.0, w: 66.0, h: 66.0,
+          tooltip: '내부 히터 특성상 전원 인가 후 예열 시간 필요(초기 안정화 수 분~장기 에이징)'
+        },
+        {
+          id: 'pin_order_note',
+          label: 'Flying-Fish 핀 배열 주의',
+          x: 16.0, y: 63.0, w: 54.0, h: 13.0,
+          tooltip: '뒷면 기준 핀 인쇄는 VCC-GND-DO-AO, 앞면(메쉬 쪽) 기준 왼쪽부터 AO-DO-GND-VCC 순서 주의'
+        }
+      ];
+
+      return {
+        kind: 'mq135',
+        name: 'MQ-135 유해가스',
+        shortName: 'MQ-135',
+        category: 'sensor',
+        badge: '5V · AO/DO',
+        w: 88,
+        h: 158,
+        pins: pins,
+        infoRegions: infoRegions,
+        svg: function () { return mqSvgCache; }
+      };
+    })(),
     dht11: {
       kind: 'dht11', name: 'DHT11 온습도', shortName: 'DHT11', category: 'sensor', badge: '5V · 1-Wire',
       w: 92, h: 82,

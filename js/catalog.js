@@ -287,11 +287,11 @@
       {
         kind: 'mq135',
         name: 'MQ-135 유해가스',
-        sx: 3.2, sy: 2.2, sz: 2.0,
-        color: '#e67700',
+        sx: 2.0, sy: 2.36, sz: 3.2,
+        color: '#113C8A',
         pin: 'A2~A4',
         category: 'sensor',
-        memo: 'VOC / 외기·실내 공기질 감지'
+        memo: 'Flying-Fish MH MQ-135 유해가스 센서 (20×32×23.6mm, 앞면 핀 좌→우 AO/DO/GND/VCC · 예열 발열 정상)'
       },
       {
         kind: 'dht11',
