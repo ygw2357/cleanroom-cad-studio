@@ -16,10 +16,10 @@
     { id: 'cyan',   label: '청록 (UART/통신)',hex: '#0c8599' }
   ];
 
-  // Exact 23 electronic/actuator items from CRStudio.CATALOG (no generic Tinkercad toys)
+  // Exact 24 electronic/actuator items from CRStudio.CATALOG (no generic Tinkercad toys)
   CP.ORDER = [
-    // 제어 보드 · 모듈 (5)
-    'arduino_mega', 'arduino_uno', 'sensor_shield_v5', 'rpi4', 'mosfet_hw532',
+    // 제어 보드 · 모듈 (6)
+    'arduino_mega', 'arduino_uno', 'sensor_shield_v5', 'rpi4', 'mosfet_hw532', 'hc06',
     // 센서 (12)
     'pm_g7', 'ppd42ns', 'sdp810', 'mq135', 'dht11', 'sht31',
     'ntc10k', 'bh1750', 'hcsr04', 'rc522', 'reed_sw', 'ov5647',
@@ -1085,6 +1085,156 @@
           '<text x="66" y="79" text-anchor="middle" font-size="6.5" fill="#cbd5e1">MOSFET</text>';
       }
     },
+    hc06: (function () {
+      var PITCH = 8.636; // 2.54 mm × 3.4 px/mm (matches all refined parts)
+      var CY = 36.2;
+      var pyOf = function (idx) { return +(CY + (idx - 1.5) * PITCH).toFixed(2); };
+      var yEN = +(CY - 2.5 * PITCH).toFixed(2);    // 14.61 (unpopulated top)
+      var ySTATE = +(CY + 2.5 * PITCH).toFixed(2); // 57.79 (unpopulated bottom)
+
+      // Front view (antenna left, pins right), top → bottom: VCC · GND · TXD · RXD
+      var pins = [
+        {
+          id: 'VCC', label: 'VCC', x: 152.5, y: pyOf(0),
+          role: 'power_5v', voltage: '3.6~6V', side: 'right', pinStyle: 'male_pin',
+          protocol: 'VCC: DC 3.6V ~ 6V 전원 입력 (일반적으로 5V 연결 — 내장 3.3V 레귤레이터 탑재, 3.3V 연결 시 동작 불안정 가능)'
+        },
+        {
+          id: 'GND', label: 'GND', x: 152.5, y: pyOf(1),
+          role: 'gnd', voltage: '0V', side: 'right', pinStyle: 'male_pin',
+          protocol: 'GND: 0V 공통 접지'
+        },
+        {
+          id: 'TXD', label: 'TXD', x: 152.5, y: pyOf(2),
+          role: 'uart_tx', voltage: '3.3V', maxV: 3.3, side: 'right', pinStyle: 'male_pin',
+          protocol: 'TXD: UART 송신 (3.3V 로직, 기본 9600 bps) → 아두이노 RX(SoftwareSerial RX) 또는 라즈베리파이 RX에 교차 연결'
+        },
+        {
+          id: 'RXD', label: 'RXD', x: 152.5, y: pyOf(3),
+          role: 'uart_rx', voltage: '3.3V', maxV: 3.3, side: 'right', pinStyle: 'male_pin',
+          protocol: 'RXD: UART 수신 — 3.3V 로직 전용! 아두이노 5V TX 직결 시 모듈 수명 저하·손상 주의 (1kΩ/2kΩ 전압 분배 저항 또는 레벨 시프터 권장)'
+        }
+      ];
+
+      // Castellated silver half-moon solder pads (13 top, 13 bottom, 8 right)
+      var castSvg = '';
+      for (var i = 0; i < 13; i++) {
+        var cx = +(27.0 + i * 5.45).toFixed(2);
+        castSvg +=
+          '<circle cx="' + cx + '" cy="14.1" r="1.5" fill="#d8e0e8" stroke="#64748b" stroke-width="0.35"/>' +
+          '<circle cx="' + cx + '" cy="58.3" r="1.5" fill="#d8e0e8" stroke="#64748b" stroke-width="0.35"/>';
+      }
+      for (var j = 0; j < 8; j++) {
+        var cy = +(18.5 + j * 5.05).toFixed(2);
+        castSvg += '<circle cx="97.8" cy="' + cy + '" r="1.45" fill="#d8e0e8" stroke="#64748b" stroke-width="0.35"/>';
+      }
+
+      // 4 protruding silver male pins + dark-navy right-side pill labels
+      var pinNames = ['VCC', 'GND', 'TXD', 'RXD'];
+      var rightPinsSvg = '';
+      var labelPillsSvg = '';
+      for (var k = 0; k < 4; k++) {
+        var py = pyOf(k);
+        rightPinsSvg +=
+          '<rect x="131.8" y="' + (py - 1.3).toFixed(2) + '" width="25.5" height="2.6" rx="0.4" fill="#cfd6dd" stroke="#495057" stroke-width="0.4"/>' +
+          '<rect x="132.5" y="' + (py - 0.55).toFixed(2) + '" width="24.0" height="1.1" fill="#f8fafc" opacity="0.88"/>';
+        labelPillsSvg +=
+          '<rect x="159.5" y="' + (py - 3.2).toFixed(2) + '" width="15.0" height="6.4" rx="1.4" fill="#0f2957" stroke="#6ea8fe" stroke-width="0.4"/>' +
+          '<text x="167.0" y="' + py + '" text-anchor="middle" dominant-baseline="central" font-size="3.8" font-weight="800" font-family="sans-serif" fill="#f8fafc">' + pinNames[k] + '</text>';
+      }
+
+      var hc06SvgCache =
+        '<defs>' +
+          '<linearGradient id="hc06-sleeve-grad" x1="0%" y1="0%" x2="0%" y2="100%">' +
+            '<stop offset="0%" stop-color="#e7f5ff" stop-opacity="0.30"/>' +
+            '<stop offset="18%" stop-color="#ffffff" stop-opacity="0.08"/>' +
+            '<stop offset="50%" stop-color="#dcf0ff" stop-opacity="0.14"/>' +
+            '<stop offset="84%" stop-color="#ffffff" stop-opacity="0.06"/>' +
+            '<stop offset="100%" stop-color="#d0ebff" stop-opacity="0.28"/>' +
+          '</linearGradient>' +
+        '</defs>' +
+        /* 1. Blue ZS-040 carrier PCB (37 × 16 mm) */
+        '<rect x="6.0" y="9.0" width="125.8" height="54.4" rx="1.8" fill="#103778" stroke="#09204A" stroke-width="1.5"/>' +
+        /* Subtle carrier traces */
+        '<g fill="none" stroke="#1E54AD" stroke-width="1.0" opacity="0.65">' +
+          '<path d="M98 24 H116 M98 36 H118 M98 48 H116"/>' +
+          '<path d="M118 23 H124 M118 32 H124 M118 41 H124 M118 49 H124"/>' +
+        '</g>' +
+        /* 2. Stacked emerald-green Bluetooth daughterboard (27 × 13 mm) */
+        '<rect x="6.0" y="14.1" width="91.8" height="44.2" rx="1.0" fill="#1D6B42" stroke="#114228" stroke-width="1.0"/>' +
+        /* Left 2.4 GHz silver meander PCB pattern antenna */
+        '<path d="M9.0 52.5 V19.5 H12.4 V50.0 H15.8 V19.5 H19.2 V50.0 H22.6 V26.0" fill="none" stroke="#DCE3EC" stroke-width="1.85" stroke-linejoin="miter" stroke-linecap="square"/>' +
+        /* Castellated silver solder pads (13 top, 13 bottom, 8 right) */
+        castSvg +
+        /* Main Bluetooth SoC: CSR BC417 */
+        '<rect x="38.5" y="20.5" width="27.0" height="27.0" rx="1.2" fill="#1A1E24" stroke="#343a40" stroke-width="0.7"/>' +
+        '<text x="52.0" y="31.2" text-anchor="middle" dominant-baseline="central" font-size="4.6" font-weight="700" font-family="sans-serif" fill="#9aa4ae">CSR</text>' +
+        '<text x="52.0" y="37.8" text-anchor="middle" dominant-baseline="central" font-size="4.8" font-weight="700" font-family="monospace" fill="#9aa4ae">BC417</text>' +
+        /* SPI Flash memory IC + tiny side leads */
+        '<rect x="71.0" y="22.5" width="18.5" height="27.0" rx="1.0" fill="#16191F" stroke="#343a40" stroke-width="0.7"/>' +
+        '<g fill="#cfd6de">' +
+          '<rect x="69.5" y="25.5" width="1.5" height="2.2"/><rect x="69.5" y="31.5" width="1.5" height="2.2"/><rect x="69.5" y="37.5" width="1.5" height="2.2"/><rect x="69.5" y="43.5" width="1.5" height="2.2"/>' +
+          '<rect x="89.5" y="25.5" width="1.5" height="2.2"/><rect x="89.5" y="31.5" width="1.5" height="2.2"/><rect x="89.5" y="37.5" width="1.5" height="2.2"/><rect x="89.5" y="43.5" width="1.5" height="2.2"/>' +
+        '</g>' +
+        /* 26 MHz silver metal crystal can + tiny SMD caps/resistors */
+        '<rect x="27.5" y="44.5" width="8.2" height="10.5" rx="0.8" fill="#d5dce3" stroke="#64748b" stroke-width="0.5"/>' +
+        '<rect x="28.5" y="25.0" width="4.6" height="2.8" fill="#c9a27b" stroke="#6b5239" stroke-width="0.3"/>' +
+        '<rect x="28.5" y="30.5" width="4.6" height="2.8" fill="#1b1f24"/>' +
+        '<rect x="44.0" y="51.2" width="4.8" height="2.6" fill="#c9a27b"/>' +
+        '<rect x="52.5" y="51.2" width="4.8" height="2.6" fill="#1b1f24"/>' +
+        /* 3. Right blue carrier SMD circuit section (NO push button switch!) */
+        '<text x="104.5" y="13.5" text-anchor="middle" dominant-baseline="central" font-size="3.4" font-weight="700" font-family="sans-serif" fill="#f8fafc">S</text>' +
+        '<text x="113.0" y="13.5" text-anchor="middle" dominant-baseline="central" font-size="3.4" font-weight="700" font-family="sans-serif" fill="#f8fafc">C</text>' +
+        /* 3.3V SOT-23-5 LDO regulator */
+        '<rect x="104.0" y="29.0" width="8.8" height="10.4" rx="0.6" fill="#1a1e24" stroke="#343a40" stroke-width="0.45"/>' +
+        '<g fill="#d5dce3"><rect x="102.6" y="30.4" width="1.4" height="1.5"/><rect x="102.6" y="33.5" width="1.4" height="1.5"/><rect x="102.6" y="36.6" width="1.4" height="1.5"/><rect x="112.8" y="31.2" width="1.4" height="1.5"/><rect x="112.8" y="35.8" width="1.4" height="1.5"/></g>' +
+        /* Status SMD LED (red) + 3 SMD resistors */
+        '<rect x="106.0" y="47.0" width="5.6" height="3.2" rx="0.4" fill="#ff4d4f" stroke="#ffa8a8" stroke-width="0.35"/>' +
+        '<rect x="103.5" y="19.0" width="5.2" height="2.7" fill="#16191e" stroke="#cfd6de" stroke-width="0.3"/>' +
+        '<rect x="111.5" y="19.0" width="5.2" height="2.7" fill="#16191e" stroke="#cfd6de" stroke-width="0.3"/>' +
+        '<rect x="105.5" y="54.0" width="5.2" height="2.7" fill="#16191e" stroke="#cfd6de" stroke-width="0.3"/>' +
+        /* 4. Clear heat-shrink protective sleeve overlay (x: 18..121.5) */
+        '<rect x="18.0" y="7.5" width="103.5" height="57.4" rx="2.8" fill="url(#hc06-sleeve-grad)" stroke="#d0ebff" stroke-width="0.7" opacity="0.88"/>' +
+        '<polygon points="26,8.2 44,8.2 26,64.2 19,64.2" fill="#ffffff" opacity="0.09"/>' +
+        '<line x1="21.0" y1="8.8" x2="118.5" y2="8.8" stroke="#ffffff" stroke-width="0.9" opacity="0.38"/>' +
+        '<line x1="21.0" y1="63.6" x2="118.5" y2="63.6" stroke="#d0ebff" stroke-width="0.75" opacity="0.30"/>' +
+        /* 5. Right 6-pad column: unpopulated EN (top), 4 populated male pins, unpopulated STATE (bottom) */
+        /* Pos 1: EN empty hole + white silkscreen box */
+        '<rect x="123.6" y="' + (yEN - 4.0).toFixed(2) + '" width="8.0" height="8.0" rx="0.5" fill="none" stroke="#f8fafc" stroke-width="0.55"/>' +
+        '<circle cx="127.6" cy="' + yEN + '" r="2.6" fill="#d8e0e8" stroke="#64748b" stroke-width="0.45"/>' +
+        '<circle cx="127.6" cy="' + yEN + '" r="1.25" fill="#0d2552"/>' +
+        '<text x="138.5" y="' + yEN + '" text-anchor="middle" dominant-baseline="central" font-size="3.2" font-weight="700" font-family="sans-serif" fill="#64748b">EN</text>' +
+        /* Middle 4 protruding male pins + black 1×4 base + right pill labels */
+        rightPinsSvg +
+        '<rect x="123.4" y="18.93" width="8.4" height="34.54" rx="0.9" fill="#1b1f24" stroke="#0d1014" stroke-width="0.7"/>' +
+        '<line x1="123.9" y1="27.57" x2="131.3" y2="27.57" stroke="#0d1014" stroke-width="0.5"/>' +
+        '<line x1="123.9" y1="36.20" x2="131.3" y2="36.20" stroke="#0d1014" stroke-width="0.5"/>' +
+        '<line x1="123.9" y1="44.84" x2="131.3" y2="44.84" stroke="#0d1014" stroke-width="0.5"/>' +
+        labelPillsSvg +
+        /* Pos 6: STATE empty hole */
+        '<circle cx="127.6" cy="' + ySTATE + '" r="2.6" fill="#d8e0e8" stroke="#64748b" stroke-width="0.45"/>' +
+        '<circle cx="127.6" cy="' + ySTATE + '" r="1.25" fill="#0d2552"/>' +
+        '<text x="142.0" y="' + ySTATE + '" text-anchor="middle" dominant-baseline="central" font-size="3.2" font-weight="700" font-family="sans-serif" fill="#64748b">STATE</text>';
+
+      var infoRegions = [
+        { id: 'en_pad',     label: 'EN (미실장)',          x: 123.5, y: 10.8, w: 21.0, h: 7.6,  tooltip: 'EN (미실장 빈 홀 — HC-06 4핀 모듈 미사용)' },
+        { id: 'state_pad',  label: 'STATE (미실장)',       x: 123.5, y: 54.0, w: 28.0, h: 7.6,  tooltip: 'STATE (미실장 빈 홀 — HC-06 4핀 모듈 미사용)' },
+        { id: 'bt_antenna', label: '2.4 GHz PCB 안테나',   x: 6.0,   y: 14.0, w: 19.0, h: 44.5, tooltip: '2.4 GHz PCB 패턴 안테나 — 금속 물체로 가리지 마세요' }
+      ];
+
+      return {
+        kind: 'hc06',
+        name: 'HC-06 블루투스 모듈',
+        shortName: 'HC-06 BT',
+        category: 'control',
+        badge: 'UART 3.3V · 4핀',
+        w: 178,
+        h: 72,
+        pins: pins,
+        infoRegions: infoRegions,
+        svg: function () { return hc06SvgCache; }
+      };
+    })(),
     pm_g7: (function () {
       var PITCH = 8.636; // 2.54 mm × 3.4 px/mm (matches Uno R3 / Sensor Shield / RPi4 / PPD42NS)
       var pinX0 = 131.5;

@@ -3524,6 +3524,342 @@
     }
   }
 
+  var _hc06FrontTex    = null;
+  var _hc06BackTex     = null;
+  var _hc06DaughterTex = null;
+  var _hc06SocTex      = null;
+
+  function getHc06FrontTexture() {
+    if (_hc06FrontTex) return _hc06FrontTex;
+    var CW = 512, CH = 222;
+    var W = 3.7, D = 1.6;
+    var toX = function (x) { return ((x + W / 2) / W) * CW; };
+    var toY = function (z) { return ((z + D / 2) / D) * CH; };
+    var toS = function (s) { return (s / W) * CW; };
+
+    var canvas = document.createElement('canvas');
+    canvas.width = CW;
+    canvas.height = CH;
+    var ctx = canvas.getContext('2d');
+
+    ctx.fillStyle = '#103778';
+    ctx.fillRect(0, 0, CW, CH);
+
+    ctx.strokeStyle = '#1E54AD';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(toX(0.85), toY(-0.38)); ctx.lineTo(toX(1.65), toY(-0.38));
+    ctx.moveTo(toX(0.85), toY(-0.12)); ctx.lineTo(toX(1.65), toY(-0.12));
+    ctx.moveTo(toX(0.85), toY( 0.13)); ctx.lineTo(toX(1.65), toY( 0.13));
+    ctx.moveTo(toX(0.85), toY( 0.38)); ctx.lineTo(toX(1.65), toY( 0.38));
+    ctx.stroke();
+
+    // Small white S, C silkscreen markings
+    ctx.fillStyle = '#f8fafc';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = 'bold 14px "Segoe UI", Arial, sans-serif';
+    ctx.fillText('S', toX(1.06), toY(-0.62));
+    ctx.fillText('C', toX(1.30), toY(-0.62));
+
+    // White square outline around top unpopulated EN hole + silver pad rings
+    ctx.strokeStyle = '#f8fafc';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(toX(1.57), toY(-0.76), toS(0.26), toS(0.25));
+    [-0.635, 0.635].forEach(function (hz) {
+      ctx.beginPath();
+      ctx.arc(toX(1.70), toY(hz), toS(0.088), 0, Math.PI * 2);
+      ctx.fillStyle = '#d8e0e8';
+      ctx.fill();
+    });
+
+    _hc06FrontTex = makeSharedCanvasTex(canvas);
+    return _hc06FrontTex;
+  }
+
+  function getHc06BackTexture() {
+    if (_hc06BackTex) return _hc06BackTex;
+    var CW = 512, CH = 222;
+    var W = 3.7, D = 1.6;
+    // Flip top-to-bottom (around X axis) so pins stay RIGHT:
+    // +Z (STATE) maps to TOP (cy=0), -Z (EN) maps to BOTTOM (cy=CH)
+    var toX = function (x) { return ((x + W / 2) / W) * CW; };
+    var toY = function (z) { return ((D / 2 - z) / D) * CH; };
+    var toS = function (s) { return (s / W) * CW; };
+
+    var canvas = document.createElement('canvas');
+    canvas.width = CW;
+    canvas.height = CH;
+    var ctx = canvas.getContext('2d');
+
+    ctx.fillStyle = '#103778';
+    ctx.fillRect(0, 0, CW, CH);
+
+    // Subtle light-blue copper traces
+    ctx.strokeStyle = '#1B4FA3';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(toX(-1.2), toY(0.3)); ctx.lineTo(toX(0.9), toY(0.3)); ctx.lineTo(toX(1.3), toY(0.635));
+    ctx.moveTo(toX(-0.9), toY(-0.3)); ctx.lineTo(toX(1.0), toY(-0.3)); ctx.lineTo(toX(1.3), toY(-0.381));
+    ctx.stroke();
+
+    // Right edge solder pads (EN/STATE empty holes + 4 middle pin solder pads)
+    [0.635, 0.381, 0.127, -0.127, -0.381, -0.635].forEach(function (hz) {
+      ctx.beginPath();
+      ctx.arc(toX(1.70), toY(hz), toS(0.088), 0, Math.PI * 2);
+      ctx.fillStyle = '#d8e0e8';
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(toX(1.70), toY(hz), toS(0.036), 0, Math.PI * 2);
+      ctx.fillStyle = '#09204A';
+      ctx.fill();
+    });
+
+    // Classic white serif silkscreen markings matching real ZS-040 backside
+    ctx.fillStyle = '#f8fafc';
+    ctx.textBaseline = 'middle';
+
+    ctx.textAlign = 'center';
+    ctx.font = 'bold 20px Georgia, "Times New Roman", serif';
+    ctx.fillText('LEVEL:3.3V', toX(-0.15), toY(0.30));
+    ctx.font = 'bold 18px Georgia, "Times New Roman", serif';
+    ctx.fillText('Power:3.6V—6V', toX(-0.15), toY(-0.18));
+    ctx.font = 'bold 16px Georgia, "Times New Roman", serif';
+    ctx.fillText('ZS-040', toX(-0.10), toY(-0.56));
+
+    // Right-edge labels (flipped top-to-bottom with pins RIGHT):
+    // STATE (top) → RXD → TXD → GND → VCC → EN (bottom)
+    ctx.textAlign = 'right';
+    ctx.font = 'bold 14px Georgia, "Times New Roman", serif';
+    [
+      { z:  0.635, t: '→ STATE' },
+      { z:  0.381, t: '← RXD'   },
+      { z:  0.127, t: '→ TXD'   },
+      { z: -0.127, t: '← GND'   },
+      { z: -0.381, t: '← VCC'   },
+      { z: -0.635, t: '← EN'    }
+    ].forEach(function (lbl) {
+      ctx.fillText(lbl.t, toX(1.52), toY(lbl.z));
+    });
+
+    _hc06BackTex = makeSharedCanvasTex(canvas);
+    return _hc06BackTex;
+  }
+
+  function getHc06DaughterTexture() {
+    if (_hc06DaughterTex) return _hc06DaughterTex;
+    var CW = 512, CH = 246;
+    var canvas = document.createElement('canvas');
+    canvas.width = CW;
+    canvas.height = CH;
+    var ctx = canvas.getContext('2d');
+
+    ctx.fillStyle = '#1D6B42';
+    ctx.fillRect(0, 0, CW, CH);
+
+    // 2.4 GHz silver meander PCB pattern antenna on left end
+    ctx.strokeStyle = '#DCE3EC';
+    ctx.lineWidth = 10;
+    ctx.lineJoin = 'miter';
+    ctx.lineCap = 'square';
+    ctx.beginPath();
+    ctx.moveTo(22, 212);
+    ctx.lineTo(22, 34);
+    ctx.lineTo(42, 34);
+    ctx.lineTo(42, 198);
+    ctx.lineTo(62, 198);
+    ctx.lineTo(62, 34);
+    ctx.lineTo(82, 34);
+    ctx.lineTo(82, 198);
+    ctx.lineTo(102, 198);
+    ctx.lineTo(102, 68);
+    ctx.stroke();
+
+    // Castellated silver solder pads (13 top, 13 bottom, 8 right)
+    ctx.fillStyle = '#d8e0e8';
+    for (var i = 0; i < 13; i++) {
+      var px = 122 + i * 30;
+      ctx.beginPath(); ctx.arc(px, 0, 9, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(px, CH, 9, 0, Math.PI * 2); ctx.fill();
+    }
+    for (var j = 0; j < 8; j++) {
+      var py = 24 + j * 28;
+      ctx.beginPath(); ctx.arc(CW, py, 8.5, 0, Math.PI * 2); ctx.fill();
+    }
+
+    _hc06DaughterTex = makeSharedCanvasTex(canvas);
+    return _hc06DaughterTex;
+  }
+
+  function getHc06SocTexture() {
+    if (_hc06SocTex) return _hc06SocTex;
+    var S = 128;
+    var canvas = document.createElement('canvas');
+    canvas.width = S;
+    canvas.height = S;
+    var ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#1A1E24';
+    ctx.fillRect(0, 0, S, S);
+    ctx.fillStyle = '#9aa4ae';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = 'bold 26px "Segoe UI", Arial, sans-serif';
+    ctx.fillText('CSR', S / 2, S * 0.38);
+    ctx.font = 'bold 24px monospace';
+    ctx.fillText('BC417', S / 2, S * 0.64);
+    _hc06SocTex = makeSharedCanvasTex(canvas);
+    return _hc06SocTex;
+  }
+
+  function buildHC06(item, group, clippingPlanes) {
+    var w = Math.max(0.5, Number(item.sx) || 3.7);
+    var h = Math.max(0.2, Number(item.sy) || 0.6);
+    var d = Math.max(0.4, Number(item.sz) || 1.6);
+    var op = item.opacity !== undefined ? Number(item.opacity) : 1;
+    var isTrans = op < 0.999;
+
+    function mOpts(extra) {
+      var o = Object.assign({}, extra || {});
+      if (isTrans) { o.opacity = op; o.transparent = true; }
+      return o;
+    }
+
+    var W = 3.7, H = 0.60, D = 1.6;
+    var pcbT = 0.16;
+    var yBot = -0.26;
+    var yTop = yBot + pcbT; // -0.10
+
+    var root = new THREE.Group();
+    root.scale.set(w / W, h / H, d / D);
+    group.add(root);
+
+    // 1. Blue ZS-040 carrier PCB (37 × 1.6 × 16 mm) with 2 unpopulated holes (EN, STATE)
+    var hw = W / 2, hd = D / 2;
+    var shape = new THREE.Shape();
+    shape.moveTo(-hw, -hd);
+    shape.lineTo( hw, -hd);
+    shape.lineTo( hw,  hd);
+    shape.lineTo(-hw,  hd);
+    shape.closePath();
+    [[1.70, -0.635], [1.70, 0.635]].forEach(function (hp) {
+      var p = new THREE.Path();
+      p.absarc(hp[0], -hp[1], 0.06, 0, Math.PI * 2, true);
+      shape.holes.push(p);
+    });
+
+    var pcbGeo = new THREE.ExtrudeGeometry(shape, { depth: pcbT, bevelEnabled: false, curveSegments: 12 });
+    pcbGeo.rotateX(-Math.PI / 2);
+    var pcbMesh = new THREE.Mesh(pcbGeo, makeStandardMat('#103778', mOpts({ roughness: 0.44, metalness: 0.08 }), clippingPlanes));
+    pcbMesh.position.y = yBot;
+    pcbMesh.castShadow = !isTrans;
+    pcbMesh.receiveShadow = true;
+    root.add(pcbMesh);
+
+    // Front UV cap (+Y)
+    var topGeo = new THREE.ShapeGeometry(shape, 12);
+    var tPos = topGeo.attributes.position, tUv = topGeo.attributes.uv;
+    for (var ti = 0; ti < tPos.count; ti++) {
+      tUv.setXY(ti, (tPos.getX(ti) + hw) / W, (tPos.getY(ti) + hd) / D);
+    }
+    tUv.needsUpdate = true;
+    topGeo.rotateX(-Math.PI / 2);
+    var topCap = new THREE.Mesh(topGeo, makeStandardMat('#ffffff', mOpts({
+      map: getHc06FrontTexture(), roughness: 0.4, metalness: 0.06
+    }), clippingPlanes));
+    topCap.position.y = yTop + 0.004;
+    root.add(topCap);
+
+    // Rear UV cap (-Y, top-to-bottom flipped so pins stay RIGHT and labels match physically)
+    var botGeo = new THREE.ShapeGeometry(shape, 12);
+    var bPos = botGeo.attributes.position, bUv = botGeo.attributes.uv;
+    for (var bi = 0; bi < bPos.count; bi++) {
+      bUv.setXY(bi, (bPos.getX(bi) + hw) / W, (hd - bPos.getY(bi)) / D);
+    }
+    bUv.needsUpdate = true;
+    botGeo.rotateX(-Math.PI / 2);
+    if (botGeo.index) {
+      var idx = botGeo.index.array;
+      for (var ii = 0; ii < idx.length; ii += 3) {
+        var tmp = idx[ii + 1]; idx[ii + 1] = idx[ii + 2]; idx[ii + 2] = tmp;
+      }
+      botGeo.index.needsUpdate = true;
+    }
+    botGeo.computeVertexNormals();
+    var botCap = new THREE.Mesh(botGeo, makeStandardMat('#ffffff', mOpts({
+      map: getHc06BackTexture(), roughness: 0.44, metalness: 0.06
+    }), clippingPlanes));
+    botCap.position.y = yBot - 0.004;
+    root.add(botCap);
+
+    // 2. Stacked emerald-green Bluetooth daughterboard (27 × 0.8 × 13 mm)
+    var dSlab = boxMesh(2.70, 0.08, 1.30, '#1D6B42', mOpts({ roughness: 0.45 }), clippingPlanes);
+    dSlab.position.set(-0.50, yTop + 0.04, 0);
+    root.add(dSlab);
+    var dFace = new THREE.Mesh(
+      new THREE.PlaneGeometry(2.70, 1.30),
+      makeStandardMat('#ffffff', mOpts({ map: getHc06DaughterTexture(), roughness: 0.42 }), clippingPlanes)
+    );
+    dFace.rotation.x = -Math.PI / 2;
+    dFace.position.set(-0.50, yTop + 0.084, 0);
+    root.add(dFace);
+
+    // CSR BC417 Bluetooth SoC + SPI flash IC + 26 MHz crystal
+    var socSide = makeStandardMat('#1A1E24', mOpts({ roughness: 0.52 }), clippingPlanes);
+    var socTop  = makeStandardMat('#ffffff', mOpts({ map: getHc06SocTexture(), roughness: 0.48 }), clippingPlanes);
+    var soc = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.12, 0.76), [socSide, socSide, socTop, socSide, socSide, socSide]);
+    soc.position.set(-0.52, yTop + 0.14, -0.04);
+    root.add(soc);
+
+    var flash = boxMesh(0.50, 0.11, 0.74, '#16191F', mOpts({ roughness: 0.52 }), clippingPlanes);
+    flash.position.set(0.32, yTop + 0.135, -0.02);
+    root.add(flash);
+
+    var xtal = boxMesh(0.24, 0.10, 0.30, '#d5dce3', mOpts({ metalness: 0.84, roughness: 0.24 }), clippingPlanes);
+    xtal.position.set(-1.10, yTop + 0.13, 0.38);
+    root.add(xtal);
+
+    // 3. Right blue carrier SMD area (SOT-23-5 LDO, red LED, 3 resistors — NO push button)
+    var ldo = boxMesh(0.24, 0.09, 0.28, '#1a1e24', mOpts({ roughness: 0.5 }), clippingPlanes);
+    ldo.position.set(1.16, yTop + 0.045, -0.02);
+    root.add(ldo);
+    var led = boxMesh(0.18, 0.06, 0.10, '#ff4d4f', mOpts({ emissive: '#e03131', emissiveIntensity: 0.45 }), clippingPlanes);
+    led.position.set(1.18, yTop + 0.03, 0.34);
+    root.add(led);
+    [[1.08, -0.44], [1.30, -0.44], [1.18, 0.54]].forEach(function (pt) {
+      var res = boxMesh(0.14, 0.05, 0.08, '#16191e', mOpts({ roughness: 0.55 }), clippingPlanes);
+      res.position.set(pt[0], yTop + 0.025, pt[1]);
+      root.add(res);
+    });
+
+    // 4. Right 4-pin male header (silver pins protruding ~7.5 mm right past +1.85 -> +2.60)
+    var metalMat = makeStandardMat('#d5dce3', mOpts({ metalness: 0.88, roughness: 0.22 }), clippingPlanes);
+    var hdrBase = boxMesh(0.25, 0.25, 1.02, '#1b1f24', mOpts({ roughness: 0.56 }), clippingPlanes);
+    hdrBase.position.set(1.72, yTop + 0.125, 0);
+    root.add(hdrBase);
+    [-0.381, -0.127, 0.127, 0.381].forEach(function (pz) {
+      var pin = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.064, 0.064), metalMat);
+      pin.position.set(2.16, yTop + 0.125, pz);
+      root.add(pin);
+    });
+
+    // 5. Clear heat-shrink protective sleeve wrapping central daughterboard + SMD section
+    var sleeve = new THREE.Mesh(
+      new THREE.BoxGeometry(2.97, 0.44, 1.66),
+      new THREE.MeshStandardMaterial({
+        color: new THREE.Color('#dcefff'),
+        transparent: true,
+        opacity: isTrans ? Math.min(0.18, op * 0.22) : 0.22,
+        roughness: 0.15,
+        metalness: 0.05,
+        depthWrite: false,
+        clippingPlanes: clippingPlanes || []
+      })
+    );
+    sleeve.position.set(0.035, yTop + 0.04, 0);
+    sleeve.renderOrder = 2;
+    root.add(sleeve);
+  }
+
   function buildBoard(item, group, clippingPlanes) {
     var w = item.sx, h = item.sy, d = item.sz;
     var pcbColor = item.kind === 'rpi4' ? '#2b8a3e' : (item.color || '#00979c');
@@ -3776,6 +4112,8 @@
       buildPPD42NS(item, group, clippingPlanes);
     } else if (item.kind === 'pm_g7') {
       buildPMG7(item, group, clippingPlanes);
+    } else if (item.kind === 'hc06') {
+      buildHC06(item, group, clippingPlanes);
     } else if (item.kind === 'arduino_mega') {
       buildBoard(item, group, clippingPlanes);
     } else if (item.kind === 'hinge_door') {

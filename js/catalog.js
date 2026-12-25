@@ -515,6 +515,15 @@
         memo: 'AOD4184 광절연 PWM 스위칭 모듈'
       },
       {
+        kind: 'hc06',
+        name: 'HC-06 블루투스 모듈',
+        sx: 3.7, sy: 0.6, sz: 1.6,
+        color: '#103778',
+        pin: 'UART 3.3V',
+        category: 'control',
+        memo: 'HC-06 블루투스 모듈 (ZS-040 캐리어 37×16mm, 핀 위→아래 VCC/GND/TXD/RXD · RXD 3.3V 전용)'
+      },
+      {
         kind: 'control_box',
         name: '제어함 (전장 박스)',
         sx: 22, sy: 12, sz: 18,
