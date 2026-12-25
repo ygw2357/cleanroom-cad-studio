@@ -1103,22 +1103,152 @@
           '<text x="36" y="46" font-size="6.8" fill="#e5dbff">PMS7003 계열</text>';
       }
     },
-    ppd42ns: {
-      kind: 'ppd42ns', name: 'PPD42NS 광학 먼지', shortName: 'PPD42NS', category: 'sensor', badge: '5V · D25',
-      w: 132, h: 96,
-      pins: [
-        { id:'GND',    label:'GND', x:36, y:88, role:'gnd',      voltage:'0V', protocol:'접지', side:'bottom' },
-        { id:'P2',     label:'P2',  x:56, y:88, role:'digital',  voltage:'5V', protocol:'PM2.5 펄스', side:'bottom' },
-        { id:'VCC_5V', label:'5V',  x:76, y:88, role:'power_5v', voltage:'5V', protocol:'전원 입력', side:'bottom' },
-        { id:'P1',     label:'P1',  x:96, y:88, role:'digital',  voltage:'5V', protocol:'PM1.0 펄스', side:'bottom' }
-      ],
-      svg: function () {
-        return '<rect x="8" y="8" width="116" height="80" rx="6" fill="#e9ecef" stroke="#5c7cfa" stroke-width="2"/>' +
-          '<rect x="20" y="18" width="92" height="44" rx="4" fill="#2f9e44" opacity="0.22" stroke="#2f9e44"/>' +
-          '<circle cx="66" cy="40" r="12" fill="#495057"/>' +
-          '<text x="66" y="75" text-anchor="middle" font-size="8.5" font-weight="700" fill="#212529">PPD42NS</text>';
+    ppd42ns: (function () {
+      var OX = 10, OY = 26;
+      var BW = 149.6; // 44 mm × 3.4 px/mm (matches Uno R3 / Sensor Shield / RPi4 scale)
+      var BH = 200.6; // 59 mm × 3.4 px/mm
+
+      // CN1 5-pin exact top → bottom order: 5(T1) → 4(P1) → 3(+5V) → 2(P2) → 1(GND)
+      // Preserves legacy pin IDs (GND, P2, VCC_5V, P1) + adds T1
+      var pins = [
+        {
+          id: 'T1', label: '5: T1', x: 15.5, y: 59.0,
+          role: 'analog', voltage: '0~5V', side: 'left', pinStyle: 'male_pin', optional: true,
+          protocol: 'Pin 5 (T1): P2 출력 감도 임계값 조정 입력 (일반 사용 시 미연결/Open 권장)'
+        },
+        {
+          id: 'P1', label: '4: P1', x: 15.5, y: 67.5,
+          role: 'digital', voltage: '5V', side: 'left', pinStyle: 'male_pin',
+          protocol: 'Pin 4 (P1): 기본 먼지 감지 출력 (> 약 1 µm, 디지털 Low 펄스 점유율 LPO, 5V 로직 → 아두이노 디지털 핀 연결)'
+        },
+        {
+          id: 'VCC_5V', label: '3: +5V', x: 15.5, y: 76.0,
+          role: 'power_5v', voltage: '5V', side: 'left', pinStyle: 'male_pin',
+          protocol: 'Pin 3 (+5V): DC 5V 전원 입력 (내부 히터 구동 약 90 mA — 안정적인 5V 레일 권장)'
+        },
+        {
+          id: 'P2', label: '2: P2', x: 15.5, y: 84.5,
+          role: 'digital', voltage: '5V', side: 'left', pinStyle: 'male_pin', optional: true,
+          protocol: 'Pin 2 (P2): 큰 먼지 입자 감지 출력 (> 약 2.5 µm, 디지털 Low 펄스 점유율 LPO, 선택 연결)'
+        },
+        {
+          id: 'GND', label: '1: GND', x: 15.5, y: 93.0,
+          role: 'gnd', voltage: '0V', side: 'left', pinStyle: 'male_pin',
+          protocol: 'Pin 1 (GND): 0V 공통 접지'
+        }
+      ];
+
+      function renderTrimmer(x, y) {
+        var cx = +(x + 11.5).toFixed(2);
+        var cy = +(y + 11.5).toFixed(2);
+        return '' +
+          '<rect x="' + x + '" y="' + y + '" width="23" height="23" rx="1.6" fill="#1875D1" stroke="#0E4D8C" stroke-width="1.0"/>' +
+          '<circle cx="' + cx + '" cy="' + cy + '" r="8.2" fill="#0F5BAA" stroke="#0E4D8C" stroke-width="0.6"/>' +
+          '<circle cx="' + cx + '" cy="' + cy + '" r="6.4" fill="#EBD834" stroke="#B59F14" stroke-width="0.6"/>' +
+          '<path d="M' + (cx - 4.0) + ' ' + cy + ' H' + (cx + 4.0) + ' M' + cx + ' ' + (cy - 4.0) + ' V' + (cy + 4.0) + '" stroke="#99820B" stroke-width="2.0" stroke-linecap="round"/>';
       }
-    },
+
+      var ppdSvgCache =
+        '<defs>' +
+          '<linearGradient id="ppd42-metal-grad" x1="0%" y1="0%" x2="100%" y2="100%">' +
+            '<stop offset="0%" stop-color="#E6EBF0"/>' +
+            '<stop offset="38%" stop-color="#C8CFD6"/>' +
+            '<stop offset="72%" stop-color="#9AA4AE"/>' +
+            '<stop offset="100%" stop-color="#D5DCE3"/>' +
+          '</linearGradient>' +
+        '</defs>' +
+        /* Warm phenolic beige front PCB (44 × 59 mm) */
+        '<rect x="' + OX + '" y="' + OY + '" width="' + BW + '" height="' + BH + '" rx="2.0" fill="#C7B87D" stroke="#8F824F" stroke-width="1.6"/>' +
+        /* Subtle phenolic copper trace shading */
+        '<g fill="none" stroke="#B6A569" stroke-width="1.4" opacity="0.7" stroke-linecap="round" stroke-linejoin="round">' +
+          '<path d="M37 59 H48 M37 68 H48 M37 76 H48 M37 85 H48 M37 93 H48"/>' +
+          '<path d="M40 34 H72 L80 42"/>' +
+          '<path d="M132 100 H152 V176"/>' +
+        '</g>' +
+        /* 1. Left-top CN1 white 5-pin shrouded JST connector + pins protruding left */
+        '<text x="24.0" y="44.5" text-anchor="middle" dominant-baseline="central" font-size="4.4" font-weight="700" font-family="sans-serif" fill="#3B3420">SL2</text>' +
+        '<g>' +
+          '<rect x="6.5" y="57.7" width="10.0" height="2.6" rx="0.4" fill="#cfd6dd" stroke="#495057" stroke-width="0.4"/>' +
+          '<rect x="6.5" y="66.2" width="10.0" height="2.6" rx="0.4" fill="#cfd6dd" stroke="#495057" stroke-width="0.4"/>' +
+          '<rect x="6.5" y="74.7" width="10.0" height="2.6" rx="0.4" fill="#cfd6dd" stroke="#495057" stroke-width="0.4"/>' +
+          '<rect x="6.5" y="83.2" width="10.0" height="2.6" rx="0.4" fill="#cfd6dd" stroke="#495057" stroke-width="0.4"/>' +
+          '<rect x="6.5" y="91.7" width="10.0" height="2.6" rx="0.4" fill="#cfd6dd" stroke="#495057" stroke-width="0.4"/>' +
+        '</g>' +
+        '<rect x="12.0" y="51.0" width="24.5" height="50.0" rx="1.4" fill="#F2F4F7" stroke="#B8C0CC" stroke-width="1.0"/>' +
+        '<rect x="14.5" y="53.5" width="18.0" height="45.0" rx="0.8" fill="#E3E7ED" stroke="#CBD2DC" stroke-width="0.6"/>' +
+        '<line x1="14.5" y1="63.25" x2="32.5" y2="63.25" stroke="#B8C0CC" stroke-width="0.7"/>' +
+        '<line x1="14.5" y1="71.75" x2="32.5" y2="71.75" stroke="#B8C0CC" stroke-width="0.7"/>' +
+        '<line x1="14.5" y1="80.25" x2="32.5" y2="80.25" stroke="#B8C0CC" stroke-width="0.7"/>' +
+        '<line x1="14.5" y1="88.75" x2="32.5" y2="88.75" stroke="#B8C0CC" stroke-width="0.7"/>' +
+        '<text x="41.0" y="59.0" text-anchor="middle" dominant-baseline="central" font-size="4.2" font-weight="800" font-family="sans-serif" fill="#3B3420">5</text>' +
+        '<text x="41.8" y="76.0" transform="rotate(-90 41.8 76.0)" text-anchor="middle" dominant-baseline="central" font-size="4.4" font-weight="800" font-family="sans-serif" fill="#3B3420">CN1</text>' +
+        '<text x="41.0" y="93.0" text-anchor="middle" dominant-baseline="central" font-size="4.2" font-weight="800" font-family="sans-serif" fill="#3B3420">1</text>' +
+        /* 1b. Two blue square trimmers (VR) with yellow + rotors */
+        renderTrimmer(48.0, 43.0) +
+        renderTrimmer(48.0, 70.5) +
+        '<text x="76.5" y="86.5" text-anchor="middle" dominant-baseline="central" font-size="4.2" font-weight="700" font-family="sans-serif" fill="#3B3420">VR</text>' +
+        /* 1c. Cylindrical electrolytic capacitor (SUNCON 100µF 16V) */
+        '<circle cx="83.0" cy="43.0" r="9.5" fill="#1F4E46" stroke="#12302B" stroke-width="0.9"/>' +
+        '<circle cx="83.0" cy="43.0" r="7.6" fill="#CFD6DD" stroke="#7d8894" stroke-width="0.5"/>' +
+        '<path d="M77.5 43.0 H88.5 M83.0 37.5 V48.5 M83.0 43.0 L87.0 39.0" stroke="#9AA4AE" stroke-width="0.7" stroke-linecap="round"/>' +
+        /* 2. Top-right angled brushed silver metal shield protruding ~6.5 mm above PCB */
+        '<path d="M119 4 L154 4 L164 14 L164 44 L134 84 L84 96 L82 74 Z" fill="url(#ppd42-metal-grad)" stroke="#5E6770" stroke-width="1.2" stroke-linejoin="round"/>' +
+        '<path d="M121 7.5 L152 7.5 L160.5 16 L160.5 42.5 L131.5 80.5 L87 91.5 L85.5 75.5 Z" fill="none" stroke="#FFFFFF" stroke-width="0.7" opacity="0.55"/>' +
+        '<line x1="92" y1="68" x2="148" y2="18" stroke="#7d8894" stroke-width="0.6" opacity="0.45"/>' +
+        /* 3. Right exposed PCB strip: PbF RoHS, SL1, Ø4.5mm mounting hole, SH, unpopulated C8 */
+        '<rect x="142.8" y="75.2" width="14.2" height="7.4" rx="0.6" fill="none" stroke="#3B3420" stroke-width="0.6"/>' +
+        '<text x="149.9" y="78.9" text-anchor="middle" dominant-baseline="central" font-size="3.6" font-weight="800" font-family="sans-serif" fill="#3B3420">PbF</text>' +
+        '<text x="149.9" y="87.2" text-anchor="middle" dominant-baseline="central" font-size="3.6" font-weight="700" font-family="sans-serif" fill="#3B3420">RoHS</text>' +
+        '<text x="149.9" y="96.0" text-anchor="middle" dominant-baseline="central" font-size="3.8" font-weight="700" font-family="sans-serif" fill="#3B3420">SL1</text>' +
+        '<circle cx="142.0" cy="114.5" r="9.8" fill="#D8D0A8" stroke="#8F824F" stroke-width="0.9"/><circle cx="142.0" cy="114.5" r="7.4" fill="#f8fafc"/>' +
+        '<text x="144.0" y="131.0" text-anchor="middle" dominant-baseline="central" font-size="4.8" font-weight="800" font-family="sans-serif" fill="#3B3420">SH</text>' +
+        /* Unpopulated C8 capacitor footprint + 5 */
+        '<circle cx="144.0" cy="196.0" r="8.2" fill="none" stroke="#3B3420" stroke-width="0.8"/>' +
+        '<path d="M144.0 187.8 A8.2 8.2 0 0 0 144.0 204.2 Z" fill="#3B3420" opacity="0.28"/>' +
+        '<text x="144.0" y="209.5" text-anchor="middle" dominant-baseline="central" font-size="4.2" font-weight="700" font-family="sans-serif" fill="#3B3420">C8</text>' +
+        '<text x="154.5" y="217.5" text-anchor="middle" dominant-baseline="central" font-size="4.4" font-weight="700" font-family="sans-serif" fill="#3B3420">5</text>' +
+        /* 4. Bottom large black optical chamber housing with molded features */
+        '<path d="M10 103.5 H77 L84 96 L130 91 L128.5 96 V137.5 H148.5 V176.5 H128.5 V226.6 H76 V216 H34 V226.6 H10 Z" fill="#1B1E23" stroke="#353B45" stroke-width="1.0" stroke-linejoin="round"/>' +
+        /* Center angled optical chamber recess + diagonal baffle rib */
+        '<path d="M44 118 L108 106 L120 124 L112 162 L42 160 Z" fill="#0B0D10" stroke="#2C323B" stroke-width="0.9"/>' +
+        '<polygon points="48,144 112,115 117,122 53,151" fill="#252A32" stroke="#353B45" stroke-width="0.6"/>' +
+        /* Left & right mid vertical air vent slots */
+        '<rect x="16.0" y="112.0" width="14.0" height="32.0" rx="2.0" fill="#0B0D10" stroke="#353B45" stroke-width="0.7"/>' +
+        '<line x1="23.0" y1="114.0" x2="23.0" y2="142.0" stroke="#252A32" stroke-width="1.6"/>' +
+        '<rect x="131.5" y="141.5" width="13.0" height="31.0" rx="2.0" fill="#0B0D10" stroke="#353B45" stroke-width="0.7"/>' +
+        '<line x1="138.0" y1="143.5" x2="138.0" y2="170.5" stroke="#252A32" stroke-width="1.5"/>' +
+        /* Lower-center circular lens boss */
+        '<circle cx="60.5" cy="171.0" r="7.8" fill="#252A32" stroke="#353B45" stroke-width="0.8"/>' +
+        '<circle cx="60.5" cy="171.0" r="4.6" fill="#0B0D10" stroke="#495057" stroke-width="0.6"/>' +
+        '<circle cx="59.0" cy="169.5" r="1.4" fill="#6c757d" opacity="0.5"/>' +
+        /* Tilted diamond recess */
+        '<polygon points="86,172 99,184 86,196 73,184" fill="#0B0D10" stroke="#353B45" stroke-width="0.8"/>' +
+        '<polygon points="86,176 94,184 86,192 78,184" fill="#15181d"/>' +
+        /* Bottom intake step shadow */
+        '<rect x="34.0" y="216.0" width="42.0" height="3.2" fill="#0B0D10"/>' +
+        /* Bottom-right embossed PPD42 stamp box */
+        '<rect x="106.5" y="174.5" width="16.5" height="36.0" rx="1.2" fill="#15181C" stroke="#353B45" stroke-width="0.8"/>' +
+        '<text x="114.75" y="192.5" transform="rotate(-90 114.75 192.5)" text-anchor="middle" dominant-baseline="central" font-size="6.2" font-weight="800" font-family="sans-serif" fill="#6C757D" letter-spacing="0.4">PPD42</text>';
+
+      var infoRegions = [
+        { id: 'silver_shield',   label: '금속 열대류 덮개 (상단)', x: 82.0, y: 4.0,   w: 82.0,  h: 92.0,  tooltip: '반드시 은색 금속 덮개가 위를 향하도록 수직(세로) 설치 — 내부 히터 열대류 방식' },
+        { id: 'vr_trimmers',     label: '파란색 VR 트리머 2개',     x: 48.0, y: 43.0,  w: 23.0,  h: 50.5,  tooltip: '파란색 가변저항(VR) 2개는 공장 교정 부품 — 임의 회전 금지' },
+        { id: 'optical_chamber', label: '광학 먼지 챔버 (PPD42)',   x: 10.0, y: 103.5, w: 118.5, h: 123.1, tooltip: 'Shinyei PPD42 광학식 먼지 챔버 — 수직 열대류 상승 기류로 입자 계측' }
+      ];
+
+      return {
+        kind: 'ppd42ns',
+        name: 'PPD42NS 광학 먼지',
+        shortName: 'PPD42NS',
+        category: 'sensor',
+        badge: '5V · LPO (D25)',
+        w: 172,
+        h: 234,
+        pins: pins,
+        infoRegions: infoRegions,
+        svg: function () { return ppdSvgCache; }
+      };
+    })(),
     sdp810: {
       kind: 'sdp810', name: 'SDP810 차압 센서', shortName: 'SDP810', category: 'sensor', badge: 'I2C · 차압',
       w: 112, h: 78,

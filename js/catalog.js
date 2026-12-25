@@ -269,11 +269,11 @@
       {
         kind: 'ppd42ns',
         name: 'PPD42NS 광학 먼지',
-        sx: 5.9, sy: 4.5, sz: 2.2,
-        color: '#845ef7',
+        sx: 4.4, sy: 5.9, sz: 1.6,
+        color: '#c7b87d',
         pin: 'D25',
         category: 'sensor',
-        memo: '외부/리턴 입자 비교 계측'
+        memo: 'Shinyei PPD42NS 광학식 먼지 센서 (44×59×16mm, 반드시 은색 덮개 위로 수직 설치 · 파란 VR 임의 회전 금지)'
       },
       {
         kind: 'sdp810',
