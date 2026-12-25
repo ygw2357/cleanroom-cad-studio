@@ -323,11 +323,11 @@
       {
         kind: 'bh1750',
         name: 'BH1750 조도 센서',
-        sx: 1.8, sy: 1.4, sz: 0.4,
-        color: '#ffd43b',
+        sx: 2.4, sy: 0.5, sz: 2.0,
+        color: '#14161A',
         pin: 'I2C 0x23',
         category: 'sensor',
-        memo: '청정 구역 내부 조도 측정'
+        memo: 'YUROBOT BH1750 조도 센서 (24×20mm, 3.3~5V LDO/레벨시프터 내장, 우측 4핀 위→아래 SCL/SDA/VCC/GND · I2C 0x23)'
       },
       {
         kind: 'hcsr04',

@@ -1696,22 +1696,223 @@
           '<text x="45" y="28" text-anchor="middle" font-size="7" font-weight="700" fill="#fff">NTC</text>';
       }
     },
-    bh1750: {
-      kind: 'bh1750', name: 'BH1750 조도 센서', shortName: 'BH1750', category: 'sensor', badge: 'I2C 0x23',
-      w: 102, h: 74,
-      pins: [
-        { id:'VCC',  label:'VCC', x:18, y:66, role:'power_5v', voltage:'3.3~5V', protocol:'전원', side:'bottom' },
-        { id:'GND',  label:'GND', x:34, y:66, role:'gnd',      voltage:'0V',     protocol:'접지', side:'bottom' },
-        { id:'SCL',  label:'SCL', x:51, y:66, role:'i2c_scl',  voltage:'3.3/5V', protocol:'I2C SCL', side:'bottom' },
-        { id:'SDA',  label:'SDA', x:68, y:66, role:'i2c_sda',  voltage:'3.3/5V', protocol:'I2C SDA', side:'bottom' },
-        { id:'ADDR', label:'ADD', x:84, y:66, role:'digital',  voltage:'0/3.3V', protocol:'주소 선택', side:'bottom' }
-      ],
-      svg: function () {
-        return '<rect x="10" y="8" width="82" height="56" rx="6" fill="#3b5bdb" stroke="#2b44b5" stroke-width="2"/>' +
-          '<circle cx="51" cy="29" r="13" fill="#ffd43b" stroke="#f08c00" stroke-width="2"/>' +
-          '<text x="51" y="54" text-anchor="middle" font-size="8" font-weight="700" fill="#fff">BH1750</text>';
+    bh1750: (function () {
+      // YUROBOT BH1750 4-pin module (24 × 20 mm, 3.4 px/mm) — right pins top → bottom: SCL · SDA · VCC · GND
+      var pins = [
+        {
+          id: 'SCL', label: 'SCL', x: 110.5, y: 25.0,
+          role: 'i2c_scl', voltage: '3.3/5V', side: 'right', pinStyle: 'male_pin',
+          protocol: 'SCL: I2C 클럭 (Arduino Uno A5 / Mega D21 / Sensor Shield IIC-SCL / Raspberry Pi GPIO3)'
+        },
+        {
+          id: 'SDA', label: 'SDA', x: 110.5, y: 33.7,
+          role: 'i2c_sda', voltage: '3.3/5V', side: 'right', pinStyle: 'male_pin',
+          protocol: 'SDA: I2C 데이터 (Arduino Uno A4 / Mega D20 / Sensor Shield IIC-SDA / Raspberry Pi GPIO2)'
+        },
+        {
+          id: 'VCC', label: 'VCC', x: 110.5, y: 42.3,
+          role: 'power_5v', voltage: '3.3~5V', side: 'right', pinStyle: 'male_pin',
+          protocol: 'VCC: DC 3.3V ~ 5V 전원 입력 (보드 내 3.3V LDO 및 I2C 레벨 시프터 내장 — 아두이노 5V·라즈베리파이 3.3V 모두 호환)'
+        },
+        {
+          id: 'GND', label: 'GND', x: 110.5, y: 51.0,
+          role: 'gnd', voltage: '0V', side: 'right', pinStyle: 'male_pin',
+          protocol: 'GND: 0V 공통 접지'
+        }
+      ];
+
+      function renderSilverHole(cx, cy) {
+        return '' +
+          '<circle cx="' + cx + '" cy="' + cy + '" r="6.6" fill="#C8CFD8" stroke="#8F99A6" stroke-width="0.6"/>' +
+          '<circle cx="' + cx + '" cy="' + cy + '" r="4.6" fill="#f8fafc" stroke="#64748b" stroke-width="0.35"/>';
       }
-    },
+
+      function renderChipRes(cx, cy, code) {
+        var x = +(cx - 1.7).toFixed(2);
+        var y = +(cy - 2.8).toFixed(2);
+        return '' +
+          '<rect x="' + x + '" y="' + y + '" width="3.4" height="5.6" rx="0.4" fill="#1b1f25" stroke="#3d444f" stroke-width="0.25"/>' +
+          '<rect x="' + x + '" y="' + y + '" width="3.4" height="1.05" rx="0.2" fill="#d5dce3"/>' +
+          '<rect x="' + x + '" y="' + (y + 4.55).toFixed(2) + '" width="3.4" height="1.05" rx="0.2" fill="#d5dce3"/>' +
+          '<text x="' + cx + '" y="' + cy + '" text-anchor="middle" dominant-baseline="central" font-size="1.45" font-weight="700" font-family="monospace" fill="#d0d7de">' + code + '</text>';
+      }
+
+      function renderCerCap(cx, cy) {
+        var x = +(cx - 1.6).toFixed(2);
+        var y = +(cy - 2.7).toFixed(2);
+        return '' +
+          '<rect x="' + x + '" y="' + y + '" width="3.2" height="5.4" rx="0.4" fill="#b88652" stroke="#75522d" stroke-width="0.25"/>' +
+          '<rect x="' + x + '" y="' + y + '" width="3.2" height="1.05" rx="0.2" fill="#d5dce3"/>' +
+          '<rect x="' + x + '" y="' + (y + 4.35).toFixed(2) + '" width="3.2" height="1.05" rx="0.2" fill="#d5dce3"/>';
+      }
+
+      function renderSot23(cx, cy) {
+        var x = +(cx - 2.0).toFixed(2);
+        var y = +(cy - 3.2).toFixed(2);
+        return '' +
+          '<g fill="#d5dce3">' +
+            '<rect x="' + (x - 1.0).toFixed(2) + '" y="' + (cy - 0.5).toFixed(2) + '" width="1.1" height="1.0"/>' +
+            '<rect x="' + (x + 3.9).toFixed(2) + '" y="' + (cy - 2.3).toFixed(2) + '" width="1.1" height="1.0"/>' +
+            '<rect x="' + (x + 3.9).toFixed(2) + '" y="' + (cy + 1.3).toFixed(2) + '" width="1.1" height="1.0"/>' +
+          '</g>' +
+          '<rect x="' + x + '" y="' + y + '" width="4.0" height="6.4" rx="0.4" fill="#171b21" stroke="#495057" stroke-width="0.3"/>' +
+          '<circle cx="' + (x + 0.9).toFixed(2) + '" cy="' + (y + 1.0).toFixed(2) + '" r="0.35" fill="#868e96"/>';
+      }
+
+      var rows = [28.4, 38.0, 47.6];
+      var smdSvg =
+        renderChipRes(33.4, rows[0], '102') +
+        renderCerCap(33.4, rows[1]) +
+        renderChipRes(33.4, rows[2], '472') +
+        renderChipRes(39.2, rows[0], '472') +
+        renderChipRes(39.2, rows[1], '472') +
+        renderCerCap(39.2, rows[2]) +
+        renderSot23(46.4, rows[0]) +
+        renderSot23(46.4, rows[1]) +
+        renderSot23(46.4, rows[2]) +
+        renderChipRes(53.6, rows[0], '472') +
+        renderChipRes(53.6, rows[1], '472') +
+        renderCerCap(53.6, rows[2]);
+
+      var headerRows = [
+        { label: 'SCL', y: 25.0 },
+        { label: 'SDA', y: 33.7 },
+        { label: 'VCC', y: 42.3 },
+        { label: 'GND', y: 51.0 }
+      ];
+      var pinLabelsSvg = headerRows.map(function (r) {
+        return '' +
+          '<text x="71.6" y="' + r.y + '" text-anchor="end" dominant-baseline="central" font-size="4.2" font-weight="800" font-family="sans-serif" fill="#eef2f6">' + r.label + '</text>' +
+          '<line x1="73.8" y1="' + (r.y - 2.6).toFixed(2) + '" x2="73.8" y2="' + (r.y + 2.6).toFixed(2) + '" stroke="#eef2f6" stroke-width="0.65" stroke-linecap="round"/>';
+      }).join('');
+
+      var malePinsSvg = headerRows.map(function (r) {
+        var py = +(r.y - 1.2).toFixed(2);
+        return '' +
+          '<polygon points="84.6,' + py + ' 113.0,' + py + ' 114.5,' + r.y + ' 113.0,' + (py + 2.4).toFixed(2) + ' 84.6,' + (py + 2.4).toFixed(2) + '" fill="url(#bh1750-gold-pin)" stroke="#8c7538" stroke-width="0.35"/>';
+      }).join('');
+
+      // YUROBOT white vector logo (squared-rounded U, robot-face O) within x: 12.0..55.0, y: 58.6..66.8
+      var yurobotSvg =
+        '<g transform="translate(12.2, 59.0)" fill="none" stroke="#eef2f6" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round">' +
+          /* Y */
+          '<path d="M0.4,0.4 L2.6,3.7 L4.8,0.4 M2.6,3.7 L2.6,7.0"/>' +
+          /* U (squared-rounded) */
+          '<path d="M6.8,0.4 L6.8,5.6 Q6.8,7.0 8.2,7.0 L9.8,7.0 Q11.2,7.0 11.2,5.6 L11.2,0.4"/>' +
+          /* R */
+          '<path d="M13.4,7.0 L13.4,0.4 L16.2,0.4 Q17.6,0.4 17.6,2.1 Q17.6,3.8 16.2,3.8 L13.4,3.8 M15.6,3.8 L17.6,7.0"/>' +
+          /* O (robot face) */
+          '<rect x="19.6" y="0.4" width="5.2" height="6.6" rx="2.3"/>' +
+          '<circle cx="21.3" cy="2.8" r="0.55" fill="#eef2f6" stroke="none"/>' +
+          '<circle cx="23.1" cy="2.8" r="0.55" fill="#eef2f6" stroke="none"/>' +
+          '<path d="M21.0,4.8 Q22.2,5.7 23.4,4.8" stroke-width="0.8"/>' +
+          /* B */
+          '<path d="M26.9,7.0 L26.9,0.4 L29.7,0.4 Q31.1,0.4 31.1,2.0 Q31.1,3.5 29.5,3.6 L26.9,3.6 M29.5,3.6 Q31.3,3.7 31.3,5.3 Q31.3,7.0 29.7,7.0 L26.9,7.0"/>' +
+          /* O */
+          '<rect x="33.3" y="0.4" width="4.8" height="6.6" rx="2.3"/>' +
+          /* T */
+          '<path d="M39.6,0.4 L43.4,0.4 M41.5,0.4 L41.5,7.0"/>' +
+        '</g>';
+
+      var bhSvgCache =
+        '<defs>' +
+          '<linearGradient id="bh1750-gold-pin" x1="0%" y1="0%" x2="0%" y2="100%">' +
+            '<stop offset="0%" stop-color="#EAD798"/>' +
+            '<stop offset="45%" stop-color="#D4BE7A"/>' +
+            '<stop offset="100%" stop-color="#A89150"/>' +
+          '</linearGradient>' +
+          '<linearGradient id="bh1750-die-grad" x1="0%" y1="0%" x2="100%" y2="100%">' +
+            '<stop offset="0%" stop-color="#4e627a"/>' +
+            '<stop offset="45%" stop-color="#1b2633"/>' +
+            '<stop offset="100%" stop-color="#0d1117"/>' +
+          '</linearGradient>' +
+        '</defs>' +
+        /* 1. Glossy jet-black rounded PCB (24 × 20 mm, r = 2.5 mm) */
+        '<rect x="4" y="4" width="81.6" height="68" rx="8.5" ry="8.5" fill="#14161A" stroke="#060709" stroke-width="1.5"/>' +
+        /* Subtle dark-gray PCB traces */
+        '<g fill="none" stroke="#242830" stroke-width="1.0" stroke-linecap="round">' +
+          '<path d="M22 36 H31 M22 44 H31 M36 28 H43 M36 38 H43 M36 48 H43"/>' +
+          '<path d="M49 28 H59 V25 H76 M49 38 H59 V34 H76 M56 42 H76 M56 51 H76"/>' +
+        '</g>' +
+        /* 2. Two smooth silver/tin M3 mounting holes (no gold via-rings) */
+        renderSilverHole(66.8, 13.4) +
+        renderSilverHole(66.8, 62.6) +
+        /* 3. Left-top horizontal white lightbulb icon (x: 8.5..27.6, y: 9.5..23.5) */
+        '<g fill="none" stroke="#eef2f6" stroke-width="0.95" stroke-linecap="round" stroke-linejoin="round">' +
+          /* 5 short light rays on left */
+          '<line x1="8.8" y1="16.5" x2="11.0" y2="16.5"/>' +
+          '<line x1="10.1" y1="12.6" x2="11.8" y2="13.8"/>' +
+          '<line x1="10.1" y1="20.4" x2="11.8" y2="19.2"/>' +
+          '<line x1="13.1" y1="10.0" x2="14.1" y2="11.7"/>' +
+          '<line x1="13.1" y1="23.0" x2="14.1" y2="21.3"/>' +
+          /* glass globe + tapered neck */
+          '<path d="M21.0,13.9 A4.4,4.4 0 1,0 21.0,19.1 L23.5,18.7 L23.5,14.3 Z"/>' +
+          /* internal C filament */
+          '<path d="M18.6,14.7 A2.0,2.0 0 1,0 18.6,18.3" stroke-width="0.8"/>' +
+          /* screw base threads & rounded contact tip */
+          '<line x1="24.5" y1="14.2" x2="24.5" y2="18.8"/>' +
+          '<line x1="25.6" y1="14.5" x2="25.6" y2="18.5"/>' +
+          '<path d="M26.4,15.3 A1.2,1.2 0 0,1 26.4,17.7"/>' +
+        '</g>' +
+        /* 4. Left-mid bold white circle + BH1750FVI 6-pin WSOF6 optical sensor chip */
+        '<circle cx="17.2" cy="40.0" r="10.6" fill="#14161A" stroke="#eef2f6" stroke-width="1.5"/>' +
+        '<g fill="#d5dce3">' +
+          '<rect x="14.9" y="33.4" width="1.1" height="1.5"/>' +
+          '<rect x="16.65" y="33.4" width="1.1" height="1.5"/>' +
+          '<rect x="18.4" y="33.4" width="1.1" height="1.5"/>' +
+          '<rect x="14.9" y="45.1" width="1.1" height="1.5"/>' +
+          '<rect x="16.65" y="45.1" width="1.1" height="1.5"/>' +
+          '<rect x="18.4" y="45.1" width="1.1" height="1.5"/>' +
+        '</g>' +
+        '<rect x="14.4" y="34.8" width="5.6" height="10.4" rx="0.6" fill="#1e1917" stroke="#5a4d46" stroke-width="0.45"/>' +
+        '<rect x="15.5" y="37.0" width="3.4" height="6.0" rx="0.3" fill="url(#bh1750-die-grad)" stroke="#6c757d" stroke-width="0.25"/>' +
+        '<line x1="15.9" y1="37.7" x2="18.4" y2="40.2" stroke="#dcefff" stroke-opacity="0.45" stroke-width="0.45"/>' +
+        /* 5. Top-center silkscreen BH1750 / Sensor */
+        '<text x="43.5" y="10.6" text-anchor="middle" dominant-baseline="central" font-size="5.6" font-weight="800" font-family="sans-serif" fill="#eef2f6">BH1750</text>' +
+        '<text x="43.5" y="18.6" text-anchor="middle" dominant-baseline="central" font-size="4.6" font-weight="700" font-family="sans-serif" fill="#eef2f6">Sensor</text>' +
+        /* 6. Central 4-col × 3-row SMD array */
+        smdSvg +
+        /* 7. Bottom left~center YUROBOT logo */
+        yurobotSvg +
+        /* 8. Right pin labels & 4 short vertical white divider segments */
+        pinLabelsSvg +
+        /* 9. Right 1×4 black header base & 4 light-gold male pins */
+        '<rect x="76.2" y="20.6" width="8.4" height="34.8" rx="0.8" fill="#1c2026" stroke="#3c434d" stroke-width="0.45"/>' +
+        '<g stroke="#2d333c" stroke-width="0.5">' +
+          '<line x1="76.5" y1="29.35" x2="84.3" y2="29.35"/>' +
+          '<line x1="76.5" y1="38.0"  x2="84.3" y2="38.0"/>' +
+          '<line x1="76.5" y1="46.65" x2="84.3" y2="46.65"/>' +
+        '</g>' +
+        malePinsSvg;
+
+      var infoRegions = [
+        {
+          id: 'bh1750_addr',
+          label: 'BH1750FVI 수광 칩 (0x23)',
+          x: 6.0, y: 28.5, w: 22.5, h: 23.0,
+          tooltip: '기본 I2C 주소: 0x23 (ADD 핀 미노출 모듈 — 다중 연결 시 I2C 멀티플렉서 필요)'
+        },
+        {
+          id: 'bh1750_pin_order',
+          label: 'BH1750 핀 배열 주의',
+          x: 60.0, y: 20.5, w: 25.0, h: 35.0,
+          tooltip: '핀 순서 주의: 이 모듈은 SCL-SDA-VCC-GND 순서이므로 Sensor Shield V5.0의 IIC 헤더(SCL-SDA-GND-VCC)에 일자 4핀 케이블로 그대로 꽂으면 VCC/GND가 뒤바뀜! 개별 점퍼선으로 교차 연결 필수'
+        }
+      ];
+
+      return {
+        kind: 'bh1750',
+        name: 'BH1750 조도 센서',
+        shortName: 'BH1750',
+        category: 'sensor',
+        badge: 'I2C 0x23 · 3.3~5V',
+        w: 118,
+        h: 76,
+        pins: pins,
+        infoRegions: infoRegions,
+        svg: function () { return bhSvgCache; }
+      };
+    })(),
     hcsr04: {
       kind: 'hcsr04', name: 'HC-SR04 초음파', shortName: 'HC-SR04', category: 'sensor', badge: '5V · D34/35',
       w: 132, h: 78,
