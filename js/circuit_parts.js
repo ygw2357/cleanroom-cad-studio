@@ -169,6 +169,67 @@
         ['A5(SCL)', 'A5', 'i2c_scl', '5V',   'ADC5 / I2C SCL']
       ], 2.362, 2.42, 'bottom');
 
+      // Official Arduino Uno R3 Rev3 ATmega328P ICSP 2x3 male header (Pin 1 = MISO top-left with USB on left)
+      var icsp328Pins = [
+        { id: 'ICSP_MISO',  label: 'ICSP1 MISO',  x: toX(2.893), y: toY(-0.354), role: 'spi',      voltage: '5V', protocol: 'SPI MISO (디지털 D12와 내부 공유)',        side: 'right', pinStyle: 'male_pin', optional: true, sharedWith: 'D12' },
+        { id: 'ICSP_5V',    label: 'ICSP2 5V',    x: toX(3.147), y: toY(-0.354), role: 'power_5v', voltage: '5V', protocol: '5V 전원 출력 (⚠ 합선 주의!)',              side: 'right', pinStyle: 'male_pin', optional: true },
+        { id: 'ICSP_SCK',   label: 'ICSP3 SCK',   x: toX(2.893), y: toY(-0.10),  role: 'spi',      voltage: '5V', protocol: 'SPI SCK (디지털 D13과 내부 공유)',         side: 'right', pinStyle: 'male_pin', optional: true, sharedWith: 'D13' },
+        { id: 'ICSP_MOSI',  label: 'ICSP4 MOSI',  x: toX(3.147), y: toY(-0.10),  role: 'spi',      voltage: '5V', protocol: 'SPI MOSI (디지털 D11과 내부 공유)',        side: 'right', pinStyle: 'male_pin', optional: true, sharedWith: 'D11' },
+        { id: 'ICSP_RESET', label: 'ICSP5 RESET', x: toX(2.893), y: toY(0.154),  role: 'digital',  voltage: '5V', protocol: 'ATmega328P 리셋 (RESET과 내부 공유)',      side: 'right', pinStyle: 'male_pin', optional: true, sharedWith: 'RESET' },
+        { id: 'ICSP_GND',   label: 'ICSP6 GND',   x: toX(3.147), y: toY(0.154),  role: 'gnd',      voltage: '0V', protocol: '접지 (5V 핀 인접 — 합선 주의)',            side: 'right', pinStyle: 'male_pin', optional: true }
+      ];
+
+      // Non-clickable hover info regions (not wired in normal circuits)
+      var infoRegions = [
+        {
+          id: 'icsp_16u2',
+          label: 'ICSP (ATmega16U2)',
+          x: toX(-1.52 - 0.40),
+          y: toY(-1.96 - 0.27),
+          w: +(0.80 * S).toFixed(2),
+          h: +(0.54 * S).toFixed(2),
+          tooltip: 'ATmega16U2용 ICSP (USB 통신 칩 펌웨어 복구·USB HID용, 일반 배선 미사용)'
+        },
+        {
+          id: 'jp2',
+          label: 'JP2',
+          x: toX(-1.58 - 0.14),
+          y: toY(-1.52 - 0.14),
+          w: +(0.534 * S).toFixed(2),
+          h: +(0.534 * S).toFixed(2),
+          tooltip: 'JP2 (ATmega16U2 예비 핀 PB4~PB7, 미납땜·일반 스케치 미사용)'
+        }
+      ];
+
+      function renderMaleHeaderSvg(xc, zc, colsX, rowsZ) {
+        var bw = +(colsX * PITCH_PX).toFixed(2);
+        var bh = +(rowsZ * PITCH_PX).toFixed(2);
+        var bx = +(toX(xc) - bw / 2).toFixed(2);
+        var by = +(toY(zc) - bh / 2).toFixed(2);
+        var out = '<rect x="' + bx + '" y="' + by + '" width="' + bw + '" height="' + bh + '" rx="1.2" fill="#1b1f24" stroke="#0d1014" stroke-width="0.8"/>';
+        // Subtle plastic segment dividers between male pins
+        for (var gx = 1; gx < colsX; gx++) {
+          var lx = +(bx + gx * PITCH_PX).toFixed(2);
+          out += '<line x1="' + lx + '" y1="' + (by + 0.6).toFixed(2) + '" x2="' + lx + '" y2="' + (by + bh - 0.6).toFixed(2) + '" stroke="#0d1014" stroke-width="0.6"/>';
+        }
+        for (var gz = 1; gz < rowsZ; gz++) {
+          var ly = +(by + gz * PITCH_PX).toFixed(2);
+          out += '<line x1="' + (bx + 0.6).toFixed(2) + '" y1="' + ly + '" x2="' + (bx + bw - 0.6).toFixed(2) + '" y2="' + ly + '" stroke="#0d1014" stroke-width="0.6"/>';
+        }
+        // Protruding square metallic male pins
+        for (var ix = 0; ix < colsX; ix++) {
+          for (var iz = 0; iz < rowsZ; iz++) {
+            var px = toX(xc - ((colsX - 1) * PITCH) / 2 + ix * PITCH);
+            var py = toY(zc - ((rowsZ - 1) * PITCH) / 2 + iz * PITCH);
+            out +=
+              '<rect x="' + (px - 2.2).toFixed(2) + '" y="' + (py - 2.2).toFixed(2) + '" width="4.4" height="4.4" rx="0.4" fill="#adb5bd" stroke="#343a40" stroke-width="0.5"/>' +
+              '<rect x="' + (px - 1.3).toFixed(2) + '" y="' + (py - 1.3).toFixed(2) + '" width="2.6" height="2.6" rx="0.25" fill="#f1f5f9"/>' +
+              '<rect x="' + (px - 1.1).toFixed(2) + '" y="' + (py - 1.1).toFixed(2) + '" width="1.1" height="1.1" fill="#ffffff" opacity="0.9"/>';
+          }
+        }
+        return out;
+      }
+
       function renderFemaleHeaderSvg(pinPositions, yCenter) {
         var firstX = pinPositions[0].x;
         var lastX = pinPositions[pinPositions.length - 1].x;
@@ -273,20 +334,24 @@
           '<path d="M' + (toX(-1.06) - 9.8).toFixed(2) + ' ' + toY(1.72) + ' A10.2 10.2 0 0 1 ' + (toX(-1.06) + 9.8).toFixed(2) + ' ' + toY(1.72) + ' Z" fill="#212529" opacity="0.85"/>' +
           '<text x="' + toX(-1.06) + '" y="' + (toY(1.72) + 4.2).toFixed(2) + '" text-anchor="middle" font-size="5.5" font-weight="700" fill="#212529">47</text>' +
           /* ATmega16U2 QFN + 16MHz silver crystal */
-          '<rect x="' + toX(-1.87) + '" y="' + toY(-1.20) + '" width="17" height="17" rx="1.2" fill="#1c2026" stroke="#64748b" stroke-width="0.8"/>' +
+          '<rect x="' + toX(-1.83) + '" y="' + toY(-1.11) + '" width="17" height="17" rx="1.2" fill="#1c2026" stroke="#64748b" stroke-width="0.8"/>' +
           '<rect x="' + toX(-2.04) + '" y="' + toY(-0.31) + '" width="36" height="14.2" rx="7.1" fill="#dce3ea" stroke="#64748b" stroke-width="1"/>' +
-          /* ICSP 2x3 headers (top-left & right-middle) */
-          '<rect x="' + toX(-2.26) + '" y="' + toY(-2.10) + '" width="25.8" height="17.2" rx="1" fill="#1c2026"/>' +
-          '<g fill="#d8e0e8">' +
-            '<circle cx="' + toX(-2.13) + '" cy="' + toY(-1.98) + '" r="1.7"/><circle cx="' + toX(-1.88) + '" cy="' + toY(-1.98) + '" r="1.7"/><circle cx="' + toX(-1.63) + '" cy="' + toY(-1.98) + '" r="1.7"/>' +
-            '<circle cx="' + toX(-2.13) + '" cy="' + toY(-1.72) + '" r="1.7"/><circle cx="' + toX(-1.88) + '" cy="' + toY(-1.72) + '" r="1.7"/><circle cx="' + toX(-1.63) + '" cy="' + toY(-1.72) + '" r="1.7"/>' +
+          /* 1) ATmega16U2 ICSP 3x2 male header (right of reset, left of AREF, above JP2) */
+          renderMaleHeaderSvg(-1.52, -1.96, 3, 2) +
+          '<circle cx="' + toX(-1.98) + '" cy="' + toY(-2.087) + '" r="1.2" fill="#f8fafc"/>' +
+          /* 2) JP2 unpopulated 2x2 through-hole pads (flat empty holes, vertical JP2 label on left) */
+          '<rect x="' + toX(-1.70) + '" y="' + toY(-1.64) + '" width="' + (0.494 * S).toFixed(2) + '" height="' + (0.494 * S).toFixed(2) + '" rx="1.4" fill="none" stroke="#f1f5f9" stroke-width="0.7" opacity="0.9"/>' +
+          '<g>' +
+            '<circle cx="' + toX(-1.58)  + '" cy="' + toY(-1.52)  + '" r="2.9" fill="#dce3ea" stroke="#64748b" stroke-width="0.5"/><circle cx="' + toX(-1.58)  + '" cy="' + toY(-1.52)  + '" r="1.55" fill="#08274d"/>' +
+            '<circle cx="' + toX(-1.326) + '" cy="' + toY(-1.52)  + '" r="2.9" fill="#dce3ea" stroke="#64748b" stroke-width="0.5"/><circle cx="' + toX(-1.326) + '" cy="' + toY(-1.52)  + '" r="1.55" fill="#08274d"/>' +
+            '<circle cx="' + toX(-1.58)  + '" cy="' + toY(-1.266) + '" r="2.9" fill="#dce3ea" stroke="#64748b" stroke-width="0.5"/><circle cx="' + toX(-1.58)  + '" cy="' + toY(-1.266) + '" r="1.55" fill="#08274d"/>' +
+            '<circle cx="' + toX(-1.326) + '" cy="' + toY(-1.266) + '" r="2.9" fill="#dce3ea" stroke="#64748b" stroke-width="0.5"/><circle cx="' + toX(-1.326) + '" cy="' + toY(-1.266) + '" r="1.55" fill="#08274d"/>' +
           '</g>' +
-          '<rect x="' + toX(2.77) + '" y="' + toY(-0.48) + '" width="17.2" height="25.8" rx="1" fill="#1c2026"/>' +
-          '<g fill="#d8e0e8">' +
-            '<circle cx="' + toX(2.89) + '" cy="' + toY(-0.35) + '" r="1.7"/><circle cx="' + toX(3.15) + '" cy="' + toY(-0.35) + '" r="1.7"/>' +
-            '<circle cx="' + toX(2.89) + '" cy="' + toY(-0.10) + '" r="1.7"/><circle cx="' + toX(3.15) + '" cy="' + toY(-0.10) + '" r="1.7"/>' +
-            '<circle cx="' + toX(2.89) + '" cy="' + toY(0.15) + '" r="1.7"/><circle cx="' + toX(3.15) + '" cy="' + toY(0.15) + '" r="1.7"/>' +
-          '</g>' +
+          '<text x="' + toX(-1.82) + '" y="' + toY(-1.393) + '" transform="rotate(-90 ' + toX(-1.82) + ' ' + toY(-1.393) + ')" text-anchor="middle" dominant-baseline="central" font-size="5.4" font-weight="700" font-family="monospace, sans-serif" fill="#f1f5f9">JP2</text>' +
+          /* 3) ATmega328P ICSP 2x3 male header (right edge, ICSP label above, Pin 1 MISO dot top-left) */
+          '<text x="' + toX(3.02) + '" y="' + toY(-0.59) + '" text-anchor="middle" dominant-baseline="central" font-size="5.6" font-weight="700" font-family="monospace, sans-serif" fill="#f1f5f9">ICSP</text>' +
+          '<circle cx="' + toX(2.65) + '" cy="' + toY(-0.354) + '" r="1.4" fill="#f8fafc"/>' +
+          renderMaleHeaderSvg(3.02, -0.10, 2, 3) +
           /* DIP-28 ATmega328P-U chip with 28 silver legs */
           '<rect x="' + (dipX - 62.2).toFixed(2) + '" y="' + (dipY - 14.5).toFixed(2) + '" width="124.4" height="29" rx="2" fill="#181b20" stroke="#343a40" stroke-width="0.9"/>' +
           '<g stroke="#cfd6de" stroke-width="2.1">' +
@@ -336,7 +401,8 @@
         socketStyle: 'female_header',
         w: 264,
         h: 192,
-        pins: topLeftPins.concat(topRightPins, botLeftPins, botRightPins),
+        pins: topLeftPins.concat(topRightPins, botLeftPins, botRightPins, icsp328Pins),
+        infoRegions: infoRegions,
         svg: function () { return unoSvgCache; }
       };
     })(),

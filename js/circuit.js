@@ -313,11 +313,39 @@
         })();
 
         var isSocket = Boolean(pin.socket || def.socketStyle === 'female_header');
+        var isMalePin = pin.pinStyle === 'male_pin';
         var plugColor = connectedPinColor[nd.id + '::' + pin.id];
         var pHit;
         var pHover = null;
 
-        if (isSocket) {
+        if (isMalePin) {
+          // If a jumper wire is plugged onto a male pin, draw a female DuPont connector boot
+          if (plugColor) {
+            el('rect', {
+              x: pin.x - 2.4, y: pin.y - 2.4, width: 4.8, height: 4.8, rx: 0.5,
+              fill: '#1a1d21', stroke: '#495057', 'stroke-width': 0.5,
+              'pointer-events': 'none'
+            }, pinG);
+            el('rect', {
+              x: pin.x - 1.3, y: pin.y - 1.3, width: 2.6, height: 2.6, rx: 0.3,
+              fill: plugColor,
+              'pointer-events': 'none'
+            }, pinG);
+          }
+
+          // Square highlight frame (transparent at rest so metallic male pin shows cleanly)
+          pHover = el('rect', {
+            x: pin.x - 3.6, y: pin.y - 3.6, width: 7.2, height: 7.2, rx: 1.0,
+            'pointer-events': 'none',
+            class: 'circuit-pin-socket' + (isPending ? ' is-pending' : '') + (isGuidePin ? ' pulse-pin is-guide' : '')
+          }, pinG);
+
+          // Non-overlapping 8.2x8.2 hit target for 2x3 2.54mm male header grid
+          pHit = el('rect', {
+            x: pin.x - 4.1, y: pin.y - 4.1, width: 8.2, height: 8.2,
+            fill: 'transparent', class: 'circuit-pin-hit circuit-pin-socket-hit'
+          }, pinG);
+        } else if (isSocket) {
           // If a jumper wire is plugged in, draw a realistic DuPont collar + wire-colored tip inside the socket hole
           if (plugColor) {
             el('rect', {
@@ -379,6 +407,27 @@
           self._handlePinClick(nd.id, pin.id);
         });
       });
+
+      // Non-clickable hover info regions (e.g., ATmega16U2 ICSP, unpopulated JP2 pads)
+      if (Array.isArray(def.infoRegions)) {
+        def.infoRegions.forEach(function (reg) {
+          var rHit = el('rect', {
+            x: reg.x, y: reg.y, width: reg.w, height: reg.h, rx: 2,
+            class: 'circuit-info-hit'
+          }, pinG);
+          rHit.addEventListener('pointerenter', function (e) {
+            rHit.classList.add('is-hover');
+            self.tooltip.hidden = false;
+            self.tooltip.innerHTML = '<strong>' + (nd.label || def.name) + '</strong> · <code>' + reg.label + '</code><br><span>' + reg.tooltip + '</span>';
+            self._moveTooltip(e);
+          });
+          rHit.addEventListener('pointermove', function (e) { self._moveTooltip(e); });
+          rHit.addEventListener('pointerleave', function () {
+            rHit.classList.remove('is-hover');
+            self.tooltip.hidden = true;
+          });
+        });
+      }
 
       // Label above node
       if (self.showLabels) {
@@ -648,6 +697,7 @@
     var issues = [];
     var self = this;
     var pinUsage = {};
+    var connectedByNodePin = {};
     var nodeConnectedPower = {};
     var nodeConnectedGnd = {};
 
@@ -692,6 +742,14 @@
         });
       }
 
+      // Track connected wires per node::pin for internal shared-pin notice
+      connectedByNodePin[a.node.id] = connectedByNodePin[a.node.id] || {};
+      connectedByNodePin[a.node.id][a.pin.id] = connectedByNodePin[a.node.id][a.pin.id] || [];
+      connectedByNodePin[a.node.id][a.pin.id].push(w);
+      connectedByNodePin[b.node.id] = connectedByNodePin[b.node.id] || {};
+      connectedByNodePin[b.node.id][b.pin.id] = connectedByNodePin[b.node.id][b.pin.id] || [];
+      connectedByNodePin[b.node.id][b.pin.id].push(w);
+
       // Track power / GND & duplicate pins
       if (roleA.indexOf('power_') === 0 || roleA === 'load_out') {
         nodeConnectedPower[a.node.id] = true;
@@ -728,6 +786,27 @@
           detail: (nd ? nd.label : parts[0]) + ' ' + parts[1] + ' 핀에 ' + pinUsage[key].length + '개 배선이 연결됨'
         });
       }
+    });
+
+    // Internal shared-pin notice (e.g., Uno R3 ICSP MISO/SCK/MOSI/RESET vs D12/D13/D11/RESET)
+    this.nodes.forEach(function (nd) {
+      var def = CP.getDef(nd.kind);
+      if (!def || !Array.isArray(def.pins)) return;
+      var nodeMap = connectedByNodePin[nd.id];
+      if (!nodeMap) return;
+      def.pins.forEach(function (pin) {
+        if (!pin.sharedWith) return;
+        var wiresA = nodeMap[pin.id];
+        var wiresB = nodeMap[pin.sharedWith];
+        if (wiresA && wiresA.length && wiresB && wiresB.length) {
+          issues.push({
+            severity: 'warn',
+            wireId: wiresA[0].id,
+            title: '내부 공유 핀 동시 연결 안내',
+            detail: (nd.label || def.shortName) + ' ' + pin.label + ' ↔ ' + pin.sharedWith + ' 핀은 내부적으로 같은 신호선을 공유합니다. 동시 사용 시 충돌에 주의하세요.'
+          });
+        }
+      });
     });
 
     // Unconnected power/GND warnings for sensors & actuators

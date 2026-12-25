@@ -523,6 +523,8 @@ body.drawer-closed #parts-drawer { transform: translateX(100%); pointer-events: 
 .circuit-pin-socket { fill: transparent; stroke: transparent; stroke-width: 1.5; transition: stroke 0.08s, fill 0.08s; }
 .circuit-pin-socket.is-hover { stroke: #ff4d4f; fill: rgba(255, 77, 79, 0.18); }
 .circuit-pin-socket.is-pending, .circuit-pin-socket.is-guide { stroke: #f59f00; stroke-width: 1.9; fill: rgba(245, 159, 0, 0.22); }
+.circuit-info-hit { fill: transparent; stroke: transparent; stroke-width: 1.2; stroke-dasharray: 3 2; cursor: help; transition: stroke 0.1s, fill 0.1s; }
+.circuit-info-hit.is-hover { stroke: #38bdf8; fill: rgba(56, 189, 248, 0.14); }
 .pin-tooltip {
   position: absolute; pointer-events: none; z-index: 25;
   background: #0f172a; color: #f8fafc; font-size: 11px;

@@ -531,17 +531,25 @@
       ctx.stroke();
     });
 
-    // JP2 2x2 solder pads (near top-left beside ATmega16U2)
-    var jpX = [-1.62, -1.36], jpZ = [-1.68, -1.42];
+    // JP2 2x2 unpopulated through-hole pads (flat empty holes below ATmega16U2 ICSP)
+    var jpX = [-1.58, -1.326], jpZ = [-1.52, -1.266];
+    ctx.save();
+    ctx.strokeStyle = '#f8fafc';
+    ctx.lineWidth = 2.5;
+    ctx.strokeRect(toX(-1.70), toY(-1.64), toS(0.494), toS(0.494));
+    ctx.restore();
     jpX.forEach(function (x) {
       jpZ.forEach(function (z) {
         ctx.beginPath();
-        ctx.arc(toX(x), toY(z), toS(0.085), 0, Math.PI * 2);
-        ctx.fillStyle = '#d3dbe3';
+        ctx.arc(toX(x), toY(z), toS(0.09), 0, Math.PI * 2);
+        ctx.fillStyle = '#dce3ea';
         ctx.fill();
+        ctx.strokeStyle = '#8b98a8';
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
         ctx.beginPath();
-        ctx.arc(toX(x), toY(z), toS(0.042), 0, Math.PI * 2);
-        ctx.fillStyle = '#093466';
+        ctx.arc(toX(x), toY(z), toS(0.046), 0, Math.PI * 2);
+        ctx.fillStyle = '#061830';
         ctx.fill();
       });
     });
@@ -667,9 +675,26 @@
     ctx.fillText('TX', toX(-1.16), toY(-1.25));
     ctx.fillText('RX', toX(-1.16), toY(-0.98));
     ctx.fillText('ON', toX(2.44), toY(-1.05));
-    ctx.fillText('ICSP', toX(2.96), toY(-0.62));
+    ctx.font = 'bold 16px monospace';
+    ctx.fillText('ICSP', toX(3.02), toY(-0.59));
+    // White Pin 1 dots (ATmega328P ICSP MISO top-left, ATmega16U2 ICSP top-left)
+    ctx.fillStyle = '#f8fafc';
+    ctx.beginPath();
+    ctx.arc(toX(2.66), toY(-0.354), toS(0.048), 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(toX(-1.98), toY(-2.087), toS(0.042), 0, Math.PI * 2);
+    ctx.fill();
+    // Vertical JP2 silkscreen label to the left of 2x2 unpopulated pads
+    ctx.save();
+    ctx.translate(toX(-1.82), toY(-1.393));
+    ctx.rotate(-Math.PI / 2);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = 'bold 13px monospace';
+    ctx.fillText('JP2', 0, 0);
+    ctx.restore();
     ctx.font = 'bold 11px monospace';
-    ctx.fillText('JP2', toX(-1.90), toY(-1.55));
     ctx.fillText('RESET EN', toX(-0.78), toY(-0.48));
 
     // Tiny white component outline boxes
@@ -828,15 +853,37 @@
       pad(dx, 1.28 + 0.39, 0.085);
     }
 
-    // 2x3 ICSP pads (both)
+    // 2x2 JP2 unpopulated through-hole pads
+    [-1.58, -1.326].forEach(function (jx) {
+      [-1.52, -1.266].forEach(function (jz) {
+        pad(jx, jz, 0.085);
+      });
+    });
+
+    // 2x3 ICSP pads (ATmega16U2 top-left & ATmega328P right-edge with square Pin 1 pad)
     for (var cx = 0; cx < 3; cx++) {
       for (var cz = 0; cz < 2; cz++) {
-        pad(-1.88 + (cx - 1) * 0.254, -1.85 + (cz - 0.5) * 0.254, 0.08);
+        pad(-1.52 + (cx - 1) * 0.254, -1.96 + (cz - 0.5) * 0.254, 0.08);
       }
     }
     for (var c2x = 0; c2x < 2; c2x++) {
       for (var c2z = 0; c2z < 3; c2z++) {
-        pad(3.02 + (c2x - 0.5) * 0.254, -0.10 + (c2z - 1) * 0.254, 0.08);
+        var px2 = 3.02 + (c2x - 0.5) * 0.254;
+        var pz2 = -0.10 + (c2z - 1) * 0.254;
+        if (c2x === 0 && c2z === 0) {
+          // Square solder pad marks Pin 1 (MISO)
+          var sR = toS(0.085);
+          ctx.fillStyle = '#9aa5b1';
+          ctx.fillRect(toX(px2) - sR, toY(pz2) - sR, sR * 2, sR * 2);
+          ctx.fillStyle = '#dfe5ec';
+          ctx.fillRect(toX(px2) - sR * 0.72, toY(pz2) - sR * 0.72, sR * 1.44, sR * 1.44);
+          ctx.beginPath();
+          ctx.arc(toX(px2), toY(pz2), toS(0.085 * 0.25), 0, Math.PI * 2);
+          ctx.fillStyle = '#6c757d';
+          ctx.fill();
+        } else {
+          pad(px2, pz2, 0.08);
+        }
       }
     }
 
@@ -1291,29 +1338,50 @@
       unoRoot.add(endCyl);
     });
 
-    // 11. ATmega16U2 QFN-32 IC
+    // 11. ATmega16U2 QFN-32 IC (positioned cleanly below JP2)
     var qfn = boxMesh(0.50, 0.10, 0.50, '#1a1e24', mOpts({ roughness: 0.5 }), clippingPlanes);
-    qfn.position.set(-1.62, yTop + 0.05, -0.95);
+    qfn.position.set(-1.58, yTop + 0.05, -0.86);
     unoRoot.add(qfn);
 
-    // 12. Two 2x3 Male ICSP Headers
+    // 12. Two 2x3 Male ICSP Headers (ATmega16U2 3x2 top-left & ATmega328P 2x3 right-edge)
     function addIcspHeader(xc, zc, colsX, rowsZ) {
       var p = 0.254;
-      var base = boxMesh(colsX * p, 0.25, rowsZ * p, '#171a1f', mOpts({ roughness: 0.55 }), clippingPlanes);
+      var bw = colsX * p;
+      var bd = rowsZ * p;
+      var base = boxMesh(bw, 0.25, bd, '#171a1f', mOpts({ roughness: 0.55 }), clippingPlanes);
       base.position.set(xc, yTop + 0.125, zc);
       unoRoot.add(base);
+      // Subtle molded divider grooves between pins on plastic base
+      var grooveMat = makeStandardMat('#0c0e11', mOpts({ roughness: 0.85 }), clippingPlanes);
+      for (var gx = 1; gx < colsX; gx++) {
+        var gvx = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.018, bd + 0.004), grooveMat);
+        gvx.position.set(xc - bw / 2 + gx * p, yTop + 0.252, zc);
+        unoRoot.add(gvx);
+      }
+      for (var gz = 1; gz < rowsZ; gz++) {
+        var gvz = new THREE.Mesh(new THREE.BoxGeometry(bw + 0.004, 0.018, 0.016), grooveMat);
+        gvz.position.set(xc, yTop + 0.252, zc - bd / 2 + gz * p);
+        unoRoot.add(gvz);
+      }
       var pinMat = makeStandardMat('#d4dce4', mOpts({ metalness: 0.88, roughness: 0.2 }), clippingPlanes);
-      var pinGeo = new THREE.BoxGeometry(0.064, 0.78, 0.064);
+      var tipMat = makeStandardMat('#eef2f6', mOpts({ metalness: 0.92, roughness: 0.16 }), clippingPlanes);
+      var pinGeo = new THREE.BoxGeometry(0.064, 0.74, 0.064);
+      var tipGeo = new THREE.BoxGeometry(0.044, 0.04, 0.044);
       for (var ix = 0; ix < colsX; ix++) {
         for (var iz = 0; iz < rowsZ; iz++) {
+          var px = xc - ((colsX - 1) * p) / 2 + ix * p;
+          var pz = zc - ((rowsZ - 1) * p) / 2 + iz * p;
           var pin = new THREE.Mesh(pinGeo, pinMat);
-          pin.position.set(xc - ((colsX - 1) * p) / 2 + ix * p, yTop + 0.39, zc - ((rowsZ - 1) * p) / 2 + iz * p);
+          pin.position.set(px, yTop + 0.37, pz);
           unoRoot.add(pin);
+          var tip = new THREE.Mesh(tipGeo, tipMat);
+          tip.position.set(px, yTop + 0.76, pz);
+          unoRoot.add(tip);
         }
       }
     }
-    addIcspHeader(-1.88, -1.85, 3, 2); // ICSP-16U2 (top-left)
-    addIcspHeader(3.02, -0.10, 2, 3);  // ICSP-328P (right-middle)
+    addIcspHeader(-1.52, -1.96, 3, 2); // ICSP-16U2 (top-left, above JP2)
+    addIcspHeader(3.02, -0.10, 2, 3);  // ICSP-328P (right-middle, Pin 1 MISO top-left)
 
     // 13. Four SMD Status LEDs (L, TX, RX, green ON)
     [
