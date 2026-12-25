@@ -16,13 +16,13 @@
     { id: 'cyan',   label: '청록 (UART/통신)',hex: '#0c8599' }
   ];
 
-  // Exact 24 electronic/actuator items from CRStudio.CATALOG (no generic Tinkercad toys)
+  // Exact 25 electronic/actuator items from CRStudio.CATALOG (no generic Tinkercad toys)
   CP.ORDER = [
     // 제어 보드 · 모듈 (6)
     'arduino_mega', 'arduino_uno', 'sensor_shield_v5', 'rpi4', 'mosfet_hw532', 'hc06',
-    // 센서 (12)
+    // 센서 (13)
     'pm_g7', 'ppd42ns', 'sdp810', 'mq135', 'dht11', 'sht31',
-    'ntc10k', 'bh1750', 'hcsr04', 'rc522', 'reed_sw', 'ov5647',
+    'ntc10k', 'bh1750', 'hcsr04', 'rc522', 'reed_sw', 'ov5647', 'sound_dfr0034',
     // 공조 · 구동 (6)
     'fan_120', 'fan_80', 'peltier_kit', 'humidifier', 'servo_sg90', 'rgb_led'
   ];
@@ -1777,6 +1777,157 @@
           '<text x="48" y="69" text-anchor="middle" font-size="7" font-weight="700" fill="#fff">OV5647</text>';
       }
     },
+    sound_dfr0034: (function () {
+      // Gravity 3-Pin (JST PH2.0-3P) top → bottom: GND(3) · VCC(2) · A/OUT(1)
+      var pins = [
+        {
+          id: 'GND', label: 'GND (3)', x: 108.0, y: 34.9,
+          role: 'gnd', voltage: '0V', side: 'right', pinStyle: 'male_pin',
+          protocol: 'Pin 3 (GND, 검정선): 0V 공통 접지'
+        },
+        {
+          id: 'VCC', label: 'VCC (2)', x: 108.0, y: 43.4,
+          role: 'power_5v', voltage: '3.3~5V', side: 'right', pinStyle: 'male_pin',
+          protocol: 'Pin 2 (VCC, 빨강선): DC 3.3V ~ 5V 전원 입력 (아두이노 5V 권장)'
+        },
+        {
+          id: 'AOUT', label: 'A / OUT (1)', x: 108.0, y: 51.9,
+          role: 'analog', voltage: '0~5V', side: 'right', pinStyle: 'male_pin',
+          protocol: 'Pin 1 (Analog Signal, 파랑/녹색선): 주변 소음·음압 크기에 비례한 아날로그 전압 출력 → 아두이노 A0~A5 연결 (Sensor Shield V5.0의 G·V·S 아날로그 헤더와 핀 순서 일치)'
+        }
+      ];
+
+      function renderGoldViaHole(cx, cy) {
+        var out =
+          '<circle cx="' + cx + '" cy="' + cy + '" r="8.4" fill="#C8B372" stroke="#9C8544" stroke-width="0.7"/>' +
+          '<circle cx="' + cx + '" cy="' + cy + '" r="5.1" fill="#f8fafc"/>';
+        for (var i = 0; i < 8; i++) {
+          var a = (i / 8) * Math.PI * 2;
+          var vx = +(cx + Math.cos(a) * 6.8).toFixed(2);
+          var vy = +(cy + Math.sin(a) * 6.8).toFixed(2);
+          out += '<circle cx="' + vx + '" cy="' + vy + '" r="0.85" fill="#14161A" stroke="#7d682d" stroke-width="0.25"/>';
+        }
+        return out;
+      }
+
+      function renderTantalum(x, y) {
+        return '' +
+          '<rect x="' + x + '" y="' + y + '" width="11.5" height="5.8" rx="0.7" fill="#D8A334" stroke="#9E7218" stroke-width="0.55"/>' +
+          '<rect x="' + (x + 8.9).toFixed(2) + '" y="' + (y + 0.3).toFixed(2) + '" width="2.3" height="5.2" fill="#8C5E12"/>' +
+          '<text x="' + (x + 4.4).toFixed(2) + '" y="' + (y + 3.0).toFixed(2) + '" text-anchor="middle" dominant-baseline="central" font-size="2.3" font-weight="700" font-family="monospace" fill="#5e3e08">+475C</text>';
+      }
+
+      var pillLabels = [
+        { y: 34.9, t: 'GND' },
+        { y: 43.4, t: 'VCC' },
+        { y: 51.9, t: 'A (OUT)' }
+      ];
+      var pillsSvg = pillLabels.map(function (p) {
+        return '<rect x="118.5" y="' + (p.y - 3.3).toFixed(2) + '" width="22.0" height="6.6" rx="1.4" fill="#1e242c" stroke="#94a3b8" stroke-width="0.45"/>' +
+          '<text x="129.5" y="' + p.y + '" text-anchor="middle" dominant-baseline="central" font-size="3.8" font-weight="800" font-family="sans-serif" fill="#f8fafc">' + p.t + '</text>';
+      }).join('');
+
+      var soundSvgCache =
+        '<defs>' +
+          '<linearGradient id="dfr0034-mic-grad" x1="0%" y1="0%" x2="0%" y2="100%">' +
+            '<stop offset="0%" stop-color="#8C96A2"/>' +
+            '<stop offset="28%" stop-color="#F1F5F9"/>' +
+            '<stop offset="62%" stop-color="#B4BEC9"/>' +
+            '<stop offset="100%" stop-color="#697380"/>' +
+          '</linearGradient>' +
+        '</defs>' +
+        /* 1. Jet-black rounded PCB (30 × 22 mm, r=2.5 mm) with left center U-notch (11 × 8 mm) */
+        '<path d="M22.5 6.0 H107.5 A8.5 8.5 0 0 1 116.0 14.5 V72.3 A8.5 8.5 0 0 1 107.5 80.8 H22.5 A8.5 8.5 0 0 1 14.0 72.3 V62.1 H41.2 V24.7 H14.0 V14.5 A8.5 8.5 0 0 1 22.5 6.0 Z" fill="#14161A" stroke="#060709" stroke-width="1.5" stroke-linejoin="round"/>' +
+        /* Subtle dark-gray PCB traces */
+        '<g fill="none" stroke="#242830" stroke-width="1.2" stroke-linecap="round">' +
+          '<path d="M41 36 H50 M41 50 H50 M63 38 H77 M63 43 H77 M63 49 H77"/>' +
+          '<path d="M54 24 V34 M50 56 V66 H85"/>' +
+        '</g>' +
+        /* 2 ENIG gold 8-via M3 mounting holes */
+        renderGoldViaHole(71.12, 20.96) +
+        renderGoldViaHole(71.12, 65.84) +
+        /* 2. Left horizontal cylindrical electret condenser mic (Ø 9.7 mm) */
+        '<rect x="35.5" y="34.9" width="6.2" height="3.2" fill="#d5dce3" stroke="#64748b" stroke-width="0.35"/>' +
+        '<rect x="35.5" y="48.7" width="6.2" height="3.2" fill="#d5dce3" stroke="#64748b" stroke-width="0.35"/>' +
+        '<rect x="8.2" y="26.9" width="27.3" height="33.0" rx="1.6" fill="url(#dfr0034-mic-grad)" stroke="#495057" stroke-width="0.8"/>' +
+        '<rect x="5.8" y="27.4" width="2.8" height="32.0" rx="0.8" fill="#141518" stroke="#2b303a" stroke-width="0.4"/>' +
+        '<text x="40.5" y="30.5" text-anchor="middle" dominant-baseline="central" font-size="4.4" font-weight="800" font-family="sans-serif" fill="#e9ecef">+</text>' +
+        /* 3. Left-top silkscreen */
+        '<circle cx="19.5" cy="18.6" r="1.4" fill="#eef2f6"/>' +
+        '<text x="23.0" y="11.8" text-anchor="start" dominant-baseline="central" font-size="4.4" font-weight="700" font-family="sans-serif" fill="#eef2f6">Analog Sound</text>' +
+        '<text x="23.0" y="18.6" text-anchor="start" dominant-baseline="central" font-size="4.4" font-weight="700" font-family="sans-serif" fill="#eef2f6">Sensor V2.2</text>' +
+        /* 3b. Left-bottom DFRobot white robot face icon */
+        '<g fill="none" stroke="#eef2f6" stroke-width="1.05" stroke-linecap="round" stroke-linejoin="round">' +
+          '<line x1="29.5" y1="64.0" x2="29.5" y2="66.8"/>' +
+          '<circle cx="29.5" cy="63.4" r="0.9" fill="#eef2f6" stroke="none"/>' +
+          '<polygon points="24.5,67.5 34.5,67.5 36.2,71.0 34.5,74.8 24.5,74.8 22.8,71.0"/>' +
+          '<line x1="20.6" y1="71.0" x2="22.8" y2="71.0"/><line x1="36.2" y1="71.0" x2="38.4" y2="71.0"/>' +
+          '<circle cx="27.2" cy="70.2" r="0.9" fill="#eef2f6" stroke="none"/>' +
+          '<circle cx="31.8" cy="70.2" r="0.9" fill="#eef2f6" stroke="none"/>' +
+          '<path d="M27.4 72.4 Q29.5 74.1 31.6 72.4"/>' +
+        '</g>' +
+        /* 4. Central amplifier circuitry: 8-pin SOIC Op-Amp + 2 yellow tantalum caps + SMDs */
+        '<g fill="#d5dce3">' +
+          '<rect x="47.8" y="36.6" width="2.2" height="1.8"/><rect x="47.8" y="40.6" width="2.2" height="1.8"/><rect x="47.8" y="44.6" width="2.2" height="1.8"/><rect x="47.8" y="48.6" width="2.2" height="1.8"/>' +
+          '<rect x="63.0" y="36.6" width="2.2" height="1.8"/><rect x="63.0" y="40.6" width="2.2" height="1.8"/><rect x="63.0" y="44.6" width="2.2" height="1.8"/><rect x="63.0" y="48.6" width="2.2" height="1.8"/>' +
+        '</g>' +
+        '<rect x="50.0" y="34.5" width="13.0" height="17.8" rx="0.9" fill="#1e2228" stroke="#495057" stroke-width="0.6"/>' +
+        '<circle cx="52.2" cy="36.8" r="0.8" fill="#868e96"/>' +
+        renderTantalum(48.0, 24.8) +
+        renderTantalum(44.0, 55.6) +
+        /* Clean small SMD resistors / ceramic caps */
+        '<rect x="43.5" y="40.0" width="2.8" height="4.8" fill="#1a1e24" stroke="#adb5bd" stroke-width="0.3"/>' +
+        '<rect x="43.5" y="46.6" width="2.8" height="4.8" fill="#c9a27b" stroke="#6b5239" stroke-width="0.3"/>' +
+        '<rect x="68.5" y="39.8" width="5.2" height="2.8" fill="#1a1e24" stroke="#adb5bd" stroke-width="0.3"/>' +
+        '<rect x="68.5" y="45.2" width="5.2" height="2.8" fill="#1a1e24" stroke="#adb5bd" stroke-width="0.3"/>' +
+        /* 5. Right-top ear & 2 downward sound wave arcs icon */
+        '<g fill="none" stroke="#eef2f6" stroke-width="1.05" stroke-linecap="round">' +
+          '<path d="M90.5 14.5 C90.5 10.6 96.5 10.6 96.5 14.8 C96.5 17.5 93.8 18.0 93.8 20.0 C93.8 21.4 91.5 21.8 90.8 20.4"/>' +
+          '<path d="M92.3 14.5 C92.3 12.6 94.8 12.6 94.8 14.8 C94.8 16.0 93.4 16.5 93.0 17.6"/>' +
+          '<path d="M87.8 22.0 Q93.5 24.4 99.2 22.0"/>' +
+          '<path d="M86.2 24.0 Q93.5 26.8 100.8 24.0"/>' +
+        '</g>' +
+        /* 5b. Right-bottom white A analog badge */
+        '<rect x="89.0" y="64.8" width="11.0" height="10.6" rx="1.6" fill="#eef2f6"/>' +
+        '<text x="94.5" y="70.2" text-anchor="middle" dominant-baseline="central" font-size="7.2" font-weight="900" font-family="sans-serif" fill="#14161A">A</text>' +
+        /* 5c. Right-center white 3-pin JST PH2.0-3P right-angle shrouded connector */
+        '<g fill="#d5dce3" stroke="#64748b" stroke-width="0.35">' +
+          '<rect x="77.5" y="33.8" width="4.8" height="2.2"/>' +
+          '<rect x="77.5" y="42.3" width="4.8" height="2.2"/>' +
+          '<rect x="77.5" y="50.8" width="4.8" height="2.2"/>' +
+        '</g>' +
+        '<rect x="82.0" y="27.0" width="30.0" height="32.8" rx="1.4" fill="#F2F4F7" stroke="#B8C0CC" stroke-width="0.95"/>' +
+        '<rect x="83.6" y="28.6" width="26.8" height="29.6" rx="0.8" fill="none" stroke="#dce2e8" stroke-width="0.6"/>' +
+        '<rect x="98.5" y="29.6" width="13.5" height="27.6" rx="0.6" fill="#2b303a"/>' +
+        /* 3 metallic pins inside right recessed cavity */
+        '<rect x="100.5" y="33.8" width="9.8" height="2.2" rx="0.3" fill="#e2e8f0" stroke="#64748b" stroke-width="0.35"/>' +
+        '<rect x="100.5" y="42.3" width="9.8" height="2.2" rx="0.3" fill="#e2e8f0" stroke="#64748b" stroke-width="0.35"/>' +
+        '<rect x="100.5" y="50.8" width="9.8" height="2.2" rx="0.3" fill="#e2e8f0" stroke="#64748b" stroke-width="0.35"/>' +
+        /* Right-side clear pill labels (GND · VCC · A (OUT)) */
+        pillsSvg;
+
+      var infoRegions = [
+        {
+          id: 'mic_capsule',
+          label: '일렉트릿 마이크 (DFR0034)',
+          x: 5.5, y: 26.5, w: 31.0, h: 34.0,
+          tooltip: 'DFRobot Gravity 3-Pin (JST PH2.0) 아날로그 출력 전용 — 별도 가변저항/디지털 출력(DO) 없음, 코드에서 아날로그 값 변동폭(Peak-to-Peak)으로 소음 크기 측정'
+        }
+      ];
+
+      return {
+        kind: 'sound_dfr0034',
+        name: 'Analog Sound Sensor V2.2 (DFRobot)',
+        shortName: 'Sound V2.2',
+        category: 'sensor',
+        badge: '3.3~5V · Analog',
+        w: 144,
+        h: 86,
+        pins: pins,
+        infoRegions: infoRegions,
+        svg: function () { return soundSvgCache; }
+      };
+    })(),
     fan_120: {
       kind: 'fan_120', name: 'ARCTIC P12 Pro 팬', shortName: 'P12 Pro 팬', category: 'actuator', badge: '12V PWM',
       w: 120, h: 112,

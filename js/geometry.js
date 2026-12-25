@@ -3860,6 +3860,343 @@
     root.add(sleeve);
   }
 
+  var _soundFrontTex = null;
+  var _soundBackTex  = null;
+
+  function drawGoldViaHoleCanvas(ctx, cx, cy, outerR, innerR, viaR) {
+    ctx.beginPath();
+    ctx.arc(cx, cy, outerR, 0, Math.PI * 2);
+    ctx.fillStyle = '#C8B372';
+    ctx.fill();
+    ctx.strokeStyle = '#9C8544';
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+    for (var i = 0; i < 8; i++) {
+      var a = (i / 8) * Math.PI * 2;
+      ctx.beginPath();
+      ctx.arc(cx + Math.cos(a) * viaR, cy + Math.sin(a) * viaR, 3.8, 0, Math.PI * 2);
+      ctx.fillStyle = '#14161A';
+      ctx.fill();
+      ctx.strokeStyle = '#7d682d';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+    }
+    ctx.beginPath();
+    ctx.arc(cx, cy, innerR, 0, Math.PI * 2);
+    ctx.fillStyle = '#07080a';
+    ctx.fill();
+  }
+
+  function getSoundFrontTexture() {
+    if (_soundFrontTex) return _soundFrontTex;
+    var CW = 512, CH = 376;
+    var W = 3.0, D = 2.2;
+    var toX = function (x) { return ((x + W / 2) / W) * CW; };
+    var toY = function (z) { return ((z + D / 2) / D) * CH; };
+    var toS = function (s) { return (s / W) * CW; };
+
+    var canvas = document.createElement('canvas');
+    canvas.width = CW;
+    canvas.height = CH;
+    var ctx = canvas.getContext('2d');
+
+    ctx.fillStyle = '#14161A';
+    ctx.fillRect(0, 0, CW, CH);
+
+    // Subtle dark-gray PCB traces
+    ctx.strokeStyle = '#242830';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(toX(-0.7), toY(-0.2)); ctx.lineTo(toX(0.5), toY(-0.2));
+    ctx.moveTo(toX(-0.7), toY( 0.2)); ctx.lineTo(toX(0.5), toY( 0.2));
+    ctx.moveTo(toX(-0.2), toY(-0.5)); ctx.lineTo(toX(-0.2), toY(0.5));
+    ctx.stroke();
+
+    // 2 ENIG gold 8-via mounting rings
+    drawGoldViaHoleCanvas(ctx, toX(0.18), toY(-0.66), toS(0.247), toS(0.155), toS(0.20));
+    drawGoldViaHoleCanvas(ctx, toX(0.18), toY( 0.66), toS(0.247), toS(0.155), toS(0.20));
+
+    // White silkscreen texts & icons
+    ctx.fillStyle = '#eef2f6';
+    ctx.strokeStyle = '#eef2f6';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.beginPath(); ctx.arc(toX(-1.34), toY(-0.72), 6, 0, Math.PI * 2); ctx.fill();
+    ctx.font = 'bold 20px "Segoe UI", Arial, sans-serif';
+    ctx.fillText('Analog Sound', toX(-1.24), toY(-0.90));
+    ctx.fillText('Sensor V2.2',  toX(-1.24), toY(-0.70));
+
+    ctx.textAlign = 'center';
+    ctx.font = 'bold 18px sans-serif';
+    ctx.fillText('+', toX(-0.72), toY(-0.38));
+
+    // Bottom-left DFRobot robot face icon
+    var rx = toX(-1.04), ry = toY(0.81);
+    ctx.lineWidth = 3.2;
+    ctx.beginPath();
+    ctx.moveTo(rx, ry - 18); ctx.lineTo(rx, ry - 10);
+    ctx.moveTo(rx - 22, ry); ctx.lineTo(rx - 15, ry);
+    ctx.moveTo(rx + 15, ry); ctx.lineTo(rx + 22, ry);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(rx - 12, ry - 9); ctx.lineTo(rx + 12, ry - 9); ctx.lineTo(rx + 16, ry);
+    ctx.lineTo(rx + 12, ry + 10); ctx.lineTo(rx - 12, ry + 10); ctx.lineTo(rx - 16, ry);
+    ctx.closePath(); ctx.stroke();
+    ctx.beginPath(); ctx.arc(rx - 5, ry - 2, 2.5, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(rx + 5, ry - 2, 2.5, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(rx, ry + 3, 5, 0.2, Math.PI - 0.2); ctx.stroke();
+
+    // Right-top ear & 2 sound wave curves
+    var ex = toX(0.86), ey = toY(-0.82);
+    ctx.lineWidth = 3.2;
+    ctx.beginPath();
+    ctx.moveTo(ex - 6, ey - 6);
+    ctx.bezierCurveTo(ex - 6, ey - 20, ex + 10, ey - 20, ex + 10, ey - 4);
+    ctx.bezierCurveTo(ex + 10, ey + 6, ex + 2, ey + 8, ex + 2, ey + 14);
+    ctx.stroke();
+    ctx.beginPath(); ctx.arc(ex + 2, ey + 2, 16, 0.35, Math.PI - 0.35); ctx.stroke();
+    ctx.beginPath(); ctx.arc(ex + 2, ey + 4, 24, 0.35, Math.PI - 0.35); ctx.stroke();
+
+    // Right-bottom white A badge
+    ctx.fillStyle = '#eef2f6';
+    ctx.fillRect(toX(0.70), toY(0.64), toS(0.32), toS(0.31));
+    ctx.fillStyle = '#14161A';
+    ctx.font = '900 34px "Segoe UI", Arial, sans-serif';
+    ctx.fillText('A', toX(0.86), toY(0.80));
+
+    _soundFrontTex = makeSharedCanvasTex(canvas);
+    return _soundFrontTex;
+  }
+
+  function getSoundBackTexture() {
+    if (_soundBackTex) return _soundBackTex;
+    var CW = 512, CH = 376;
+    var W = 3.0, D = 2.2;
+    // Flip top-to-bottom so connector stays right
+    var toX = function (x) { return ((x + W / 2) / W) * CW; };
+    var toY = function (z) { return ((D / 2 - z) / D) * CH; };
+    var toS = function (s) { return (s / W) * CW; };
+
+    var canvas = document.createElement('canvas');
+    canvas.width = CW;
+    canvas.height = CH;
+    var ctx = canvas.getContext('2d');
+
+    ctx.fillStyle = '#14161A';
+    ctx.fillRect(0, 0, CW, CH);
+
+    ctx.strokeStyle = '#22262e';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(toX(-0.6), toY(0.0)); ctx.lineTo(toX(0.8), toY(0.0));
+    ctx.moveTo(toX(0.18), toY(-0.5)); ctx.lineTo(toX(0.18), toY(0.5));
+    ctx.stroke();
+
+    // 2 gold 8-via mounting rings
+    drawGoldViaHoleCanvas(ctx, toX(0.18), toY( 0.66), toS(0.247), toS(0.155), toS(0.20));
+    drawGoldViaHoleCanvas(ctx, toX(0.18), toY(-0.66), toS(0.247), toS(0.155), toS(0.20));
+
+    // White DFROBOT logo (DF boxed) + www.DFRobot.com
+    ctx.fillStyle = '#f8fafc';
+    ctx.strokeStyle = '#f8fafc';
+    ctx.lineWidth = 4;
+    var lx = toX(0.50), ly = toY(0.06);
+    ctx.strokeRect(lx - 20, ly - 18, 48, 36);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = '900 28px "Segoe UI", Arial, sans-serif';
+    ctx.fillText('DF', lx + 4, ly + 1);
+    ctx.textAlign = 'left';
+    ctx.font = '900 28px "Segoe UI", Arial, sans-serif';
+    ctx.fillText('ROBOT', lx + 34, ly + 1);
+    ctx.textAlign = 'center';
+    ctx.font = 'bold 16px "Segoe UI", Arial, sans-serif';
+    ctx.fillText('www.DFRobot.com', lx + 56, ly + 32);
+
+    _soundBackTex = makeSharedCanvasTex(canvas);
+    return _soundBackTex;
+  }
+
+  function buildSoundSensorDFR0034(item, group, clippingPlanes) {
+    var w = Math.max(0.5, Number(item.sx) || 3.3);
+    var h = Math.max(0.3, Number(item.sy) || 1.0);
+    var d = Math.max(0.5, Number(item.sz) || 2.2);
+    var op = item.opacity !== undefined ? Number(item.opacity) : 1;
+    var isTrans = op < 0.999;
+
+    function mOpts(extra) {
+      var o = Object.assign({}, extra || {});
+      if (isTrans) { o.opacity = op; o.transparent = true; }
+      return o;
+    }
+
+    var W = 3.0, D = 2.2, pcbT = 0.16;
+    var yBot = -pcbT / 2; // -0.08 (PCB centered on y=0 so mic protrudes ~4 mm top & bottom!)
+    var yTop =  pcbT / 2; // +0.08
+    var root = new THREE.Group();
+    root.scale.set(w / 3.25, h / 1.0, d / D);
+    root.position.x = 0.12;
+    group.add(root);
+
+    // 1. Jet-black rounded PCB (30 × 22 × 1.6 mm, r=2.5 mm) with left center U-notch (11 × 8 mm)
+    var hw = W / 2, hd = D / 2, cr = 0.25;
+    var shape = new THREE.Shape();
+    shape.moveTo(-hw + cr, -hd);
+    shape.lineTo( hw - cr, -hd);
+    shape.absarc( hw - cr, -hd + cr, cr, -Math.PI / 2, 0, false);
+    shape.lineTo( hw, hd - cr);
+    shape.absarc( hw - cr,  hd - cr, cr, 0, Math.PI / 2, false);
+    shape.lineTo(-hw + cr,  hd);
+    shape.absarc(-hw + cr,  hd - cr, cr, Math.PI / 2, Math.PI, false);
+    // Left center U-notch (sy: -0.55..+0.55 inward to x=-0.70)
+    shape.lineTo(-hw,  0.55);
+    shape.lineTo(-0.70,  0.55);
+    shape.lineTo(-0.70, -0.55);
+    shape.lineTo(-hw, -0.55);
+    shape.lineTo(-hw, -hd + cr);
+    shape.absarc(-hw + cr, -hd + cr, cr, Math.PI, Math.PI * 1.5, false);
+
+    // 2 M3 mounting holes (Ø 3.1 mm)
+    [[0.18, -0.66], [0.18, 0.66]].forEach(function (hp) {
+      var p = new THREE.Path();
+      p.absarc(hp[0], -hp[1], 0.155, 0, Math.PI * 2, true);
+      shape.holes.push(p);
+    });
+
+    var pcbGeo = new THREE.ExtrudeGeometry(shape, { depth: pcbT, bevelEnabled: false, curveSegments: 14 });
+    pcbGeo.rotateX(-Math.PI / 2);
+    var pcbMesh = new THREE.Mesh(pcbGeo, makeStandardMat('#14161A', mOpts({ roughness: 0.42, metalness: 0.08 }), clippingPlanes));
+    pcbMesh.position.y = yBot;
+    pcbMesh.castShadow = !isTrans;
+    pcbMesh.receiveShadow = true;
+    root.add(pcbMesh);
+
+    // Top UV silkscreen cap (+Y)
+    var topGeo = new THREE.ShapeGeometry(shape, 14);
+    var tPos = topGeo.attributes.position, tUv = topGeo.attributes.uv;
+    for (var ti = 0; ti < tPos.count; ti++) {
+      tUv.setXY(ti, (tPos.getX(ti) + hw) / W, (tPos.getY(ti) + hd) / D);
+    }
+    tUv.needsUpdate = true;
+    topGeo.rotateX(-Math.PI / 2);
+    var topCap = new THREE.Mesh(topGeo, makeStandardMat('#ffffff', mOpts({
+      map: getSoundFrontTexture(), roughness: 0.38, metalness: 0.06
+    }), clippingPlanes));
+    topCap.position.y = yTop + 0.004;
+    root.add(topCap);
+
+    // Bottom UV silkscreen cap (-Y, flipped winding, top-to-bottom UV)
+    var botGeo = new THREE.ShapeGeometry(shape, 14);
+    var bPos = botGeo.attributes.position, bUv = botGeo.attributes.uv;
+    for (var bi = 0; bi < bPos.count; bi++) {
+      bUv.setXY(bi, (bPos.getX(bi) + hw) / W, (hd - bPos.getY(bi)) / D);
+    }
+    bUv.needsUpdate = true;
+    botGeo.rotateX(-Math.PI / 2);
+    if (botGeo.index) {
+      var idx = botGeo.index.array;
+      for (var ii = 0; ii < idx.length; ii += 3) {
+        var tmp = idx[ii + 1]; idx[ii + 1] = idx[ii + 2]; idx[ii + 2] = tmp;
+      }
+      botGeo.index.needsUpdate = true;
+    }
+    botGeo.computeVertexNormals();
+    var botCap = new THREE.Mesh(botGeo, makeStandardMat('#ffffff', mOpts({
+      map: getSoundBackTexture(), roughness: 0.38, metalness: 0.06
+    }), clippingPlanes));
+    botCap.position.y = yBot - 0.004;
+    root.add(botCap);
+
+    var goldRingMat = makeStandardMat('#C8B372', mOpts({ metalness: 0.80, roughness: 0.32, side: THREE.DoubleSide }), clippingPlanes);
+    [[0.18, -0.66], [0.18, 0.66]].forEach(function (hp) {
+      var r = new THREE.Mesh(new THREE.CylinderGeometry(0.157, 0.157, pcbT + 0.008, 16, 1, true), goldRingMat);
+      r.position.set(hp[0], 0, hp[1]);
+      root.add(r);
+    });
+
+    // 2. Left horizontal cylindrical electret condenser mic (Ø 9.7 mm × 6.7 mm, centered y=0)
+    var micMat = makeStandardMat('#d5dce3', mOpts({ metalness: 0.78, roughness: 0.25 }), clippingPlanes);
+    var mic = new THREE.Mesh(new THREE.CylinderGeometry(0.485, 0.485, 0.67, 24), micMat);
+    mic.rotation.z = Math.PI / 2;
+    mic.position.set(-1.41, 0, 0);
+    mic.castShadow = !isTrans;
+    root.add(mic);
+    var feltPad = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.465, 0.465, 0.04, 24),
+      makeStandardMat('#141416', mOpts({ roughness: 0.95, metalness: 0.0 }), clippingPlanes)
+    );
+    feltPad.rotation.z = Math.PI / 2;
+    feltPad.position.set(-1.745, 0, 0);
+    root.add(feltPad);
+    [-0.18, 0.18].forEach(function (tz) {
+      var tab = boxMesh(0.36, 0.08, 0.10, '#d5dce3', mOpts({ metalness: 0.85, roughness: 0.22 }), clippingPlanes);
+      tab.position.set(-0.90, 0, tz);
+      root.add(tab);
+    });
+
+    // 3. Front (+Y) components
+    // Right white 3-pin right-angle JST PH2.0-3P true hollow shrouded connector (~6 mm tall)
+    var metalMat = makeStandardMat('#eef2f6', mOpts({ metalness: 0.90, roughness: 0.18 }), clippingPlanes);
+    var phWhite = '#F2F4F7', phWall = 0.085;
+    // Back wall (-X), floor, roof, and left/right side walls (-Z / +Z) leaving open cavity facing +X
+    var phBack = boxMesh(0.32, 0.48, 0.96, phWhite, mOpts({ roughness: 0.45 }), clippingPlanes);
+    phBack.position.set(0.79, yTop + 0.24, 0);
+    root.add(phBack);
+    var phFloor = boxMesh(0.54, phWall, 0.96, phWhite, mOpts({ roughness: 0.45 }), clippingPlanes);
+    phFloor.position.set(1.22, yTop + phWall / 2, 0);
+    root.add(phFloor);
+    var phRoof = boxMesh(0.54, phWall, 0.96, phWhite, mOpts({ roughness: 0.45 }), clippingPlanes);
+    phRoof.position.set(1.22, yTop + 0.48 - phWall / 2, 0);
+    root.add(phRoof);
+    [-0.48 + phWall / 2, 0.48 - phWall / 2].forEach(function (sz) {
+      var phSide = boxMesh(0.54, 0.48, phWall, phWhite, mOpts({ roughness: 0.45 }), clippingPlanes);
+      phSide.position.set(1.22, yTop + 0.24, sz);
+      root.add(phSide);
+    });
+    // Dark recessed backplate inside the hollow cavity for realistic contrast behind the 3 silver pins
+    var phInnerBack = boxMesh(0.03, 0.31, 0.78, '#23272e', mOpts({ roughness: 0.85 }), clippingPlanes);
+    phInnerBack.position.set(0.965, yTop + 0.24, 0);
+    root.add(phInnerBack);
+    // 2 top keying ribs
+    [-0.22, 0.22].forEach(function (rz) {
+      var rib = boxMesh(0.22, 0.06, 0.08, '#dce2e8', mOpts({ roughness: 0.45 }), clippingPlanes);
+      rib.position.set(1.18, yTop + 0.51, rz);
+      root.add(rib);
+    });
+    // 3 exposed silver SMD legs (-X) + 3 bright silver male pins clearly visible inside open cavity (+X)
+    [-0.20, 0, 0.20].forEach(function (pz) {
+      var leg = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.05, 0.07), metalMat);
+      leg.position.set(0.55, yTop + 0.025, pz);
+      root.add(leg);
+      var pin = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.064, 0.064), metalMat);
+      pin.position.set(1.20, yTop + 0.24, pz);
+      root.add(pin);
+    });
+
+    // Central 8-pin SOIC Op-Amp IC
+    var opamp = boxMesh(0.38, 0.14, 0.50, '#1e2228', mOpts({ roughness: 0.5 }), clippingPlanes);
+    opamp.position.set(-0.26, yTop + 0.07, 0);
+    root.add(opamp);
+    for (var li = 0; li < 4; li++) {
+      var lz = -0.18 + li * 0.12;
+      [-0.24, 0.24].forEach(function (ox) {
+        var oLeg = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.04, 0.045), metalMat);
+        oLeg.position.set(-0.26 + ox, yTop + 0.02, lz);
+        root.add(oLeg);
+      });
+    }
+
+    // 2 mustard-yellow tantalum capacitors (+475C) with brown polarity band
+    [[-0.30, -0.44], [-0.40, 0.46]].forEach(function (pt) {
+      var tant = boxMesh(0.34, 0.14, 0.18, '#D8A334', mOpts({ roughness: 0.45 }), clippingPlanes);
+      tant.position.set(pt[0], yTop + 0.07, pt[1]);
+      root.add(tant);
+      var band = boxMesh(0.07, 0.145, 0.185, '#8C5E12', mOpts({ roughness: 0.5 }), clippingPlanes);
+      band.position.set(pt[0] + 0.135, yTop + 0.072, pt[1]);
+      root.add(band);
+    });
+  }
+
   function buildBoard(item, group, clippingPlanes) {
     var w = item.sx, h = item.sy, d = item.sz;
     var pcbColor = item.kind === 'rpi4' ? '#2b8a3e' : (item.color || '#00979c');
@@ -4114,6 +4451,8 @@
       buildPMG7(item, group, clippingPlanes);
     } else if (item.kind === 'hc06') {
       buildHC06(item, group, clippingPlanes);
+    } else if (item.kind === 'sound_dfr0034') {
+      buildSoundSensorDFR0034(item, group, clippingPlanes);
     } else if (item.kind === 'arduino_mega') {
       buildBoard(item, group, clippingPlanes);
     } else if (item.kind === 'hinge_door') {

@@ -364,6 +364,15 @@
         pin: 'Pi CSI',
         category: 'sensor',
         memo: '클린룸 내부 실시간 영상 모니터링'
+      },
+      {
+        kind: 'sound_dfr0034',
+        name: 'Analog Sound Sensor V2.2 (DFRobot)',
+        sx: 3.3, sy: 1.0, sz: 2.2,
+        color: '#14161A',
+        pin: 'A0~A5',
+        category: 'sensor',
+        memo: 'DFRobot Gravity DFR0034 아날로그 사운드 센서 (30×22mm, 좌측 U노치 Ø9.7mm 마이크, PH2.0-3P 위→아래 GND/VCC/A)'
       }
     ],
     actuator: [
