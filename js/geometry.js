@@ -2870,6 +2870,324 @@
     root.add(capCyl);
   }
 
+  var _pmg7FrontTex    = null;
+  var _pmg7BackTex     = null;
+  var _pmg7AdpFrontTex = null;
+  var _pmg7AdpBackTex  = null;
+
+  function getPmg7FrontTexture() {
+    if (_pmg7FrontTex) return _pmg7FrontTex;
+    var CW = 512, CH = 392;
+    var canvas = document.createElement('canvas');
+    canvas.width = CW;
+    canvas.height = CH;
+    var ctx = canvas.getContext('2d');
+
+    var grad = ctx.createLinearGradient(0, 0, CW, CH);
+    grad.addColorStop(0.0, '#26B8E6');
+    grad.addColorStop(0.35, '#0A7BB8');
+    grad.addColorStop(0.75, '#076399');
+    grad.addColorStop(1.0, '#04416B');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, CW, CH);
+
+    // Subtle brushed highlight streak
+    ctx.fillStyle = 'rgba(255,255,255,0.06)';
+    ctx.fillRect(0, 28, CW, 42);
+
+    // Bottom-right white barcode sticker
+    var sx = 216, sy = 258, sw = 270, sh = 114;
+    ctx.fillStyle = '#F2F4F7';
+    ctx.strokeStyle = '#CFD6DF';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(sx + 8, sy); ctx.lineTo(sx + sw - 8, sy); ctx.quadraticCurveTo(sx + sw, sy, sx + sw, sy + 8);
+    ctx.lineTo(sx + sw, sy + sh - 8); ctx.quadraticCurveTo(sx + sw, sy + sh, sx + sw - 8, sy + sh);
+    ctx.lineTo(sx + 8, sy + sh); ctx.quadraticCurveTo(sx, sy + sh, sx, sy + sh - 8);
+    ctx.lineTo(sx, sy + 8); ctx.quadraticCurveTo(sx, sy, sx + 8, sy);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#16191e';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.font = '800 20px "Segoe UI", Arial, sans-serif';
+    ctx.fillText('PM-G7', sx + 16, sy + 20);
+
+    var barW = [4,3,6,2,3,5,2,4,2,3,7,3,2,5,3,2,4,6,2,3,2,5,2,6,3,4,2,5,2,4,2,3,6,2,4];
+    var bx = sx + 16;
+    for (var i = 0; i < barW.length && bx < sx + sw - 18; i++) {
+      if (i % 2 === 0) ctx.fillRect(bx, sy + 36, barW[i], 46);
+      bx += barW[i] + 3;
+    }
+
+    ctx.textAlign = 'center';
+    ctx.font = 'bold 16px monospace';
+    ctx.fillText('G7XBYZYP8EA2400055', sx + sw / 2, sy + 98);
+
+    _pmg7FrontTex = makeSharedCanvasTex(canvas);
+    return _pmg7FrontTex;
+  }
+
+  function getPmg7BackTexture() {
+    if (_pmg7BackTex) return _pmg7BackTex;
+    var CW = 512, CH = 392;
+    var canvas = document.createElement('canvas');
+    canvas.width = CW;
+    canvas.height = CH;
+    var ctx = canvas.getContext('2d');
+
+    var grad = ctx.createLinearGradient(0, 0, CW, CH);
+    grad.addColorStop(0.0, '#1FA6D6');
+    grad.addColorStop(0.5, '#0973AD');
+    grad.addColorStop(1.0, '#043E66');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, CW, CH);
+
+    // Subtle dark recessed mating slot for green adapter (rear view upper-left = front upper-right)
+    ctx.fillStyle = '#14181D';
+    ctx.fillRect(42, 34, 118, 42);
+    ctx.strokeStyle = '#032A45';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(42, 34, 118, 42);
+
+    _pmg7BackTex = makeSharedCanvasTex(canvas);
+    return _pmg7BackTex;
+  }
+
+  function getPmg7AdapterFrontTexture() {
+    if (_pmg7AdpFrontTex) return _pmg7AdpFrontTex;
+    var CW = 256, CH = 242;
+    var canvas = document.createElement('canvas');
+    canvas.width = CW;
+    canvas.height = CH;
+    var ctx = canvas.getContext('2d');
+
+    ctx.fillStyle = '#1C8247';
+    ctx.fillRect(0, 0, CW, CH);
+
+    ctx.strokeStyle = '#279E59';
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.moveTo(30, 36); ctx.lineTo(30, 86);
+    ctx.moveTo(64, 36); ctx.lineTo(64, 86);
+    ctx.moveTo(98, 36); ctx.lineTo(98, 86);
+    ctx.moveTo(132, 36); ctx.lineTo(132, 86);
+    ctx.stroke();
+
+    ctx.fillStyle = '#f8fafc';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = '800 18px "Segoe UI", Arial, sans-serif';
+    ctx.fillText('P3', 176, 24);
+
+    ctx.font = 'bold 13px "Segoe UI", Arial, sans-serif';
+    ctx.fillText('GND', 28, 60);
+    ctx.fillText('VCC', 64, 60);
+    ctx.fillText('RX',  98, 60);
+    ctx.fillText('TX',  132, 60);
+
+    ['VCC','GND','SET','RX','TX','RST'].forEach(function (t, i) {
+      ctx.font = 'bold 12px "Segoe UI", Arial, sans-serif';
+      ctx.fillText(t, 182, 74 + i * 21);
+    });
+    ctx.font = '800 18px "Segoe UI", Arial, sans-serif';
+    ctx.fillText('P2', 184, 212);
+
+    _pmg7AdpFrontTex = makeSharedCanvasTex(canvas);
+    return _pmg7AdpFrontTex;
+  }
+
+  function getPmg7AdapterBackTexture() {
+    if (_pmg7AdpBackTex) return _pmg7AdpBackTex;
+    var CW = 256, CH = 242;
+    var canvas = document.createElement('canvas');
+    canvas.width = CW;
+    canvas.height = CH;
+    var ctx = canvas.getContext('2d');
+
+    ctx.fillStyle = '#17703D';
+    ctx.fillRect(0, 0, CW, CH);
+
+    ctx.strokeStyle = '#248F52';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(124, 30); ctx.lineTo(124, 120); ctx.lineTo(68, 176);
+    ctx.moveTo(158, 30); ctx.lineTo(158, 130); ctx.lineTo(108, 180);
+    ctx.moveTo(192, 30); ctx.lineTo(192, 110);
+    ctx.moveTo(226, 30); ctx.lineTo(226, 120);
+    ctx.stroke();
+
+    // 4 upper solder pads for P3 (mirrored horizontally on rear)
+    [124, 158, 192, 226].forEach(function (px) {
+      ctx.beginPath();
+      ctx.arc(px, 24, 9, 0, Math.PI * 2);
+      ctx.fillStyle = '#cfd6de';
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(px, 24, 3.6, 0, Math.PI * 2);
+      ctx.fillStyle = '#495057';
+      ctx.fill();
+    });
+
+    // 2 silver via holes
+    [[86, 98], [148, 168]].forEach(function (v) {
+      ctx.beginPath();
+      ctx.arc(v[0], v[1], 7, 0, Math.PI * 2);
+      ctx.fillStyle = '#cfd6de';
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(v[0], v[1], 2.8, 0, Math.PI * 2);
+      ctx.fillStyle = '#0E4D29';
+      ctx.fill();
+    });
+
+    _pmg7AdpBackTex = makeSharedCanvasTex(canvas);
+    return _pmg7AdpBackTex;
+  }
+
+  function buildPMG7(item, group, clippingPlanes) {
+    var w = Math.max(0.5, Number(item.sx) || 4.7);
+    var h = Math.max(0.3, Number(item.sy) || 1.2);
+    var d = Math.max(0.5, Number(item.sz) || 3.6);
+    var op = item.opacity !== undefined ? Number(item.opacity) : 1;
+    var isTrans = op < 0.999;
+
+    function mOpts(extra) {
+      var o = Object.assign({}, extra || {});
+      if (isTrans) { o.opacity = op; o.transparent = true; }
+      return o;
+    }
+
+    var W = 4.7, H = 1.2, D = 3.6;
+    var root = new THREE.Group();
+    root.scale.set(w / W, h / H, d / D);
+    group.add(root);
+
+    // 1. Two-piece anodized cyan-blue metallic clamshell body (47 × 36 × 12 mm)
+    var blueMat = makeStandardMat('#0B7DBB', mOpts({ metalness: 0.72, roughness: 0.28 }), clippingPlanes);
+    var blkMat  = makeStandardMat('#14181D', mOpts({ roughness: 0.62, metalness: 0.08 }), clippingPlanes);
+    var darkMat = makeStandardMat('#090b0e', mOpts({ roughness: 0.9 }), clippingPlanes);
+    var metalMat = makeStandardMat('#d5dce3', mOpts({ metalness: 0.88, roughness: 0.22 }), clippingPlanes);
+
+    var upperHalf = new THREE.Mesh(new THREE.BoxGeometry(W - 0.16, 0.56, D), blueMat);
+    upperHalf.position.y = 0.30;
+    upperHalf.castShadow = !isTrans;
+    upperHalf.receiveShadow = true;
+    root.add(upperHalf);
+
+    var lowerHalf = new THREE.Mesh(new THREE.BoxGeometry(W - 0.16, 0.56, D), blueMat);
+    lowerHalf.position.y = -0.30;
+    lowerHalf.castShadow = !isTrans;
+    lowerHalf.receiveShadow = true;
+    root.add(lowerHalf);
+
+    // Crisp dark horizontal center seam groove between upper & lower clamshell
+    var seam = new THREE.Mesh(new THREE.BoxGeometry(W - 0.14, 0.05, D + 0.015), darkMat);
+    root.add(seam);
+
+    // Front (+Y) barcode texture & rear (-Y) clean anodized metal plate
+    var fPlate = new THREE.Mesh(
+      new THREE.PlaneGeometry(W - 0.16, D),
+      makeStandardMat('#ffffff', mOpts({ map: getPmg7FrontTexture(), metalness: 0.32, roughness: 0.36 }), clippingPlanes)
+    );
+    fPlate.rotation.x = -Math.PI / 2;
+    fPlate.position.y = 0.585;
+    root.add(fPlate);
+
+    var bPlate = new THREE.Mesh(
+      new THREE.PlaneGeometry(W - 0.16, D),
+      makeStandardMat('#ffffff', mOpts({ map: getPmg7BackTexture(), metalness: 0.55, roughness: 0.32 }), clippingPlanes)
+    );
+    bPlate.rotation.x = Math.PI / 2;
+    bPlate.position.y = -0.585;
+    root.add(bPlate);
+
+    // Thin black plastic side end caps (~1.2 mm thick) on left (-X) and right (+X)
+    var capL = new THREE.Mesh(new THREE.BoxGeometry(0.12, H - 0.04, D), blkMat);
+    capL.position.x = -W / 2 + 0.06;
+    capL.castShadow = !isTrans;
+    root.add(capL);
+    var capR = new THREE.Mesh(new THREE.BoxGeometry(0.12, H - 0.04, D), blkMat);
+    capR.position.x = W / 2 - 0.06;
+    capR.castShadow = !isTrans;
+    root.add(capR);
+
+    // 4 symmetric small black square locking recesses (2 pairs on long +Z and -Z sides)
+    [-D / 2, D / 2].forEach(function (sz) {
+      var zOut = sz + (sz > 0 ? 0.01 : -0.01);
+      [-1.68, 1.68].forEach(function (lx) {
+        [-0.24, 0.24].forEach(function (ly) {
+          var notch = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.18, 0.04), darkMat);
+          notch.position.set(lx, ly, zOut);
+          root.add(notch);
+        });
+      });
+    });
+
+    // Left narrow end cap (-X) air intake & micro-fan exhaust recesses
+    var intake = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.58, 1.15), darkMat);
+    intake.position.set(-W / 2 + 0.01, 0, -0.78);
+    root.add(intake);
+    var exhaust = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.44, 0.78), darkMat);
+    exhaust.position.set(-W / 2 + 0.01, 0, 0.85);
+    root.add(exhaust);
+
+    // 2. Green adapter PCB (19 × 18 × 1.6 mm) mounted at rear top-right
+    // Protrudes ~6.8 mm past -Z (-1.80 -> -2.48) and ~7.5 mm past +X (+2.35 -> +3.10)
+    var adpW = 1.90, adpT = 0.16, adpD = 1.80;
+    var adpCx = 2.15, adpCy = -0.44, adpCz = -1.58;
+    var adpSlab = boxMesh(adpW, adpT, adpD, '#1C8247', mOpts({ roughness: 0.45, metalness: 0.08 }), clippingPlanes);
+    adpSlab.position.set(adpCx, adpCy, adpCz);
+    root.add(adpSlab);
+
+    var adpTop = new THREE.Mesh(
+      new THREE.PlaneGeometry(adpW, adpD),
+      makeStandardMat('#ffffff', mOpts({ map: getPmg7AdapterFrontTexture(), roughness: 0.4 }), clippingPlanes)
+    );
+    adpTop.rotation.x = -Math.PI / 2;
+    adpTop.position.set(adpCx, adpCy + adpT / 2 + 0.004, adpCz);
+    root.add(adpTop);
+
+    var adpBot = new THREE.Mesh(
+      new THREE.PlaneGeometry(adpW, adpD),
+      makeStandardMat('#ffffff', mOpts({ map: getPmg7AdapterBackTexture(), roughness: 0.46 }), clippingPlanes)
+    );
+    adpBot.rotation.x = Math.PI / 2;
+    adpBot.position.set(adpCx, adpCy - adpT / 2 - 0.004, adpCz);
+    root.add(adpBot);
+
+    // Small black mating bridge connecting adapter to blue body rear slot
+    var bridge = boxMesh(0.95, 0.24, 0.36, '#1b1f24', mOpts({ roughness: 0.56 }), clippingPlanes);
+    bridge.position.set(1.68, adpCy + 0.16, -1.48);
+    root.add(bridge);
+
+    // Top P3 1×4 straight male header (silver pins extending ~8.5 mm along -Z)
+    var p3Base = boxMesh(1.02, 0.25, 0.25, '#1b1f24', mOpts({ roughness: 0.56 }), clippingPlanes);
+    p3Base.position.set(1.78, adpCy + adpT / 2 + 0.125, -2.35);
+    root.add(p3Base);
+    for (var p3i = 0; p3i < 4; p3i++) {
+      var p3x = 1.78 - 1.5 * 0.254 + p3i * 0.254;
+      var p3Pin = new THREE.Mesh(new THREE.BoxGeometry(0.064, 0.064, 0.85), metalMat);
+      p3Pin.position.set(p3x, adpCy + adpT / 2 + 0.125, -2.90);
+      root.add(p3Pin);
+    }
+
+    // Right P2 white SMD shrouded socket + 8 tiny silver SMD leads along -X
+    var p2Sock = boxMesh(0.28, 0.32, 1.18, '#F1F3F6', mOpts({ roughness: 0.45 }), clippingPlanes);
+    p2Sock.position.set(adpCx + adpW / 2 - 0.16, adpCy + adpT / 2 + 0.16, adpCz + 0.08);
+    root.add(p2Sock);
+    var p2Cav = boxMesh(0.08, 0.18, 1.00, '#2b303a', mOpts({ roughness: 0.85 }), clippingPlanes);
+    p2Cav.position.set(adpCx + adpW / 2 - 0.02, adpCy + adpT / 2 + 0.16, adpCz + 0.08);
+    root.add(p2Cav);
+    for (var si = 0; si < 8; si++) {
+      var leg = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.04, 0.055), metalMat);
+      leg.position.set(adpCx + adpW / 2 - 0.34, adpCy + adpT / 2 + 0.02, adpCz - 0.36 + si * 0.125);
+      root.add(leg);
+    }
+  }
+
   function buildBoard(item, group, clippingPlanes) {
     var w = item.sx, h = item.sy, d = item.sz;
     var pcbColor = item.kind === 'rpi4' ? '#2b8a3e' : (item.color || '#00979c');
@@ -3120,6 +3438,8 @@
       buildRaspberryPi4(item, group, clippingPlanes);
     } else if (item.kind === 'ppd42ns') {
       buildPPD42NS(item, group, clippingPlanes);
+    } else if (item.kind === 'pm_g7') {
+      buildPMG7(item, group, clippingPlanes);
     } else if (item.kind === 'arduino_mega') {
       buildBoard(item, group, clippingPlanes);
     } else if (item.kind === 'hinge_door') {

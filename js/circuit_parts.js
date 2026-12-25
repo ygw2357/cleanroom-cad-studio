@@ -1085,24 +1085,138 @@
           '<text x="66" y="79" text-anchor="middle" font-size="6.5" fill="#cbd5e1">MOSFET</text>';
       }
     },
-    pm_g7: {
-      kind: 'pm_g7', name: 'PM-G7 미세먼지 센서', shortName: 'PM-G7', category: 'sensor', badge: '5V/3.3V UART',
-      w: 136, h: 96,
-      pins: [
-        { id:'VCC_5V',  label:'VCC', x:12, y:20, role:'power_5v',  voltage:'5V',   protocol:'전원 입력', side:'left' },
-        { id:'GND',     label:'GND', x:12, y:36, role:'gnd',       voltage:'0V',   protocol:'접지', side:'left' },
-        { id:'SET_3V3', label:'SET', x:12, y:52, role:'digital',   voltage:'3.3V', protocol:'3.3V 로직 전용', maxV:3.3, side:'left' },
-        { id:'RX_3V3',  label:'RX',  x:12, y:68, role:'uart_rx',   voltage:'3.3V', protocol:'UART RX (3.3V 전용)', maxV:3.3, side:'left' },
-        { id:'TX_3V3',  label:'TX',  x:12, y:84, role:'uart_tx',   voltage:'3.3V', protocol:'UART TX (3.3V)', maxV:3.3, side:'left' }
-      ],
-      svg: function () {
-        return '<rect x="10" y="6" width="118" height="84" rx="6" fill="#6741d9" stroke="#4728a3" stroke-width="2"/>' +
-          '<circle cx="88" cy="48" r="24" fill="#343a40" stroke="#adb5bd" stroke-width="2"/>' +
-          '<circle cx="88" cy="48" r="10" fill="#868e96"/>' +
-          '<text x="36" y="34" font-size="9" font-weight="700" fill="#fff">PM-G7</text>' +
-          '<text x="36" y="46" font-size="6.8" fill="#e5dbff">PMS7003 계열</text>';
+    pm_g7: (function () {
+      var PITCH = 8.636; // 2.54 mm × 3.4 px/mm (matches Uno R3 / Sensor Shield / RPi4 / PPD42NS)
+      var pinX0 = 131.5;
+      var pxOf = function (i) { return +(pinX0 + (i + 0.5) * PITCH).toFixed(2); };
+
+      // P3 4-pin exact left → right order: GND → VCC → RX → TX
+      // Preserves legacy pin IDs (GND, VCC_5V, RX_3V3, TX_3V3) for starter wire w_14 & saved JSON
+      var pins = [
+        {
+          id: 'GND', label: 'P3-1 GND', x: pxOf(0), y: 19.0,
+          role: 'gnd', voltage: '0V', side: 'top', pinStyle: 'male_pin',
+          protocol: 'P3-1 (GND): 0V 공통 접지'
+        },
+        {
+          id: 'VCC_5V', label: 'P3-2 VCC', x: pxOf(1), y: 19.0,
+          role: 'power_5v', voltage: '5V', side: 'top', pinStyle: 'male_pin',
+          protocol: 'P3-2 (VCC): DC 5V 전원 입력 (내부 레이저·마이크로 팬 구동 약 100 mA)'
+        },
+        {
+          id: 'RX_3V3', label: 'P3-3 RX', x: pxOf(2), y: 19.0,
+          role: 'uart_rx', voltage: '3.3V', maxV: 3.3, optional: true, side: 'top', pinStyle: 'male_pin',
+          protocol: 'P3-3 (RX): UART 수신 — 3.3V 로직 전용! 아두이노 5V TX 직결 시 센서 손상 위험 (단순 측정 시 미연결 권장, 제어 시 레벨 시프터/분압 필요)'
+        },
+        {
+          id: 'TX_3V3', label: 'P3-4 TX', x: pxOf(3), y: 19.0,
+          role: 'uart_tx', voltage: '3.3V', maxV: 3.3, side: 'top', pinStyle: 'male_pin',
+          protocol: 'P3-4 (TX): UART 송신 (9600 bps, 3.3V 로직 — 아두이노 RX/SoftwareSerial RX 또는 라즈베리파이 RX 연결)'
+        }
+      ];
+
+      // Build realistic vertical barcode stripes inside bottom-right white sticker
+      var barWidths = [1.4,0.8,2.0,0.8,1.0,1.8,0.8,1.4,0.8,0.8,2.2,1.0,0.8,1.6,1.0,0.8,1.4,2.0,0.8,1.0,0.8,1.6,0.8,2.0,1.0,1.2,0.8,1.8,0.8,1.4,0.8,1.0,2.0,0.8,1.2];
+      var barcodeSvg = '';
+      var bx = 80.5;
+      for (var bi = 0; bi < barWidths.length && bx < 154.0; bi++) {
+        var bw = barWidths[bi];
+        if (bi % 2 === 0) {
+          barcodeSvg += '<rect x="' + bx.toFixed(2) + '" y="158.0" width="' + bw.toFixed(2) + '" height="14.0" fill="#16191e"/>';
+        }
+        bx += bw + (bi % 3 === 0 ? 0.9 : 0.7);
       }
-    },
+
+      // 4 protruding silver straight male pins on P3 (extending ~8.5 mm above green board)
+      var p3PinsSvg = '';
+      for (var pi = 0; pi < 4; pi++) {
+        var cx = pxOf(pi);
+        p3PinsSvg +=
+          '<rect x="' + (cx - 1.35).toFixed(2) + '" y="14.5" width="2.7" height="28.9" rx="0.4" fill="#cfd6dd" stroke="#495057" stroke-width="0.45"/>' +
+          '<rect x="' + (cx - 0.55).toFixed(2) + '" y="15.3" width="1.1" height="27.3" fill="#f8fafc" opacity="0.88"/>';
+      }
+
+      // 8 SMD silver legs on left side of white P2 socket
+      var p2LegsSvg = '';
+      for (var li = 0; li < 8; li++) {
+        var ly = +(59.5 + li * 4.85).toFixed(2);
+        p2LegsSvg += '<rect x="180.2" y="' + ly + '" width="2.3" height="1.8" rx="0.2" fill="#d8e0e8" stroke="#64748b" stroke-width="0.3"/>';
+      }
+
+      var pmSvgCache =
+        '<defs>' +
+          '<linearGradient id="pmg7-cyan-grad" x1="0%" y1="0%" x2="100%" y2="100%">' +
+            '<stop offset="0%" stop-color="#26B8E6"/>' +
+            '<stop offset="32%" stop-color="#0A7BB8"/>' +
+            '<stop offset="72%" stop-color="#076399"/>' +
+            '<stop offset="100%" stop-color="#04416B"/>' +
+          '</linearGradient>' +
+        '</defs>' +
+        /* 2. Green adapter PCB (19 × 18 mm) behind top-right of blue body */
+        '<rect x="128.7" y="43.0" width="64.6" height="61.2" rx="1.6" fill="#1C8247" stroke="#0E4D29" stroke-width="1.2"/>' +
+        '<g fill="none" stroke="#279E59" stroke-width="1.2" opacity="0.7" stroke-linecap="round">' +
+          '<path d="M135.8 52 V64 M144.5 52 V64 M153.1 52 V64 M161.7 52 V64"/>' +
+          '<path d="M170 46 H186 V56"/>' +
+        '</g>' +
+        /* P3 1x4 straight male pins + black plastic base + P3 label */
+        p3PinsSvg +
+        '<rect x="131.5" y="43.4" width="34.54" height="8.4" rx="0.8" fill="#1b1f24" stroke="#0d1014" stroke-width="0.75"/>' +
+        '<line x1="140.14" y1="43.9" x2="140.14" y2="51.3" stroke="#0d1014" stroke-width="0.5"/>' +
+        '<line x1="148.77" y1="43.9" x2="148.77" y2="51.3" stroke="#0d1014" stroke-width="0.5"/>' +
+        '<line x1="157.41" y1="43.9" x2="157.41" y2="51.3" stroke="#0d1014" stroke-width="0.5"/>' +
+        '<text x="174.0" y="48.0" text-anchor="middle" dominant-baseline="central" font-size="4.6" font-weight="800" font-family="sans-serif" fill="#f8fafc">P3</text>' +
+        /* P3 pin labels (left → right: GND, VCC, RX, TX) */
+        '<text x="135.0" y="58.8" text-anchor="middle" dominant-baseline="central" font-size="3.3" font-weight="700" font-family="sans-serif" fill="#f8fafc">GND</text>' +
+        '<text x="144.75" y="58.8" text-anchor="middle" dominant-baseline="central" font-size="3.3" font-weight="700" font-family="sans-serif" fill="#f8fafc">VCC</text>' +
+        '<text x="153.1" y="58.8" text-anchor="middle" dominant-baseline="central" font-size="3.6" font-weight="700" font-family="sans-serif" fill="#f8fafc">RX</text>' +
+        '<text x="161.7" y="58.8" text-anchor="middle" dominant-baseline="central" font-size="3.6" font-weight="700" font-family="sans-serif" fill="#f8fafc">TX</text>' +
+        /* P2 right-edge white SMD shrouded socket + 8 silver legs + vertical labels */
+        p2LegsSvg +
+        '<rect x="182.5" y="56.5" width="10.0" height="40.0" rx="1.0" fill="#F1F3F6" stroke="#B7C0CC" stroke-width="0.9"/>' +
+        '<rect x="186.8" y="59.0" width="4.8" height="35.0" rx="0.5" fill="#DCE1E8" stroke="#B7C0CC" stroke-width="0.5"/>' +
+        '<text x="174.0" y="60.5" text-anchor="middle" dominant-baseline="central" font-size="3.1" font-weight="700" font-family="sans-serif" fill="#f8fafc">VCC</text>' +
+        '<text x="174.0" y="65.9" text-anchor="middle" dominant-baseline="central" font-size="3.1" font-weight="700" font-family="sans-serif" fill="#f8fafc">GND</text>' +
+        '<text x="174.0" y="71.3" text-anchor="middle" dominant-baseline="central" font-size="3.1" font-weight="700" font-family="sans-serif" fill="#f8fafc">SET</text>' +
+        '<text x="174.0" y="76.7" text-anchor="middle" dominant-baseline="central" font-size="3.1" font-weight="700" font-family="sans-serif" fill="#f8fafc">RX</text>' +
+        '<text x="174.0" y="82.1" text-anchor="middle" dominant-baseline="central" font-size="3.1" font-weight="700" font-family="sans-serif" fill="#f8fafc">TX</text>' +
+        '<text x="174.0" y="87.5" text-anchor="middle" dominant-baseline="central" font-size="3.1" font-weight="700" font-family="sans-serif" fill="#f8fafc">RST</text>' +
+        '<text x="174.5" y="97.5" text-anchor="middle" dominant-baseline="central" font-size="4.4" font-weight="800" font-family="sans-serif" fill="#f8fafc">P2</text>' +
+        /* 1. Main anodized cyan-blue metallic body (47 × 36 mm) */
+        '<rect x="8.0" y="66.0" width="159.8" height="122.4" rx="2.6" fill="url(#pmg7-cyan-grad)" stroke="#032A45" stroke-width="1.6"/>' +
+        '<rect x="10.2" y="68.2" width="155.4" height="118.0" rx="1.6" fill="none" stroke="#FFFFFF" stroke-width="0.65" opacity="0.24"/>' +
+        /* 4 small black plastic corner caps */
+        '<path d="M8.0 73.0 V68.6 A2.6 2.6 0 0 1 10.6 66.0 H15.0 Z" fill="#14181D"/>' +
+        '<path d="M167.8 73.0 V68.6 A2.6 2.6 0 0 0 165.2 66.0 H160.8 Z" fill="#14181D"/>' +
+        '<path d="M8.0 181.4 V185.8 A2.6 2.6 0 0 0 10.6 188.4 H15.0 Z" fill="#14181D"/>' +
+        '<path d="M167.8 181.4 V185.8 A2.6 2.6 0 0 1 165.2 188.4 H160.8 Z" fill="#14181D"/>' +
+        /* Bottom-right white barcode sticker */
+        '<rect x="75.5" y="146.5" width="84.5" height="36.0" rx="2.6" fill="#F2F4F7" stroke="#CFD6DF" stroke-width="0.9"/>' +
+        '<text x="80.5" y="152.5" text-anchor="start" dominant-baseline="central" font-size="5.6" font-weight="800" font-family="sans-serif" fill="#16191e">PM-G7</text>' +
+        barcodeSvg +
+        '<text x="117.75" y="177.8" text-anchor="middle" dominant-baseline="central" font-size="4.4" font-weight="700" font-family="monospace, sans-serif" fill="#16191e">G7XBYZYP8EA2400055</text>';
+
+      var infoRegions = [
+        {
+          id: 'p2_socket',
+          label: 'P2 전용 커넥터',
+          x: 168.0, y: 55.5, w: 25.0, h: 48.0,
+          tooltip: 'P2: 전용 커넥터 포트 (VCC/GND/SET/RX/TX/RST — 일반 점퍼선 배선은 상단 P3 4핀 사용)'
+        }
+      ];
+
+      return {
+        kind: 'pm_g7',
+        name: 'PM-G7 미세먼지 센서',
+        shortName: 'PM-G7',
+        category: 'sensor',
+        badge: '5V/3.3V · P3',
+        w: 202,
+        h: 196,
+        pins: pins,
+        infoRegions: infoRegions,
+        svg: function () { return pmSvgCache; }
+      };
+    })(),
     ppd42ns: (function () {
       var OX = 10, OY = 26;
       var BW = 149.6; // 44 mm × 3.4 px/mm (matches Uno R3 / Sensor Shield / RPi4 scale)

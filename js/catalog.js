@@ -260,11 +260,11 @@
       {
         kind: 'pm_g7',
         name: 'PM-G7 미세먼지 센서',
-        sx: 4.8, sy: 1.2, sz: 3.7,
-        color: '#7a4fc4',
+        sx: 4.7, sy: 1.2, sz: 3.6,
+        color: '#0A7BB8',
         pin: 'D17 (RX2)',
         category: 'sensor',
-        memo: 'PMS7003 계열 · ISO Class 8 이하 청정도 판정용'
+        memo: 'PMS7003 계열 PM-G7 레이저 먼지 센서 + 변환 보드 (본체 47×36×12mm, P3: GND/VCC/RX/TX · RX 3.3V 전용)'
       },
       {
         kind: 'ppd42ns',
