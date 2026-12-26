@@ -278,11 +278,11 @@
       {
         kind: 'sdp810',
         name: 'SDP810 차압 센서',
-        sx: 3.2, sy: 2.0, sz: 1.2,
-        color: '#d6336c',
-        pin: 'I2C D20/D21',
+        sx: 2.8, sy: 2.4, sz: 1.8,
+        color: '#17191E',
+        pin: 'I2C 0x25 (2.0mm)',
         category: 'sensor',
-        memo: '실내 양압(Positive Pressure) +5~15Pa 측정'
+        memo: 'Sensirion SDP810-125Pa 양방향 차압 센서 (±125Pa, 28×24×18mm, 정면 좌→우 SDA/GND/VDD/SCL · 2.0mm 피치)'
       },
       {
         kind: 'mq135',

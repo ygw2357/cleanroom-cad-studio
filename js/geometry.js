@@ -722,15 +722,258 @@
     });
   }
 
+  var _sdp810FrontTex  = null;
+  var _sdp810BottomTex = null;
+
+  function getSdp810FrontTexture() {
+    if (_sdp810FrontTex) return _sdp810FrontTex;
+    var CW = 512, CH = 256;
+    var canvas = document.createElement('canvas');
+    canvas.width = CW;
+    canvas.height = CH;
+    var ctx = canvas.getContext('2d');
+
+    ctx.fillStyle = '#17191E';
+    ctx.fillRect(0, 0, CW, CH);
+    ctx.strokeStyle = '#2E333D';
+    ctx.lineWidth = 5;
+    ctx.strokeRect(8, 8, CW - 16, CH - 16);
+
+    ctx.fillStyle = '#9AA3AE';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = '800 44px "Segoe UI", Arial, sans-serif';
+    ctx.fillText('SENSIRION', CW / 2, 58);
+    ctx.font = '700 32px "Segoe UI", Arial, sans-serif';
+    ctx.fillText('SDP810 - 125Pa', CW / 2, 118);
+    ctx.fillStyle = '#8b949e';
+    ctx.font = '600 24px monospace';
+    ctx.fillText('PN:1-101597-01', CW / 2, 168);
+    ctx.fillText('SN:2604514640',  CW / 2, 206);
+
+    _sdp810FrontTex = makeSharedCanvasTex(canvas);
+    return _sdp810FrontTex;
+  }
+
+  function getSdp810BottomPcbTexture() {
+    if (_sdp810BottomTex) return _sdp810BottomTex;
+    var CW = 512, CH = 400;
+    var PW = 2.04, PD = 1.64;
+    // Matches PlaneGeometry.rotateX(Math.PI/2): +X right (SCL Pin 1), -Z bottom of canvas (rear cutout pins)
+    var toX = function (x) { return ((x + PW / 2) / PW) * CW; };
+    var toY = function (z) { return ((PD / 2 - z) / PD) * CH; };
+
+    var canvas = document.createElement('canvas');
+    canvas.width = CW;
+    canvas.height = CH;
+    var ctx = canvas.getContext('2d');
+
+    ctx.fillStyle = '#185a32';
+    ctx.fillRect(0, 0, CW, CH);
+
+    ctx.strokeStyle = '#257d47';
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.moveTo(toX(-0.30), toY(-0.66)); ctx.lineTo(toX(-0.30), toY(-0.08)); ctx.lineTo(toX(-0.18), toY(0.18));
+    ctx.moveTo(toX(-0.10), toY(-0.66)); ctx.lineTo(toX(-0.10), toY(-0.05));
+    ctx.moveTo(toX( 0.10), toY(-0.66)); ctx.lineTo(toX( 0.10), toY(-0.05));
+    ctx.moveTo(toX( 0.30), toY(-0.66)); ctx.lineTo(toX( 0.30), toY(-0.08)); ctx.lineTo(toX( 0.18), toY(0.18));
+    ctx.stroke();
+
+    // 4 pin solder pads (rear edge z = -0.66; Pin 1 = SCL at x = +0.30 is a square silver pad)
+    [
+      [-0.30, false],
+      [-0.10, false],
+      [ 0.10, false],
+      [ 0.30, true]
+    ].forEach(function (pd) {
+      var px = toX(pd[0]), py = toY(-0.66);
+      ctx.fillStyle = '#d5dce3';
+      ctx.strokeStyle = '#8f9aa6';
+      ctx.lineWidth = 2.5;
+      if (pd[1]) {
+        ctx.fillRect(px - 15, py - 15, 30, 30);
+        ctx.strokeRect(px - 15, py - 15, 30, 30);
+      } else {
+        ctx.beginPath(); ctx.arc(px, py, 15, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      }
+      ctx.beginPath(); ctx.arc(px, py, 5.5, 0, Math.PI * 2);
+      ctx.fillStyle = '#343a40'; ctx.fill();
+    });
+
+    // White silkscreen: SENSIRION, vertical 1230319, and "1" directly by SCL Pin 1 (+0.30)
+    ctx.fillStyle = '#f8fafc';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = '800 32px "Segoe UI", Arial, sans-serif';
+    ctx.fillText('SENSIRION', CW / 2, 108);
+
+    ctx.save();
+    ctx.translate(CW * 0.20, CH * 0.56);
+    ctx.rotate(-Math.PI / 2);
+    ctx.font = 'bold 24px monospace';
+    ctx.fillText('1230319', 0, 0);
+    ctx.restore();
+
+    ctx.font = '800 32px monospace';
+    ctx.fillText('1', toX(0.30), toY(-0.41));
+
+    _sdp810BottomTex = makeSharedCanvasTex(canvas);
+    return _sdp810BottomTex;
+  }
+
   function buildSDP810(item, group, clippingPlanes) {
-    var w = item.sx, h = item.sy, d = item.sz;
-    var body = boxMesh(w * 0.7, h * 0.6, d, item.color || '#d6336c', { roughness: 0.4 }, clippingPlanes);
-    body.position.y = -h * 0.15;
-    group.add(body);
-    [-w * 0.2, w * 0.2].forEach(function (ox) {
-      var noz = cylMesh(0.28, 0.3, h * 0.6, 12, '#e9ecef', { metalness: 0.2, roughness: 0.4 }, clippingPlanes);
-      noz.position.set(ox, h * 0.28, 0);
-      group.add(noz);
+    var w = Math.max(0.5, Number(item.sx) || 2.8);
+    var h = Math.max(0.5, Number(item.sy) || 2.4);
+    var d = Math.max(0.5, Number(item.sz) || 1.8);
+    var op = item.opacity !== undefined ? Number(item.opacity) : 1;
+    var isTrans = op < 0.999;
+
+    function mOpts(extra) {
+      var o = Object.assign({}, extra || {});
+      if (isTrans) { o.opacity = op; o.transparent = true; }
+      return o;
+    }
+
+    var W = 2.8, H = 2.4, D = 1.8;
+    var root = new THREE.Group();
+    root.scale.set(w / W, h / H, d / D);
+    group.add(root);
+
+    var bodyMat = makeStandardMat('#17191E', mOpts({ roughness: 0.42, metalness: 0.08 }), clippingPlanes);
+    var rimMat  = makeStandardMat('#2E333D', mOpts({ roughness: 0.36, metalness: 0.12 }), clippingPlanes);
+    var frontTexMat = makeStandardMat('#ffffff', mOpts({ map: getSdp810FrontTexture(), roughness: 0.38, metalness: 0.08 }), clippingPlanes);
+    var boreMat = makeStandardMat('#07080a', mOpts({ roughness: 0.95, metalness: 0.0 }), clippingPlanes);
+    var metalMat = makeStandardMat('#d5dce3', mOpts({ metalness: 0.88, roughness: 0.2 }), clippingPlanes);
+
+    var yBodyBot = -0.93;
+    var yBodyTop =  0.095; // 10.25 mm body height
+    var bodyH = yBodyTop - yBodyBot;
+    var bodyW = 2.20;
+
+    // 1. Hollow-bottom engineering black housing with REAL 8 mm rear-center cutout (x: -0.40..+0.40)
+    var topSlab = new THREE.Mesh(new THREE.BoxGeometry(bodyW, 0.22, D), bodyMat);
+    topSlab.position.set(0, yBodyTop - 0.11, 0);
+    topSlab.castShadow = !isTrans;
+    topSlab.receiveShadow = true;
+    root.add(topSlab);
+
+    // Front wall (+Z) with SENSIRION laser-engraved texture
+    var fWall = new THREE.Mesh(new THREE.BoxGeometry(bodyW, bodyH, 0.16), [bodyMat, bodyMat, bodyMat, bodyMat, frontTexMat, bodyMat]);
+    fWall.position.set(0, (yBodyBot + yBodyTop) / 2, D / 2 - 0.08);
+    fWall.castShadow = !isTrans;
+    fWall.receiveShadow = true;
+    root.add(fWall);
+
+    // Left & right side walls (±X)
+    [-bodyW / 2 + 0.08, bodyW / 2 - 0.08].forEach(function (sx) {
+      var sWall = new THREE.Mesh(new THREE.BoxGeometry(0.16, bodyH, D), bodyMat);
+      sWall.position.set(sx, (yBodyBot + yBodyTop) / 2, 0);
+      sWall.castShadow = !isTrans;
+      sWall.receiveShadow = true;
+      root.add(sWall);
+    });
+
+    // Split rear wall (-Z): left 0.70 cm + right 0.70 cm + top lintel -> 0.80 cm (8 mm) open center cutout!
+    [-0.75, 0.75].forEach(function (rx) {
+      var rSide = new THREE.Mesh(new THREE.BoxGeometry(0.70, bodyH, 0.16), bodyMat);
+      rSide.position.set(rx, (yBodyBot + yBodyTop) / 2, -D / 2 + 0.08);
+      rSide.castShadow = !isTrans;
+      rSide.receiveShadow = true;
+      root.add(rSide);
+    });
+    var rLintel = new THREE.Mesh(new THREE.BoxGeometry(0.80, 0.28, 0.16), bodyMat);
+    rLintel.position.set(0, yBodyTop - 0.14, -D / 2 + 0.08);
+    root.add(rLintel);
+
+    // 2. Left & right +-shaped semicircular mounting ears (total width 28 mm) + side bosses
+    function addMountingEar(sideSign) {
+      var eShape = new THREE.Shape();
+      eShape.moveTo(0, -0.34);
+      eShape.lineTo(0.08 * sideSign, -0.34);
+      if (sideSign > 0) {
+        eShape.absarc(0.08, 0, 0.30, -Math.PI / 2, Math.PI / 2, false);
+      } else {
+        eShape.absarc(-0.08, 0, 0.30, Math.PI * 1.5, Math.PI * 0.5, true);
+      }
+      eShape.lineTo(0, 0.34);
+      eShape.closePath();
+      var hole = new THREE.Path();
+      hole.absarc(0.08 * sideSign, 0, 0.155, 0, Math.PI * 2, true);
+      eShape.holes.push(hole);
+
+      var eGeo = new THREE.ExtrudeGeometry(eShape, { depth: 0.36, bevelEnabled: false, curveSegments: 16 });
+      eGeo.translate(0, 0, -0.18);
+      var ear = new THREE.Mesh(eGeo, rimMat);
+      ear.position.set(sideSign * (bodyW / 2 - 0.02), -0.30, 0);
+      ear.castShadow = !isTrans;
+      root.add(ear);
+
+      // Perpendicular horizontal boss forming the "+" side profile
+      var boss = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.26, 16), bodyMat);
+      boss.rotation.z = Math.PI / 2;
+      boss.position.set(sideSign * (bodyW / 2 + 0.04), -0.30, 0.42);
+      root.add(boss);
+      var bossRear = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.26, 16), bodyMat);
+      bossRear.rotation.z = Math.PI / 2;
+      bossRear.position.set(sideSign * (bodyW / 2 + 0.04), -0.30, -0.42);
+      root.add(bossRear);
+    }
+    addMountingEar(-1);
+    addMountingEar(1);
+
+    // 3. Top dual barb hose nozzles (LatheGeometry, 10 mm apart, z = +0.18, hollow Ø 2 mm bore)
+    var lathePts = [
+      new THREE.Vector2(0.10, 0.00),
+      new THREE.Vector2(0.21, 0.00),
+      new THREE.Vector2(0.21, 0.18),
+      new THREE.Vector2(0.30, 0.18),
+      new THREE.Vector2(0.30, 0.31),
+      new THREE.Vector2(0.17, 0.31),
+      new THREE.Vector2(0.17, 0.46),
+      new THREE.Vector2(0.24, 0.46),
+      new THREE.Vector2(0.16, 0.88),
+      new THREE.Vector2(0.16, 1.10),
+      new THREE.Vector2(0.10, 1.10),
+      new THREE.Vector2(0.10, 0.72)
+    ];
+    var nozzleGeo = new THREE.LatheGeometry(lathePts, 24);
+    [-0.50, 0.50].forEach(function (nx) {
+      var noz = new THREE.Mesh(nozzleGeo, bodyMat);
+      noz.position.set(nx, yBodyTop - 0.01, 0.18);
+      noz.castShadow = !isTrans;
+      noz.receiveShadow = true;
+      root.add(noz);
+      var borePlug = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.095, 0.04, 16), boreMat);
+      borePlug.position.set(nx, yBodyTop + 0.74, 0.18);
+      root.add(borePlug);
+    });
+
+    // 4. Recessed dark green internal PCB facing -Y (SENSIRION, 1230319, 1 = SCL at x = +0.30)
+    var pcbGeo = new THREE.PlaneGeometry(2.04, 1.64);
+    pcbGeo.rotateX(Math.PI / 2);
+    var botPcb = new THREE.Mesh(pcbGeo, makeStandardMat('#ffffff', mOpts({
+      map: getSdp810BottomPcbTexture(), roughness: 0.42, metalness: 0.06
+    }), clippingPlanes));
+    botPcb.position.set(0, -0.76, 0);
+    root.add(botPcb);
+
+    // 5. Four silver metal pins (2.0 mm pitch, width 0.5 mm, visible through rear 8 mm cutout)
+    // x = -0.30 (SDA) · -0.10 (GND) · +0.10 (VDD) · +0.30 (SCL Pin 1)
+    [-0.30, -0.10, 0.10, 0.30].forEach(function (px) {
+      var pin = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.48, 0.05), metalMat);
+      pin.position.set(px, -0.96, -0.66);
+      root.add(pin);
+    });
+
+    // 6. Four corner snap-fit fixing legs with outward bottom barb catches
+    [[-0.94, -0.64, -1], [0.94, -0.64, 1], [-0.94, 0.64, -1], [0.94, 0.64, 1]].forEach(function (lg) {
+      var leg = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.18, 0.16), bodyMat);
+      leg.position.set(lg[0], yBodyBot - 0.09, lg[1]);
+      root.add(leg);
+      var hook = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.06, 0.14), bodyMat);
+      hook.position.set(lg[0] + lg[2] * 0.06, yBodyBot - 0.15, lg[1]);
+      root.add(hook);
     });
   }
 

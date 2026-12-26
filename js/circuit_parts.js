@@ -1830,23 +1830,123 @@
         svg: function () { return ppdSvgCache; }
       };
     })(),
-    sdp810: {
-      kind: 'sdp810', name: 'SDP810 차압 센서', shortName: 'SDP810', category: 'sensor', badge: 'I2C · 차압',
-      w: 112, h: 78,
-      pins: [
-        { id:'VDD', label:'VDD', x:26, y:70, role:'power_3v3', voltage:'3.3~5V', protocol:'전원', side:'bottom' },
-        { id:'GND', label:'GND', x:46, y:70, role:'gnd',       voltage:'0V',     protocol:'접지', side:'bottom' },
-        { id:'SCL', label:'SCL', x:66, y:70, role:'i2c_scl',   voltage:'3.3/5V', protocol:'I2C SCL (0x25)', side:'bottom' },
-        { id:'SDA', label:'SDA', x:86, y:70, role:'i2c_sda',   voltage:'3.3/5V', protocol:'I2C SDA (0x25)', side:'bottom' }
-      ],
-      svg: function () {
-        return '<rect x="14" y="18" width="84" height="50" rx="6" fill="#d6336c" stroke="#a61e4d" stroke-width="2"/>' +
-          '<rect x="28" y="4" width="12" height="18" rx="3" fill="#e9ecef" stroke="#868e96"/>' +
-          '<rect x="72" y="4" width="12" height="18" rx="3" fill="#e9ecef" stroke="#868e96"/>' +
-          '<text x="56" y="46" text-anchor="middle" font-size="9" font-weight="700" fill="#fff">SDP810</text>' +
-          '<text x="56" y="57" text-anchor="middle" font-size="6.5" fill="#ffdeeb">±125Pa</text>';
+    sdp810: (function () {
+      // Sensirion SDP810-125Pa (3.4 px/mm) — Front view: barb nozzles up, laser engraving front, 2.0 mm pitch pins down
+      // Front left → right: SDA (4) · GND (3) · VDD (2) · SCL (1) — matches legacy IDs for starter wires w_11 & w_12
+      var pins = [
+        {
+          id: 'SDA', label: 'SDA (4)', x: 43.2, y: 89.5,
+          role: 'i2c_sda', voltage: '2.7~5.5V', side: 'bottom', pinStyle: 'male_pin',
+          protocol: 'Pin 4 (SDA): I2C 데이터 — 고정 주소 0x25 (Arduino Uno A4 / Mega D20 / Raspberry Pi GPIO2)'
+        },
+        {
+          id: 'GND', label: 'GND (3)', x: 50.4, y: 89.5,
+          role: 'gnd', voltage: '0V', side: 'bottom', pinStyle: 'male_pin',
+          protocol: 'Pin 3 (GND): 0V 공통 접지'
+        },
+        {
+          id: 'VDD', label: 'VDD (2)', x: 57.6, y: 89.5,
+          role: 'power_5v', voltage: '2.7~5.5V', side: 'bottom', pinStyle: 'male_pin',
+          protocol: 'Pin 2 (VDD): DC 2.7V ~ 5.5V 전원 입력 (3.3V·5V 모두 직결 가능)'
+        },
+        {
+          id: 'SCL', label: 'SCL (1)', x: 64.8, y: 89.5,
+          role: 'i2c_scl', voltage: '2.7~5.5V', side: 'bottom', pinStyle: 'male_pin',
+          protocol: 'Pin 1 (SCL): I2C 클럭 — 고정 주소 0x25 (Arduino Uno A5 / Mega D21 / Raspberry Pi GPIO3)'
+        }
+      ];
+
+      function renderBarbNozzle(cx) {
+        return '' +
+          /* Lower neck (y: 44.0 → 37.0, w = 12.6) */
+          '<rect x="' + (cx - 6.3).toFixed(2) + '" y="36.8" width="12.6" height="7.6" fill="url(#sdp810-body-grad)" stroke="#0B0C0F" stroke-width="0.6"/>' +
+          /* Mid neck (y: 32.5 → 27.5, w = 10.2) */
+          '<rect x="' + (cx - 5.1).toFixed(2) + '" y="27.2" width="10.2" height="5.6" fill="url(#sdp810-body-grad)" stroke="#0B0C0F" stroke-width="0.55"/>' +
+          /* Wide flat stopper collar flange (y: 37.0 → 32.5, w = 17.6) */
+          '<rect x="' + (cx - 8.8).toFixed(2) + '" y="32.5" width="17.6" height="4.5" rx="1.1" fill="url(#sdp810-body-grad)" stroke="#2E333D" stroke-width="0.5"/>' +
+          /* Tapered hose-retention barb cone (y: 27.5 → 13.5, w = 14.6 → 9.6) */
+          '<polygon points="' + (cx - 7.3).toFixed(2) + ',27.5 ' + (cx + 7.3).toFixed(2) + ',27.5 ' + (cx + 4.8).toFixed(2) + ',13.5 ' + (cx - 4.8).toFixed(2) + ',13.5" fill="url(#sdp810-body-grad)" stroke="#0B0C0F" stroke-width="0.6" stroke-linejoin="round"/>' +
+          /* Upper rounded tube tip (y: 13.5 → 6.5, w = 9.6) */
+          '<rect x="' + (cx - 4.8).toFixed(2) + '" y="6.5" width="9.6" height="7.2" rx="1.0" fill="url(#sdp810-body-grad)" stroke="#0B0C0F" stroke-width="0.55"/>' +
+          /* Top hollow Ø 2.0 mm air passage bore */
+          '<ellipse cx="' + cx + '" cy="6.8" rx="4.2" ry="1.8" fill="#2E333D" stroke="#0B0C0F" stroke-width="0.5"/>' +
+          '<ellipse cx="' + cx + '" cy="6.8" rx="2.7" ry="1.0" fill="#07080a"/>' +
+          /* Subtle vertical specular highlight strokes on left flank */
+          '<line x1="' + (cx - 2.6).toFixed(2) + '" y1="9.2" x2="' + (cx - 3.6).toFixed(2) + '" y2="26.5" stroke="#4a5260" stroke-width="0.9" stroke-linecap="round" opacity="0.55"/>' +
+          '<line x1="' + (cx - 5.2).toFixed(2) + '" y1="33.4" x2="' + (cx + 3.2).toFixed(2) + '" y2="33.4" stroke="#535c6b" stroke-width="0.7" stroke-linecap="round" opacity="0.6"/>';
       }
-    },
+
+      var pinsSvg = pins.map(function (p) {
+        var shortLbl = p.id;
+        return '' +
+          '<rect x="' + (p.x - 0.95).toFixed(2) + '" y="78.8" width="1.9" height="13.4" rx="0.4" fill="url(#sdp810-pin-grad)" stroke="#64748b" stroke-width="0.35"/>' +
+          '<text x="' + p.x + '" y="95.8" transform="rotate(-90 ' + p.x + ' 95.8)" text-anchor="end" dominant-baseline="central" font-size="4.4" font-weight="800" font-family="sans-serif" fill="#1e293b">' + shortLbl + '</text>';
+      }).join('');
+
+      var sdpSvgCache =
+        '<defs>' +
+          '<linearGradient id="sdp810-body-grad" x1="0%" y1="0%" x2="100%" y2="0%">' +
+            '<stop offset="0%" stop-color="#2E333D"/>' +
+            '<stop offset="28%" stop-color="#23272f"/>' +
+            '<stop offset="68%" stop-color="#17191E"/>' +
+            '<stop offset="100%" stop-color="#0B0C0F"/>' +
+          '</linearGradient>' +
+          '<linearGradient id="sdp810-pin-grad" x1="0%" y1="0%" x2="100%" y2="0%">' +
+            '<stop offset="0%" stop-color="#f1f5f9"/>' +
+            '<stop offset="50%" stop-color="#cbd5e1"/>' +
+            '<stop offset="100%" stop-color="#64748b"/>' +
+          '</linearGradient>' +
+        '</defs>' +
+        /* 1. Bottom 4 narrow silver pins (2.0 mm pitch) & vertical labels */
+        pinsSvg +
+        /* 2. Bottom left & right corner snap-fit fixing legs with outward barb catches */
+        '<path d="M18.6,78.6 H23.0 V84.2 L24.6,86.0 L22.0,87.4 H18.8 V84.6 L16.2,85.6 L17.6,83.2 V78.6 Z" fill="#17191E" stroke="#0B0C0F" stroke-width="0.6" stroke-linejoin="round"/>' +
+        '<path d="M89.4,78.6 H85.0 V84.2 L83.4,86.0 L86.0,87.4 H89.2 V84.6 L91.8,85.6 L90.4,83.2 V78.6 Z" fill="#17191E" stroke="#0B0C0F" stroke-width="0.6" stroke-linejoin="round"/>' +
+        /* 3. Upper dual barb hose nozzles (10 mm spacing) */
+        renderBarbNozzle(37.0) +
+        renderBarbNozzle(71.0) +
+        /* 4. Left & right semicircular mounting ears (total width 28 mm) + circular screw holes */
+        '<path d="M16.6,47.8 A10.2,10.2 0 1,0 16.6,68.2 Z" fill="#17191E" stroke="#2E333D" stroke-width="0.8"/>' +
+        '<circle cx="15.0" cy="58.0" r="5.3" fill="#f8fafc" stroke="#3c434f" stroke-width="1.0"/>' +
+        '<path d="M91.4,47.8 A10.2,10.2 0 1,1 91.4,68.2 Z" fill="#17191E" stroke="#2E333D" stroke-width="0.8"/>' +
+        '<circle cx="93.0" cy="58.0" r="5.3" fill="#f8fafc" stroke="#3c434f" stroke-width="1.0"/>' +
+        /* 5. Main rectangular engineering black housing (22 × 10.3 mm) */
+        '<rect x="16.6" y="44.0" width="74.8" height="35.0" rx="2.0" fill="url(#sdp810-body-grad)" stroke="#0B0C0F" stroke-width="1.2"/>' +
+        '<rect x="17.8" y="45.2" width="72.4" height="32.6" rx="1.4" fill="none" stroke="#2E333D" stroke-width="0.65" opacity="0.85"/>' +
+        /* 6. Front 4-line laser engraving (silver-gray #9AA3AE) */
+        '<text x="54.0" y="51.0" text-anchor="middle" dominant-baseline="central" font-size="6.4" font-weight="800" font-family="sans-serif" letter-spacing="0.6" fill="#9AA3AE">SENSIRION</text>' +
+        '<text x="54.0" y="59.5" text-anchor="middle" dominant-baseline="central" font-size="4.8" font-weight="700" font-family="sans-serif" fill="#9AA3AE">SDP810 - 125Pa</text>' +
+        '<text x="54.0" y="66.8" text-anchor="middle" dominant-baseline="central" font-size="3.6" font-weight="600" font-family="monospace" fill="#8b949e">PN:1-101597-01</text>' +
+        '<text x="54.0" y="73.2" text-anchor="middle" dominant-baseline="central" font-size="3.6" font-weight="600" font-family="monospace" fill="#8b949e">SN:2604514640</text>';
+
+      var infoRegions = [
+        {
+          id: 'sdp_nozzles',
+          label: '차압 바브 노즐 (±125Pa)',
+          x: 26.0, y: 6.0, w: 56.0, h: 37.5,
+          tooltip: '양방향 차압 측정 범위: -125 Pa ~ +125 Pa (클린룸 양압 +5~15 Pa 정밀 계측용, 호스를 반대로 꽂아도 부호만 반전)'
+        },
+        {
+          id: 'sdp_body',
+          label: 'SDP810 핀 배열 · 2.0mm 피치 주의',
+          x: 16.5, y: 44.0, w: 75.0, h: 35.0,
+          tooltip: '물리 핀 간격이 2.0 mm로 일반 점퍼선(2.54 mm)보다 좁음 — 개별 암 점퍼선 연결 시 간섭·접촉 불량 주의 (2.0 mm 4핀 커넥터 또는 정밀 연결 권장) | 앞면(SENSIRION 글자 쪽, 노즐 위) 좌→우: SDA-GND-VDD-SCL / 뒷면(컷아웃 쪽, 노즐 위) 좌→우: SCL-VDD-GND-SDA'
+        }
+      ];
+
+      return {
+        kind: 'sdp810',
+        name: 'SDP810 차압 센서',
+        shortName: 'SDP810',
+        category: 'sensor',
+        badge: 'I2C 0x25 · ±125Pa',
+        w: 108,
+        h: 112,
+        pins: pins,
+        infoRegions: infoRegions,
+        svg: function () { return sdpSvgCache; }
+      };
+    })(),
     mq135: (function () {
       var PITCH = 8.636; // 2.54 mm × 3.4 px/mm (matches Uno R3 / Sensor Shield / RPi4 / PPD42NS / PM-G7)
       var CX = 44.0;
