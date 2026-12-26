@@ -2805,120 +2805,350 @@
 
     /* ===== Colleague v4.6 New Electrical Parts (Additive Only) ===== */
     mega_sensor_shield_v2: (function () {
-      var w = 360, h = 216;
+      // Arduino Mega Sensor Shield V2.0 — exact Uno R3 / Mega 2560 scale S = 34 px/cm (3.4 px/mm)
+      // PCB 100 × 58 mm (340 × 197.2 px) with Mega 2560 stepped right notch (+2.5 mm)
+      // Main 2D wiring hub: 18 G/V/S blocks (216 pins) + EXT_GND/EXT_VCC screw terminal = 218 clickable pins
+      var w = 360, h = 212;
+      var f = function (v) { return +v.toFixed(2); };
       var pins = [];
-      function addPin(id, label, x, y, role, voltage, side, protocol) {
-        pins.push({ id: id, label: label, x: x, y: y, role: role, voltage: voltage, side: side, protocol: protocol, pinStyle: 'male_pin' });
+
+      var GVS_BASE_TIP = 'G=GND, V=5V 레일(PWR_SEL 연동), S=신호 — 점퍼선 색상이 아니라 기판 G·V·S 인쇄 순서 확인';
+      var EXT_PWR_TIP = '서보·다수 센서용 외부 안정화 5V 입력 (내장 레귤레이터 없음 — 절대 9V/12V 인가 금지! 외부 5V 사용 시 PWR_SEL 점퍼 캡 반드시 제거하여 메가 5V와 전원 충돌 방지)';
+
+      function megaPinMeta(key) {
+        if (key === 'AREF') return { id: 'AREF', role: 'analog', volt: '0~5V', fn: '아날로그 기준 전압 입력 (AREF)' };
+        if (key === 'GND')  return { id: 'GND',  role: 'gnd',    volt: '0V',   fn: '공통 접지 (GND)' };
+        if (key.charAt(0) === 'A') {
+          return { id: key, role: 'analog', volt: '0~5V', fn: '10-bit 아날로그 입력 (0~5V, MQ-135·사운드 센서 등 연결)' };
+        }
+        var n = parseInt(key, 10);
+        var id = 'D' + n;
+        if (n === 0)  return { id: id, role: 'uart_rx', volt: '5V', fn: 'Serial0 (RX0 — USB 업로드·모니터 공유 — 일반 센서 비권장)' };
+        if (n === 1)  return { id: id, role: 'uart_tx', volt: '5V', fn: 'Serial0 (TX0 — USB 업로드·모니터 공유 — 일반 센서 비권장)' };
+        if (n === 14) return { id: id, role: 'uart_tx', volt: '5V', fn: 'Serial3 TX3 — 하드웨어 UART (5V 로직 — PM-G7/HC-06 등 3.3V RX 직결 주의)' };
+        if (n === 15) return { id: id, role: 'uart_rx', volt: '5V', fn: 'Serial3 RX3 — 하드웨어 UART (5V 로직 — PM-G7/HC-06 등 3.3V RX 직결 주의)' };
+        if (n === 16) return { id: id, role: 'uart_tx', volt: '5V', fn: 'Serial2 TX2 — 하드웨어 UART (5V 로직 — PM-G7/HC-06 등 3.3V RX 직결 주의)' };
+        if (n === 17) return { id: id, role: 'uart_rx', volt: '5V', fn: 'Serial2 RX2 — 하드웨어 UART (5V 로직 — PM-G7/HC-06 등 3.3V RX 직결 주의)' };
+        if (n === 18) return { id: id, role: 'uart_tx', volt: '5V', fn: 'Serial1 TX1 / INT5 — 하드웨어 UART (5V 로직 — PM-G7/HC-06 등 3.3V RX 직결 주의)' };
+        if (n === 19) return { id: id, role: 'uart_rx', volt: '5V', fn: 'Serial1 RX1 / INT4 — 하드웨어 UART (5V 로직 — PM-G7/HC-06 등 3.3V RX 직결 주의)' };
+        if (n === 20) return { id: id, role: 'i2c_sda', volt: '5V', fn: '하드웨어 I2C SDA (내부 10kΩ 5V 풀업 — SDP810/BH1750/SHT31 등 연결)' };
+        if (n === 21) return { id: id, role: 'i2c_scl', volt: '5V', fn: '하드웨어 I2C SCL (내부 10kΩ 5V 풀업 — SDP810/BH1750/SHT31 등 연결)' };
+        if (n === 50) return { id: id, role: 'spi',     volt: '5V', fn: '하드웨어 SPI (MISO)' };
+        if (n === 51) return { id: id, role: 'spi',     volt: '5V', fn: '하드웨어 SPI (MOSI)' };
+        if (n === 52) return { id: id, role: 'spi',     volt: '5V', fn: '하드웨어 SPI (SCK)' };
+        if (n === 53) return { id: id, role: 'spi',     volt: '5V', fn: '하드웨어 SPI (SS/CS)' };
+        if ((n >= 2 && n <= 13) || (n >= 44 && n <= 46)) {
+          return { id: id, role: 'pwm', volt: '5V', fn: 'PWM (~) 출력 지원' + (n === 13 ? ' · 내장 L LED' : '') };
+        }
+        return { id: id, role: 'digital', volt: '5V', fn: '디지털 입출력 (5V 로직)' };
       }
-      var topDefs = [
-        ['D2',  'D2',  'digital', '5V', '에어샤워 P12 Pro #3 TACH (10kΩ 직렬 경유)'],
-        ['D3',  'D3',  'pwm',     '5V', 'AOD4184 #1 제습 TEC1 PWM (~490Hz)'],
-        ['D5',  'D5',  'pwm',     '5V', 'AOD4184 #2 재가열 TEC1 PWM (~490Hz · 최대 30%)'],
-        ['D6',  'D6',  'pwm',     '5V', 'AOD4184 #3 가습실 12V 팬 PWM'],
-        ['D11', 'D11', 'pwm',     '5V', '챔버 P12 Pro #1/#2 PWM (25kHz · 330Ω 보호저항)'],
-        ['D12', 'D12', 'pwm',     '5V', '에어샤워 P12 Pro #3 PWM (25kHz · 330Ω 보호저항)'],
-        ['D13_G','D13 G','gnd',   '0V', '공통 GND (PCT-214 ↔ 팬보드− · 서보보드− · 센서레일−)'],
-        ['D17', 'D17', 'uart_rx', '5V/3.3V', 'Serial2 RX2 ← S7 PM-G7 TX (3.3V 신호 · RX 5V 금지)'],
-        ['D18', 'D18', 'digital', '5V', '챔버 P12 Pro #1 TACH (10kΩ 직렬 경유)'],
-        ['D18_V','D18 V','power_5v','5V','팬 보드 TACH 10kΩ×3 풀업 전용 5V (부하 전원 금지!)'],
-        ['D19', 'D19', 'digital', '5V', '챔버 P12 Pro #2 TACH (10kΩ 직렬 경유)'],
-        ['D20', 'D20', 'i2c_sda', '5V', 'I2C SDA ← S9 SDP810 차압 센서 (단독 버스)'],
-        ['D21', 'D21', 'i2c_scl', '5V', 'I2C SCL ← S9 SDP810 차압 센서 (단독 버스)']
+
+      // Reusable miniature SVG component renderers (Uno R3 / Sensor Shield V5.0 visual language)
+      function renderMaleBlock(x0, y0, cols, rows, px, py, tintRows) {
+        var bw = f(cols * px), bh = f(rows * py);
+        var out = '<rect x="' + f(x0) + '" y="' + f(y0) + '" width="' + bw + '" height="' + bh + '" rx="0.9" fill="#181c22" stroke="#0b0d11" stroke-width="0.65"/>';
+        if (tintRows) {
+          // Subtle row separator lines so G / V / S rows read clearly without loud cartoon stripes
+          out += '<rect x="' + f(x0 + 0.5) + '" y="' + f(y0 + py) + '" width="' + f(bw - 1) + '" height="' + f(py) + '" fill="#3d1d22" opacity="0.55"/>';
+          out += '<rect x="' + f(x0 + 0.5) + '" y="' + f(y0 + py * 2) + '" width="' + f(bw - 1) + '" height="' + f(py - 0.5) + '" fill="#1d2b3f" opacity="0.5"/>';
+        }
+        for (var gx = 1; gx < cols; gx++) {
+          var lx = f(x0 + gx * px);
+          out += '<line x1="' + lx + '" y1="' + f(y0 + 0.4) + '" x2="' + lx + '" y2="' + f(y0 + bh - 0.4) + '" stroke="#0b0d11" stroke-width="0.45"/>';
+        }
+        for (var gz = 1; gz < rows; gz++) {
+          var ly = f(y0 + gz * py);
+          out += '<line x1="' + f(x0 + 0.4) + '" y1="' + ly + '" x2="' + f(x0 + bw - 0.4) + '" y2="' + ly + '" stroke="#0b0d11" stroke-width="0.45"/>';
+        }
+        for (var ix = 0; ix < cols; ix++) {
+          for (var iz = 0; iz < rows; iz++) {
+            var cx = f(x0 + (ix + 0.5) * px);
+            var cy = f(y0 + (iz + 0.5) * py);
+            out +=
+              '<rect x="' + f(cx - 1.95) + '" y="' + f(cy - 1.95) + '" width="3.9" height="3.9" rx="0.3" fill="#adb5bd" stroke="#2d333b" stroke-width="0.4"/>' +
+              '<rect x="' + f(cx - 1.1) + '" y="' + f(cy - 1.1) + '" width="2.2" height="2.2" rx="0.18" fill="#f1f5f9"/>' +
+              '<rect x="' + f(cx - 0.9) + '" y="' + f(cy - 0.9) + '" width="0.9" height="0.9" fill="#ffffff" opacity="0.92"/>';
+          }
+        }
+        return out;
+      }
+
+      function renderPadRow(xStart, y, count, step, labels, lblY, lblFs, headerText, headerY) {
+        var halfW = ((count - 1) * step) / 2;
+        var out = '';
+        out += '<rect x="' + f(xStart - 4.0) + '" y="' + f(y - 3.6) + '" width="' + f(halfW * 2 + 8.0) + '" height="7.2" rx="0.8" fill="none" stroke="#e2e8f0" stroke-width="0.6" opacity="0.88"/>';
+        if (headerText) {
+          out += '<text x="' + f(xStart + halfW) + '" y="' + f(headerY) + '" text-anchor="middle" font-size="3.7" font-weight="700" font-family="sans-serif" fill="#f1f5f9" opacity="0.92">' + headerText + '</text>';
+        }
+        for (var i = 0; i < count; i++) {
+          var px = f(xStart + i * step);
+          out +=
+            '<circle cx="' + px + '" cy="' + f(y) + '" r="2.2" fill="#d8e0e8" stroke="#64748b" stroke-width="0.4"/>' +
+            '<circle cx="' + px + '" cy="' + f(y) + '" r="0.95" fill="#0d2552"/>';
+          if (labels && labels[i]) {
+            out += '<text x="' + px + '" y="' + f(lblY) + '" text-anchor="middle" dominant-baseline="central" font-size="' + (lblFs || 3.0) + '" font-weight="700" font-family="sans-serif" fill="#f8fafc" opacity="0.95">' + labels[i] + '</text>';
+          }
+        }
+        return out;
+      }
+
+      function renderFemaleSocketRow(x0, y0, count, pitch) {
+        var bw = f(count * pitch), bh = 7.4;
+        var cy = y0 + bh / 2;
+        var ho = 2.4, hi = 1.05;
+        var out = '<rect x="' + f(x0) + '" y="' + f(y0) + '" width="' + bw + '" height="' + bh + '" rx="0.9" fill="#232629" stroke="#101214" stroke-width="0.65"/>';
+        for (var i = 0; i < count; i++) {
+          var cx = x0 + (i + 0.5) * pitch;
+          out +=
+            '<polygon points="' + f(cx - ho) + ',' + f(cy - ho) + ' ' + f(cx + ho) + ',' + f(cy - ho) + ' ' + f(cx + hi) + ',' + f(cy - hi) + ' ' + f(cx - hi) + ',' + f(cy - hi) + '" fill="#151719"/>' +
+            '<polygon points="' + f(cx - ho) + ',' + f(cy - ho) + ' ' + f(cx - hi) + ',' + f(cy - hi) + ' ' + f(cx - hi) + ',' + f(cy + hi) + ' ' + f(cx - ho) + ',' + f(cy + ho) + '" fill="#34373a"/>' +
+            '<polygon points="' + f(cx + ho) + ',' + f(cy - ho) + ' ' + f(cx + ho) + ',' + f(cy + ho) + ' ' + f(cx + hi) + ',' + f(cy + hi) + ' ' + f(cx + hi) + ',' + f(cy - hi) + '" fill="#464a4f"/>' +
+            '<polygon points="' + f(cx - ho) + ',' + f(cy + ho) + ' ' + f(cx - hi) + ',' + f(cy + hi) + ' ' + f(cx + hi) + ',' + f(cy + hi) + ' ' + f(cx + ho) + ',' + f(cy + ho) + '" fill="#64686d"/>' +
+            '<rect x="' + f(cx - hi) + '" y="' + f(cy - hi) + '" width="' + f(hi * 2) + '" height="' + f(hi * 2) + '" fill="#090a0c"/>';
+        }
+        return out;
+      }
+
+      // 1. Top Mega 2560 pass-through solder pads (3 blocks × 8 pins)
+      var topPadsSvg =
+        renderPadRow(76,  14.2, 8, 8.0, ['AREF','GND','13','12','11','10','9','8'], 21.8, 2.75) +
+        renderPadRow(150, 14.2, 8, 8.0, ['7','6','5','4','3','2','TX0','RX0'], 21.8, 2.95) +
+        renderPadRow(224, 14.2, 8, 8.0, ['TX3','RX3','TX2','RX2','TX1','RX1','SDA','SCL'], 21.8, 2.75) +
+        // PWM bracket underline spanning 13..2
+        '<path d="M90.5,25.0 V26.6 H191.5 V25.0" fill="none" stroke="#f8fafc" stroke-width="0.65" opacity="0.9"/>' +
+        '<text x="141" y="29.6" text-anchor="middle" font-size="3.6" font-weight="800" font-family="sans-serif" fill="#f8fafc">PWM</text>';
+
+      // 2. Central 3 rows × 6 blocks G/V/S male header matrix (18 blocks × 12 = 216 clickable pins)
+      var PX = 8.4, PY = 8.4; // strictly > 8.2px hit target in circuit.js (zero hitbox overlap!)
+      var blockX0 = [72.0, 112.4, 152.8, 193.2, 233.6, 274.0];
+      var matrixRows = [
+        {
+          y0: 33.5,
+          blocks: [
+            ['AREF', 'GND', '13', '12'],
+            ['11',   '10',  '9',  '8'],
+            ['7',    '6',   '5',  '4'],
+            ['3',    '2',   '1',  '0'],
+            ['14',   '15',  '16', '17'],
+            ['18',   '19',  '20', '21']
+          ],
+          secLbl: 'DIGITAL', secX: 190, secY: 70.6
+        },
+        {
+          y0: 75.5,
+          blocks: [
+            ['22', '23', '24', '25'],
+            ['26', '27', '28', '29'],
+            ['30', '31', '32', '33'],
+            ['34', '35', '36', '37'],
+            ['38', '39', '40', '41'],
+            ['42', '43', '44', '45']
+          ],
+          secLbl: 'ANALOG', secX: 230, secY: 112.6
+        },
+        {
+          y0: 117.5,
+          blocks: [
+            ['46',  '47',  '48',  '49'],
+            ['50',  '51',  '52',  '53'],
+            ['A0',  'A1',  'A2',  'A3'],
+            ['A4',  'A5',  'A6',  'A7'],
+            ['A8',  'A9',  'A10', 'A11'],
+            ['A12', 'A13', 'A14', 'A15']
+          ],
+          secLbl: null
+        }
       ];
-      topDefs.forEach(function (d, i) {
-        addPin(d[0], d[1], 24 + i * 26, 20, d[2], d[3], 'top', d[4]);
+
+      var matrixSvg = '';
+      matrixRows.forEach(function (mr) {
+        ['G', 'V', 'S'].forEach(function (rk, ri) {
+          var ry = f(mr.y0 + (ri + 0.5) * PY);
+          var rFill = rk === 'G' ? '#cbd5e1' : (rk === 'V' ? '#fca5a5' : '#fde68a');
+          matrixSvg += '<text x="66.0" y="' + ry + '" text-anchor="middle" dominant-baseline="central" font-size="4.4" font-weight="800" font-family="sans-serif" fill="' + rFill + '">' + rk + '</text>';
+        });
+        mr.blocks.forEach(function (cols, bi) {
+          var bx0 = blockX0[bi];
+          matrixSvg += renderMaleBlock(bx0, mr.y0, 4, 3, PX, PY, true);
+          cols.forEach(function (key, ci) {
+            var px = f(bx0 + (ci + 0.5) * PX);
+            var meta = megaPinMeta(key);
+            var lblFs = (key === 'AREF' || key === 'GND' || key.length >= 3) ? 2.95 : 3.9;
+            matrixSvg += '<text x="' + px + '" y="' + f(mr.y0 + 3 * PY + 4.9) + '" text-anchor="middle" dominant-baseline="central" font-size="' + lblFs + '" font-weight="700" font-family="sans-serif" fill="#f8fafc">' + key + '</text>';
+
+            // 1st row G (GND)
+            pins.push({
+              id: meta.id + '_G', label: meta.id + ' G',
+              x: px, y: f(mr.y0 + 0.5 * PY),
+              role: 'gnd', voltage: '0V', side: 'top', pinStyle: 'male_pin',
+              protocol: 'GND (0V 공통 접지) · ' + GVS_BASE_TIP
+            });
+            // 2nd row V (5V / EXT VCC rail via PWR_SEL)
+            pins.push({
+              id: meta.id + '_V', label: meta.id + ' V',
+              x: px, y: f(mr.y0 + 1.5 * PY),
+              role: 'power_5v', voltage: '5V', side: 'top', pinStyle: 'male_pin',
+              protocol: '5V 전원 레일 (PWR_SEL 연동 — 외부 5V 사용 시 점퍼 제거) · ' + GVS_BASE_TIP
+            });
+            // 3rd row S (Signal)
+            pins.push({
+              id: meta.id, label: meta.id + ' S',
+              x: px, y: f(mr.y0 + 2.5 * PY),
+              role: meta.role, voltage: meta.volt, side: 'top', pinStyle: 'male_pin',
+              protocol: meta.fn + ' · ' + GVS_BASE_TIP
+            });
+          });
+        });
+        if (mr.secLbl) {
+          matrixSvg += '<text x="' + mr.secX + '" y="' + mr.secY + '" text-anchor="middle" font-size="4.4" font-weight="800" font-family="sans-serif" letter-spacing="1.8" fill="#dbeafe" opacity="0.92">' + mr.secLbl + '</text>';
+        }
       });
 
-      var leftDefs = [
-        ['A0',   'A0 S', 'analog',   '5V', 'S11 제습 방열판 NTC 10kΩ 분압'],
-        ['A0_V', 'A0 V', 'power_5v', '5V', 'S11 NTC 10kΩ 상단 5V'],
-        ['A0_G', 'A0 G', 'gnd',      '0V', 'S11 NTC 하단 GND'],
-        ['A1',   'A1 S', 'analog',   '5V', 'S12 재가열 방열판 NTC 10kΩ 분압'],
-        ['A1_V', 'A1 V', 'power_5v', '5V', 'S12 NTC 10kΩ 상단 5V'],
-        ['A1_G', 'A1 G', 'gnd',      '0V', 'S12 NTC 하단 GND'],
-        ['A2',   'A2 S', 'analog',   '5V', 'S5 MQ-135 외기 유해가스 AO'],
-        ['A3',   'A3 S', 'analog',   '5V', 'S13 누수 감지선 (INPUT_PULLUP · 1초당 1ms)'],
-        ['A3_G', 'A3 G', 'gnd',      '0V', 'S13 누수 감지선 GND'],
-        ['A4',   'A4 S', 'analog',   '5V', 'S6 MQ-135 청정 구역 가스 AO']
-      ];
-      leftDefs.forEach(function (d, i) {
-        addPin(d[0], d[1], 18, 46 + i * 15, d[2], d[3], 'left', d[4]);
+      // 3. Left vertical control/power column (PWR_SEL, blue 2-pin terminal, RESET, logo, ICSP)
+      pins.push({
+        id: 'EXT_GND', label: 'EXT GND', x: 38, y: 78,
+        role: 'gnd', voltage: '0V', side: 'left', pinStyle: 'male_pin',
+        protocol: '외부 5V 전원 GND (-) · ' + EXT_PWR_TIP
+      });
+      pins.push({
+        id: 'EXT_VCC', label: 'EXT VCC', x: 38, y: 98,
+        role: 'power_5v', voltage: '5V', side: 'left', pinStyle: 'male_pin',
+        protocol: '외부 5V 전원 VCC (+) · ' + EXT_PWR_TIP
       });
 
-      var rightDefs = [
-        ['D22',   'D22 S', 'digital', '5V', 'S14 바깥문 은박지 접점 (LOW=닫힘)'],
-        ['D22_G', 'D22 G', 'gnd',     '0V', 'S14 바깥문 접점 GND'],
-        ['D23',   'D23 S', 'digital', '5V', 'S2 청정 예비 DHT11 DATA'],
-        ['D24',   'D24 S', 'digital', '5V', 'S15 안쪽 문 은박지 접점 (LOW=닫힘)'],
-        ['D24_G', 'D24 G', 'gnd',     '0V', 'S15 안쪽 문 접점 GND'],
-        ['D25',   'D25 S', 'digital', '5V', 'S8 외기 먼지 PPD42NS P1'],
-        ['D26',   'D26 S', 'pwm',     '5V', '서보 H1 외기 문 (SG90)'],
-        ['D27',   'D27 S', 'pwm',     '5V', '서보 H2 리턴 플랩 1 (SG90)'],
-        ['D28',   'D28 S', 'pwm',     '5V', '서보 H5 안쪽 자동문 (SF006C)'],
-        ['D29',   'D29 S', 'pwm',     '5V', '서보 H6 바깥문 (SF006C)'],
-        ['D30',   'D30 S', 'pwm',     '5V', '서보 H7 가습실 문 (SG90)']
-      ];
-      rightDefs.forEach(function (d, i) {
-        addPin(d[0], d[1], 342, 42 + i * 14, d[2], d[3], 'right', d[4]);
-      });
+      var leftColSvg =
+        // Top SMD resistor + cap above PWR_SEL
+        '<rect x="24" y="33" width="11" height="5" rx="0.7" fill="#181c22" stroke="#94a3b8" stroke-width="0.6"/>' +
+        '<text x="29.5" y="36.6" text-anchor="middle" font-size="2.7" font-weight="700" fill="#e2e8f0">102</text>' +
+        '<rect x="39" y="33" width="10" height="5" rx="0.7" fill="#b48a5a" stroke="#d8e0e8" stroke-width="0.6"/>' +
+        // PWR_SEL 2-pin black jumper cap
+        '<rect x="26" y="42.5" width="22" height="10.5" rx="1.2" fill="#1b1f24" stroke="#0b0d11" stroke-width="0.8"/>' +
+        '<rect x="28.5" y="44.8" width="17" height="5.9" rx="0.6" fill="#2c313a" stroke="#495057" stroke-width="0.5"/>' +
+        '<text x="37" y="59.0" text-anchor="middle" font-size="4.0" font-weight="800" font-family="sans-serif" fill="#fde68a">PWR_SEL</text>' +
+        // Blue 2-pin screw terminal block (GND top, VCC bottom)
+        '<text x="15.2" y="79.2" text-anchor="middle" font-size="3.3" font-weight="800" font-family="sans-serif" fill="#f8fafc" transform="rotate(-90 15.2 79.2)">GND</text>' +
+        '<text x="15.2" y="99.2" text-anchor="middle" font-size="3.3" font-weight="800" font-family="sans-serif" fill="#fde68a" transform="rotate(-90 15.2 99.2)">VCC</text>' +
+        '<rect x="22" y="68" width="32" height="40" rx="1.8" fill="#1F82D6" stroke="#0F4F8A" stroke-width="1.2"/>' +
+        '<rect x="22" y="72" width="6.5" height="12" rx="0.8" fill="#0d2542" opacity="0.85"/>' +
+        '<rect x="22" y="92" width="6.5" height="12" rx="0.8" fill="#0d2542" opacity="0.85"/>' +
+        '<circle cx="38" cy="78" r="6.4" fill="#d8e0e8" stroke="#64748b" stroke-width="0.7"/>' +
+        '<path d="M34.2,78 H41.8 M38,74.2 V81.8" stroke="#475569" stroke-width="1.2" stroke-linecap="round"/>' +
+        '<circle cx="38" cy="98" r="6.4" fill="#d8e0e8" stroke="#64748b" stroke-width="0.7"/>' +
+        '<path d="M34.2,98 H41.8 M38,94.2 V101.8" stroke="#475569" stroke-width="1.2" stroke-linecap="round"/>' +
+        '<line x1="22.8" y1="88" x2="53.2" y2="88" stroke="#0F4F8A" stroke-width="0.8" opacity="0.75"/>' +
+        // RESET 6x6mm tactile switch
+        '<text x="36" y="118.4" text-anchor="middle" font-size="4.0" font-weight="800" font-family="sans-serif" fill="#f8fafc">RESET</text>' +
+        '<rect x="25.8" y="122.4" width="20.4" height="20.4" rx="1.5" fill="#d2d9e0" stroke="#475569" stroke-width="0.8"/>' +
+        '<rect x="23.5" y="124.2" width="2.6" height="3.2" fill="#cbd5e1"/><rect x="45.9" y="124.2" width="2.6" height="3.2" fill="#cbd5e1"/>' +
+        '<rect x="23.5" y="137.8" width="2.6" height="3.2" fill="#cbd5e1"/><rect x="45.9" y="137.8" width="2.6" height="3.2" fill="#cbd5e1"/>' +
+        '<circle cx="36" cy="132.6" r="5.9" fill="#1f2328" stroke="#0b0d11" stroke-width="0.7"/>' +
+        '<circle cx="34.5" cy="131.1" r="2.0" fill="#475569" opacity="0.4"/>' +
+        // Main brand silkscreen
+        '<text x="36" y="152.2" text-anchor="middle" font-size="4.4" font-weight="800" font-family="sans-serif" fill="#ffffff">Arduino MEGA</text>' +
+        '<text x="36" y="158.2" text-anchor="middle" font-size="4.2" font-weight="700" font-family="sans-serif" fill="#e0f2fe">Sensor Shield</text>' +
+        '<text x="36" y="164.0" text-anchor="middle" font-size="4.4" font-weight="800" font-family="sans-serif" fill="#fde68a">v2.0</text>' +
+        // ICSP 2x3 male header
+        renderMaleBlock(24.6, 170.5, 3, 2, 7.6, 7.6, false) +
+        '<circle cx="22.0" cy="174.3" r="1.2" fill="#f8fafc"/>' +
+        '<text x="36" y="191.8" text-anchor="middle" font-size="3.9" font-weight="800" font-family="sans-serif" fill="#f8fafc">ICSP</text>';
 
-      var botDefs = [
-        ['D31',   'D31',   'i2c_sda',  '5V', 'LCD1602 #3 바깥문 위 SDA (SW-I2C)'],
-        ['D32',   'D32',   'i2c_scl',  '5V', 'LCD1602 #3 바깥문 위 SCL (SW-I2C)'],
-        ['D34',   'D34',   'digital',  '5V', 'S10 HC-SR04 TRIG'],
-        ['D35',   'D35',   'digital',  '5V', 'S10 HC-SR04 ECHO'],
-        ['D36',   'D36',   'digital',  '5V', 'S3 HEPA 앞 DHT11 DATA'],
-        ['D38',   'D38',   'pwm',      '5V', '서보 H3 리턴 플랩 2 (SG90)'],
-        ['D39',   'D39',   'pwm',      '5V', '서보 H4 리턴 플랩 3 (SG90)'],
-        ['D40',   'D40',   'digital',  '5V', 'S4 외기 DHT11 DATA'],
-        ['D41',   'D41',   'pwm',      '5V', 'RGB LED #1 R'],
-        ['D41_V', 'D41 V', 'power_5v', '5V', 'RGB LED 공통양극(내 모델 V=5V 참고) · 동료는 공통음극 D41_G'],
-        ['D41_G', 'D41 G', 'gnd',      '0V', '동료 v4.6 RGB LED #1 공통 음극 GND'],
-        ['D42',   'D42',   'pwm',      '5V', 'RGB LED #1 G'],
-        ['D43',   'D43',   'pwm',      '5V', 'RGB LED #1 B'],
-        ['D47',   'D47',   'i2c_sda',  '5V', 'LCD1602 #2 안쪽 문 위 SDA (SW-I2C)'],
-        ['D48',   'D48',   'i2c_scl',  '5V', 'LCD1602 #2 안쪽 문 위 SCL (SW-I2C)']
-      ];
-      botDefs.forEach(function (d, i) {
-        addPin(d[0], d[1], 20 + i * 22.8, 196, d[2], d[3], 'bottom', d[4]);
-      });
+      // 4. Bottom dedicated peripheral headers + Mega pass-through solder pads
+      var sdPinsSvg = '';
+      for (var sdi = 0; sdi < 6; sdi++) {
+        var sdx = f(158.6 + sdi * 7.0);
+        sdPinsSvg += '<rect x="' + f(sdx - 1.0) + '" y="166.5" width="2.0" height="8.5" rx="0.3" fill="#e2e8f0" stroke="#475569" stroke-width="0.35"/>';
+      }
+      var bottomSvg =
+        // Bluetooth 6-pin male header
+        '<text x="123" y="158.4" text-anchor="middle" font-size="3.7" font-weight="700" font-family="sans-serif" fill="#f8fafc">Bluetooth</text>' +
+        '<text x="148.5" y="167.2" text-anchor="middle" font-size="4.4" font-weight="800" fill="#fde68a">+</text>' +
+        renderMaleBlock(102, 162.0, 6, 1, 7.0, 7.4, false) +
+        // SD Card 6-pin 90° right-angle male header
+        '<text x="176" y="158.4" text-anchor="middle" font-size="3.7" font-weight="700" font-family="sans-serif" fill="#f8fafc">SD Card</text>' +
+        '<text x="200.5" y="166.8" text-anchor="middle" font-size="4.4" font-weight="800" fill="#fde68a">+</text>' +
+        '<rect x="155" y="161.5" width="42.2" height="5.2" rx="0.7" fill="#181c22" stroke="#0b0d11" stroke-width="0.65"/>' +
+        sdPinsSvg +
+        // APC220 7-pin female beveled socket header
+        '<text x="232.5" y="158.4" text-anchor="middle" font-size="3.7" font-weight="700" font-family="sans-serif" fill="#f8fafc">APC220</text>' +
+        '<text x="261.2" y="167.2" text-anchor="middle" font-size="4.8" font-weight="800" fill="#fca5a5">−</text>' +
+        renderFemaleSocketRow(208, 162.0, 7, 7.0) +
+        // PWR green SMD LED + 102 resistor
+        '<text x="282" y="158.4" text-anchor="middle" font-size="3.6" font-weight="800" font-family="sans-serif" fill="#bbf7d0">PWR</text>' +
+        '<rect x="272" y="162.4" width="9" height="5.4" rx="0.7" fill="#f8fafc" stroke="#64748b" stroke-width="0.5"/>' +
+        '<rect x="274" y="163.5" width="5" height="3.2" rx="0.4" fill="#22c55e"/>' +
+        '<rect x="285" y="162.6" width="9" height="5.0" rx="0.6" fill="#181c22" stroke="#94a3b8" stroke-width="0.5"/>' +
+        '<text x="289.5" y="166.1" text-anchor="middle" font-size="2.5" font-weight="700" fill="#e2e8f0">102</text>' +
+        // URF01 4-pin male header
+        '<text x="94" y="182.8" text-anchor="middle" font-size="3.4" font-weight="700" font-family="sans-serif" fill="#f8fafc">URF01</text>' +
+        '<text x="76.2" y="191.2" text-anchor="middle" font-size="4.2" font-weight="800" fill="#fde68a">+</text>' +
+        renderMaleBlock(80, 186.2, 4, 1, 7.0, 7.4, false) +
+        // Bottom 3 Mega pass-through solder pad blocks
+        renderPadRow(123, 191.2, 6, 7.0, ['RST','3V3','5V','GND','GND','VIN'], 184.2, 2.55) +
+        renderPadRow(172, 191.2, 8, 7.0, ['0','1','2','3','4','5','6','7'], 184.2, 2.85, 'ANALOG IN', 179.5) +
+        renderPadRow(235, 191.2, 8, 7.0, ['8','9','10','11','12','13','14','15'], 184.2, 2.75);
 
-      var pinLbls = pins.map(function (p) {
-        var tx = p.x, ty = p.y, anc = 'middle';
-        if (p.side === 'top') { ty += 10; }
-        else if (p.side === 'bottom') { ty -= 8; }
-        else if (p.side === 'left') { tx += 8; ty += 2.5; anc = 'start'; }
-        else if (p.side === 'right') { tx -= 8; ty += 2.5; anc = 'end'; }
-        return '<text x="' + tx + '" y="' + ty + '" text-anchor="' + anc + '" font-size="6.1" font-weight="700" fill="#e2e8f0">' + p.label + '</text>';
+      // 5. Right-edge Mega 2×18 (36-pin) pass-through solder pad block (matches Arduino Mega 2560 exact pinout: 5V/5V, 22..53, GND/GND)
+      var rightPadsSvg =
+        '<text x="311.2" y="101.5" text-anchor="middle" font-size="3.6" font-weight="800" font-family="sans-serif" letter-spacing="1.4" fill="#dbeafe" transform="rotate(-90 311.2 101.5)">DIGITAL</text>' +
+        '<rect x="317.8" y="17.5" width="15.8" height="162.8" rx="1.0" fill="none" stroke="#e2e8f0" stroke-width="0.6" opacity="0.9"/>';
+      for (var ri = 0; ri < 18; ri++) {
+        var ry = f(22.8 + ri * 8.95);
+        var lLbl = ri === 0 ? '5V' : (ri === 17 ? 'GND' : String(20 + ri * 2));
+        var rLbl = ri === 0 ? '5V' : (ri === 17 ? 'GND' : String(21 + ri * 2));
+        rightPadsSvg +=
+          '<circle cx="321.6" cy="' + ry + '" r="2.15" fill="#d8e0e8" stroke="#64748b" stroke-width="0.4"/>' +
+          '<circle cx="321.6" cy="' + ry + '" r="0.95" fill="#0d2552"/>' +
+          '<circle cx="329.8" cy="' + ry + '" r="2.15" fill="#d8e0e8" stroke="#64748b" stroke-width="0.4"/>' +
+          '<circle cx="329.8" cy="' + ry + '" r="0.95" fill="#0d2552"/>' +
+          '<text x="316.5" y="' + ry + '" text-anchor="end" dominant-baseline="central" font-size="' + (lLbl === 'GND' ? 2.25 : 2.65) + '" font-weight="700" font-family="sans-serif" fill="#f8fafc">' + lLbl + '</text>' +
+          '<text x="334.7" y="' + ry + '" text-anchor="start" dominant-baseline="central" font-size="' + (rLbl === 'GND' ? 2.25 : 2.65) + '" font-weight="700" font-family="sans-serif" fill="#f8fafc">' + rLbl + '</text>';
+      }
+
+      // 4 Mounting holes (white hole + silver/pale-gold ring)
+      var holesSvg = [[22, 17], [312, 17], [68, 192], [330, 193]].map(function (hp) {
+        return '<circle cx="' + hp[0] + '" cy="' + hp[1] + '" r="5.0" fill="#cbd5e1" stroke="#64748b" stroke-width="0.65"/>' +
+               '<circle cx="' + hp[0] + '" cy="' + hp[1] + '" r="3.1" fill="#ffffff" stroke="#94a3b8" stroke-width="0.5"/>';
       }).join('');
 
       var svgCache =
-        '<defs><linearGradient id="msv2-pcb" x1="0%" y1="0%" x2="100%" y2="100%">' +
-        '<stop offset="0%" stop-color="#194a9e"/><stop offset="100%" stop-color="#0f2f6b"/></linearGradient></defs>' +
-        '<rect x="6" y="6" width="348" height="204" rx="10" fill="url(#msv2-pcb)" stroke="#081d45" stroke-width="2"/>' +
-        '<rect x="48" y="42" width="264" height="132" rx="6" fill="#0d295c" stroke="#3b6bc4" stroke-width="1" stroke-dasharray="3 2"/>' +
-        '<rect x="74" y="62" width="26" height="36" rx="3" fill="#1c7ed6" stroke="#0c4a82" stroke-width="1.2"/>' +
-        '<rect x="106" y="70" width="12" height="20" rx="2" fill="#fcc419" stroke="#a67c00" stroke-width="0.9"/>' +
-        '<text x="87" y="109" text-anchor="middle" font-size="6.5" font-weight="700" fill="#bfdbfe">PWR</text>' +
-        '<text x="195" y="92" text-anchor="middle" font-size="14" font-weight="800" fill="#ffffff">Mega Sensor Shield V2.0</text>' +
-        '<text x="195" y="110" text-anchor="middle" font-size="9" font-weight="600" fill="#bfdbfe">G · V · S  (신호 핀만 꽂고 서보/팬/센서 전원은 외부 보드!)</text>' +
-        '<text x="195" y="128" text-anchor="middle" font-size="7.5" fill="#fde68a">v4.6 기준 · 38개 신호 핀 사용 · 남는 핀 30개</text>' +
-        '<text x="195" y="144" text-anchor="middle" font-size="7" fill="#93c5fd">D11/D12 → 330Ω 보호저항 · D18 V → TACH 10kΩ 풀업 전용</text>' +
-        pinLbls;
+        '<defs>' +
+          '<linearGradient id="msv2-pcb" x1="0%" y1="0%" x2="100%" y2="100%">' +
+            '<stop offset="0%" stop-color="#174596"/>' +
+            '<stop offset="55%" stop-color="#123A80"/>' +
+            '<stop offset="100%" stop-color="#0D2B61"/>' +
+          '</linearGradient>' +
+        '</defs>' +
+        // Mega 2560 stepped-notch PCB outline (100 × 58 mm)
+        '<polygon points="10,6 341.5,6 341.5,67.2 350,75.7 350,176.0 341.5,184.5 341.5,203.2 10,203.2" fill="url(#msv2-pcb)" stroke="#082452" stroke-width="1.8" stroke-linejoin="round"/>' +
+        // Subtle cobalt PCB routing traces
+        '<g stroke="#1F56B3" stroke-width="0.85" fill="none" opacity="0.55">' +
+          '<path d="M54,48 H72 M54,88 H72 M54,132 H72"/>' +
+          '<path d="M84,25 V33.5 M164,25 V33.5 M244,25 V33.5"/>' +
+          '<path d="M308,48 H323 M308,88 H323 M308,132 H323"/>' +
+          '<path d="M88,148 V186 M140,148 V186 M200,148 V186 M260,148 V186"/>' +
+        '</g>' +
+        holesSvg +
+        topPadsSvg +
+        leftColSvg +
+        matrixSvg +
+        bottomSvg +
+        rightPadsSvg;
 
       return {
         kind: 'mega_sensor_shield_v2',
-        name: 'Mega Sensor Shield V2.0',
-        shortName: 'Mega 쉴드 V2',
+        name: 'Arduino Mega Sensor Shield V2.0',
+        shortName: 'Mega 쉴드 V2.0',
         category: 'control',
-        badge: 'v4.6 · G/V/S 38핀',
+        badge: 'Mega 허브 · 216 G/V/S',
         w: w, h: h,
         pins: pins,
         infoRegions: [
-          {
-            id: 'msv2_pwr_warn', label: '외부 전원 주의', x: 70, y: 58, w: 54, h: 46,
-            tooltip: '서보·팬·센서의 VCC/GND는 쉴드 V에 꽂지 마세요 (Mega 5V와 충돌 위험). 쉴드 V는 NTC·TACH 풀업 10kΩ(약 2.5mA)에만 사용!'
-          }
+          { id: 'msv2_pwr_sel', label: 'PWR_SEL 점퍼', x: 24, y: 41, w: 26, h: 19, tooltip: EXT_PWR_TIP },
+          { id: 'msv2_icsp',    label: 'ICSP (2×3)',   x: 23, y: 170, w: 25, h: 20, tooltip: 'SPI 프로그래밍 헤더 (D50 MISO / D51 MOSI / D52 SCK / RESET 공유 — 선택 단자)' },
+          { id: 'msv2_bt',      label: 'Bluetooth (6P)', x: 101, y: 155, w: 49, h: 17, tooltip: '보조 블루투스 통신 헤더 (TX0/RX0 또는 Serial 공유 — 선택 단자, HC-06 RXD 3.3V 주의)' },
+          { id: 'msv2_sd',      label: 'SD Card (6P 90°)', x: 154, y: 155, w: 48, h: 21, tooltip: 'SPI SD 카드 직각 헤더 (D50~D53 공유 — 선택 단자)' },
+          { id: 'msv2_apc',     label: 'APC220 (7P 소켓)', x: 207, y: 155, w: 56, h: 17, tooltip: 'APC220 무선 모듈 전용 암 소켓 (선택 단자)' },
+          { id: 'msv2_urf',     label: 'URF01 (4P)',   x: 78, y: 179, w: 32, h: 16, tooltip: 'URF01 초음파/아날로그 센서 보조 헤더 (선택 단자)' }
         ],
         svg: function () { return svgCache; }
       };

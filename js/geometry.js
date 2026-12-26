@@ -6617,45 +6617,425 @@
     });
   }
 
-  function buildMegaSensorShieldV2(item, group, clippingPlanes) {
-    var w = item.sx || 10.16, h = item.sy || 2.05, d = item.sz || 5.35;
-    var pcbY = 0.35;
-    var pcb = boxMesh(w, 0.2, d, '#143A82', { roughness: 0.42 }, clippingPlanes);
-    pcb.position.y = pcbY;
-    group.add(pcb);
-    addEdges(group, pcb.geometry, '#0a2250', 0.45, 25, clippingPlanes);
-    // Lower stacking pin strips
-    [-d * 0.43, d * 0.43].forEach(function (pz) {
-      var sHdr = boxMesh(w * 0.72, 0.65, 0.24, '#1b1f24', { roughness: 0.55 }, clippingPlanes);
-      sHdr.position.set(-w * 0.05, -0.35, pz);
-      group.add(sHdr);
+  var _megaShieldV2TopTex = null;
+  var _megaShieldV2BotTex = null;
+
+  function getMegaShieldV2TopTexture() {
+    if (_megaShieldV2TopTex) return _megaShieldV2TopTex;
+    var CW = 1024, CH = 594;
+    var canvas = document.createElement('canvas');
+    canvas.width = CW; canvas.height = CH;
+    var ctx = canvas.getContext('2d');
+    var W = 10.0, D = 5.8;
+    var px = function (bx) { return ((bx + W / 2) / W) * CW; };
+    var py = function (bz) { return ((bz + D / 2) / D) * CH; };
+
+    // Deep cobalt navy blue soldermask
+    var g = ctx.createLinearGradient(0, 0, CW, CH);
+    g.addColorStop(0, '#174596');
+    g.addColorStop(0.55, '#123A80');
+    g.addColorStop(1, '#0D2B61');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, CW, CH);
+
+    // Subtle PCB bus routing traces
+    ctx.strokeStyle = 'rgba(42, 108, 214, 0.45)';
+    ctx.lineWidth = 2.6;
+    [-1.4, 0.0, 1.4].forEach(function (rz) {
+      ctx.beginPath(); ctx.moveTo(px(-3.4), py(rz)); ctx.lineTo(px(3.9), py(rz)); ctx.stroke();
     });
-    // G/V/S 3-pin header rows (black G, red V, yellow S)
-    [-d * 0.36, -d * 0.14, d * 0.14, d * 0.36].forEach(function (rz, rowIdx) {
-      var cols = rowIdx === 0 || rowIdx === 3 ? 16 : 8;
-      var stripLen = cols * 0.28;
-      var baseX = rowIdx < 2 ? -0.6 : -0.4;
-      ['#1b1f24', '#c92a2a', '#f08c00'].forEach(function (clr, ci) {
-        var bar = boxMesh(stripLen, 0.26, 0.16, clr, { roughness: 0.5 }, clippingPlanes);
-        bar.position.set(baseX, pcbY + 0.22, rz + (ci - 1) * 0.18);
-        group.add(bar);
+    [-2.5, -1.2, 0.1, 1.4, 2.7].forEach(function (rx) {
+      ctx.beginPath(); ctx.moveTo(px(rx), py(-2.3)); ctx.lineTo(px(rx), py(2.4)); ctx.stroke();
+    });
+
+    function drawPadRow(xCenter, bz, count, pitch, labels, lblYOff, lblFs, headerTxt, headerYOff) {
+      var sx0 = xCenter - ((count - 1) * pitch) / 2;
+      var rw = (count - 1) * pitch + 0.24;
+      ctx.strokeStyle = 'rgba(241, 245, 249, 0.85)';
+      ctx.lineWidth = 1.6;
+      ctx.strokeRect(px(sx0 - 0.12), py(bz - 0.11), (rw / W) * CW, (0.22 / D) * CH);
+      if (headerTxt) {
+        ctx.fillStyle = '#f1f5f9';
+        ctx.font = 'bold 11px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(headerTxt, px(xCenter), py(bz + headerYOff));
+      }
+      for (var i = 0; i < count; i++) {
+        var cx = px(sx0 + i * pitch), cy = py(bz);
+        ctx.beginPath(); ctx.arc(cx, cy, 6.2, 0, Math.PI * 2); ctx.fillStyle = '#d8e0e8'; ctx.fill();
+        ctx.beginPath(); ctx.arc(cx, cy, 2.7, 0, Math.PI * 2); ctx.fillStyle = '#0a224d'; ctx.fill();
+        if (labels && labels[i]) {
+          ctx.fillStyle = '#f8fafc';
+          ctx.font = 'bold ' + (lblFs || 9.5) + 'px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(labels[i], cx, py(bz + lblYOff));
+        }
+      }
+    }
+
+    // Top 3 pass-through pad blocks aligned to Mega 2560 top sockets
+    drawPadRow(-2.006, -2.56, 8, 0.254, ['AREF','GND','13','12','11','10','9','8'], 0.23, 8.2);
+    drawPadRow( 0.16,  -2.56, 8, 0.254, ['7','6','5','4','3','2','TX0','RX0'], 0.23, 9.0);
+    drawPadRow( 2.36,  -2.56, 8, 0.254, ['TX3','RX3','TX2','RX2','TX1','RX1','SDA','SCL'], 0.23, 8.0);
+    ctx.strokeStyle = '#f8fafc'; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.moveTo(px(-2.40), py(-2.22)); ctx.lineTo(px(0.32), py(-2.22)); ctx.stroke();
+    ctx.fillStyle = '#f8fafc'; ctx.font = 'bold 10.5px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('PWM', px(-1.04), py(-2.12));
+
+    // Left column silkscreen
+    ctx.fillStyle = '#fde68a'; ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('PWR_SEL', px(-4.15), py(-1.26));
+    ctx.save();
+    ctx.translate(px(-4.72), py(-0.56)); ctx.rotate(-Math.PI / 2);
+    ctx.fillStyle = '#f8fafc'; ctx.font = 'bold 10px sans-serif'; ctx.fillText('GND', 0, 0);
+    ctx.restore();
+    ctx.save();
+    ctx.translate(px(-4.72), py(0.02)); ctx.rotate(-Math.PI / 2);
+    ctx.fillStyle = '#fde68a'; ctx.font = 'bold 10px sans-serif'; ctx.fillText('VCC', 0, 0);
+    ctx.restore();
+    ctx.fillStyle = '#f8fafc'; ctx.font = 'bold 11.5px sans-serif';
+    ctx.fillText('RESET', px(-4.15), py(0.45));
+    ctx.fillStyle = '#ffffff'; ctx.font = 'bold 12px sans-serif';
+    ctx.fillText('Arduino MEGA', px(-4.15), py(1.38));
+    ctx.fillStyle = '#dbeafe'; ctx.font = 'bold 11.5px sans-serif';
+    ctx.fillText('Sensor Shield', px(-4.15), py(1.56));
+    ctx.fillStyle = '#fde68a'; ctx.font = 'bold 12px sans-serif';
+    ctx.fillText('v2.0', px(-4.15), py(1.74));
+    ctx.fillStyle = '#f8fafc'; ctx.font = 'bold 11px sans-serif';
+    ctx.fillText('ICSP', px(-4.15), py(2.60));
+
+    // 18 G/V/S block labels
+    var blockX = [-2.52, -1.36, -0.20, 0.96, 2.12, 3.28];
+    var mRows = [
+      { zc: -1.48, lbls: [['AREF','GND','13','12'],['11','10','9','8'],['7','6','5','4'],['3','2','1','0'],['14','15','16','17'],['18','19','20','21']], sec: 'DIGITAL', secX: 0.38 },
+      { zc: -0.22, lbls: [['22','23','24','25'],['26','27','28','29'],['30','31','32','33'],['34','35','36','37'],['38','39','40','41'],['42','43','44','45']], sec: 'ANALOG',  secX: 1.54 },
+      { zc:  1.04, lbls: [['46','47','48','49'],['50','51','52','53'],['A0','A1','A2','A3'],['A4','A5','A6','A7'],['A8','A9','A10','A11'],['A12','A13','A14','A15']], sec: null }
+    ];
+    mRows.forEach(function (mr) {
+      ['G', 'V', 'S'].forEach(function (rk, ri) {
+        ctx.fillStyle = rk === 'G' ? '#cbd5e1' : (rk === 'V' ? '#fca5a5' : '#fde68a');
+        ctx.font = 'bold 11.5px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(rk, px(-3.16), py(mr.zc + (ri - 1) * 0.254));
+      });
+      mr.lbls.forEach(function (cols, bi) {
+        var bx = blockX[bi];
+        cols.forEach(function (txt, ci) {
+          var cx = px(bx + (ci - 1.5) * 0.254);
+          ctx.fillStyle = '#f8fafc';
+          ctx.font = 'bold ' + (txt.length >= 3 ? 8.2 : 10.5) + 'px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(txt, cx, py(mr.zc + 0.50));
+        });
+      });
+      if (mr.sec) {
+        ctx.fillStyle = '#dbeafe'; ctx.font = 'bold 11.5px sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText(mr.sec, px(mr.secX), py(mr.zc + 0.70));
+      }
+    });
+
+    // Bottom peripheral labels + pass-through pad rows
+    ctx.fillStyle = '#f8fafc'; ctx.font = 'bold 10.5px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('Bluetooth +', px(-1.42), py(1.78));
+    ctx.fillText('SD Card +',   px( 0.26), py(1.78));
+    ctx.fillText('APC220 -',    px( 2.02), py(1.78));
+    ctx.fillStyle = '#bbf7d0';
+    ctx.fillText('PWR',         px( 3.36), py(1.78));
+    ctx.fillStyle = '#f8fafc'; ctx.font = 'bold 10px sans-serif';
+    ctx.fillText('URF01 +',     px(-2.40), py(2.26));
+
+    drawPadRow(-1.12, 2.58, 6, 0.254, ['RST','3V3','5V','GND','GND','VIN'], -0.22, 7.6);
+    drawPadRow( 0.68, 2.58, 8, 0.254, ['0','1','2','3','4','5','6','7'], -0.22, 8.6, 'ANALOG IN', 0.205);
+    drawPadRow( 2.74, 2.58, 8, 0.254, ['8','9','10','11','12','13','14','15'], -0.22, 8.4);
+
+    // Right 2×18 pass-through pad column (matches Arduino Mega 2560: 5V/5V, 22..53, GND/GND)
+    ctx.save();
+    ctx.translate(px(3.92), py(0)); ctx.rotate(-Math.PI / 2);
+    ctx.fillStyle = '#dbeafe'; ctx.font = 'bold 10.5px sans-serif'; ctx.fillText('DIGITAL', 0, 0);
+    ctx.restore();
+    ctx.strokeStyle = 'rgba(241, 245, 249, 0.85)'; ctx.lineWidth = 1.5;
+    ctx.strokeRect(px(4.12), py(-2.38), (0.56 / W) * CW, (4.76 / D) * CH);
+    for (var ri = 0; ri < 18; ri++) {
+      var pz = -2.16 + ri * 0.254;
+      [4.27, 4.53].forEach(function (pxv) {
+        ctx.beginPath(); ctx.arc(px(pxv), py(pz), 5.6, 0, Math.PI * 2); ctx.fillStyle = '#d8e0e8'; ctx.fill();
+        ctx.beginPath(); ctx.arc(px(pxv), py(pz), 2.5, 0, Math.PI * 2); ctx.fillStyle = '#0a224d'; ctx.fill();
+      });
+      var lLbl = ri === 0 ? '5V' : (ri === 17 ? 'GND' : String(20 + ri * 2));
+      var rLbl = ri === 0 ? '5V' : (ri === 17 ? 'GND' : String(21 + ri * 2));
+      ctx.fillStyle = '#f8fafc'; ctx.font = 'bold 7.6px sans-serif';
+      ctx.textAlign = 'right'; ctx.fillText(lLbl, px(4.10), py(pz));
+      ctx.textAlign = 'left';  ctx.fillText(rLbl, px(4.70), py(pz));
+    }
+
+    _megaShieldV2TopTex = makeSharedCanvasTex(canvas);
+    return _megaShieldV2TopTex;
+  }
+
+  function getMegaShieldV2BottomTexture() {
+    if (_megaShieldV2BotTex) return _megaShieldV2BotTex;
+    var CW = 1024, CH = 594;
+    var canvas = document.createElement('canvas');
+    canvas.width = CW; canvas.height = CH;
+    var ctx = canvas.getContext('2d');
+    var W = 10.0, D = 5.8;
+    var px = function (bx) { return ((bx + W / 2) / W) * CW; };
+    var py = function (bz) { return ((bz + D / 2) / D) * CH; };
+
+    ctx.fillStyle = '#0E306B';
+    ctx.fillRect(0, 0, CW, CH);
+
+    // Copper routing lines
+    ctx.strokeStyle = 'rgba(37, 99, 200, 0.5)';
+    ctx.lineWidth = 2.4;
+    [-1.48, -0.22, 1.04].forEach(function (rz) {
+      ctx.beginPath(); ctx.moveTo(px(-3.6), py(rz)); ctx.lineTo(px(4.1), py(rz)); ctx.stroke();
+    });
+
+    // 18 blocks × 12 silver solder pad dots = 216 dots
+    var blockX = [-2.52, -1.36, -0.20, 0.96, 2.12, 3.28];
+    [-1.48, -0.22, 1.04].forEach(function (zc) {
+      blockX.forEach(function (bx) {
+        for (var ix = 0; ix < 4; ix++) {
+          for (var iz = 0; iz < 3; iz++) {
+            var sx = px(bx + (ix - 1.5) * 0.254);
+            var sy = py(zc + (iz - 1) * 0.254);
+            ctx.beginPath(); ctx.arc(sx, sy, 5.2, 0, Math.PI * 2); ctx.fillStyle = '#d4dce4'; ctx.fill();
+            ctx.beginPath(); ctx.arc(sx, sy, 1.8, 0, Math.PI * 2); ctx.fillStyle = '#64748b'; ctx.fill();
+          }
+        }
       });
     });
-    // Right-side dual-row D22~D53 header block
-    var rBlk = boxMesh(1.4, 0.5, d * 0.84, '#1b1f24', { roughness: 0.5 }, clippingPlanes);
-    rBlk.position.set(w * 0.41, pcbY + 0.35, 0);
-    group.add(rBlk);
-    // Blue 2-pin external power terminal block + yellow jumper cap
-    var term = boxMesh(1.0, 0.9, 0.82, '#1c7ed6', { roughness: 0.45 }, clippingPlanes);
-    term.position.set(-w * 0.38, pcbY + 0.55, d * 0.05);
-    group.add(term);
-    var jmp = boxMesh(0.28, 0.5, 0.5, '#fcc419', { roughness: 0.45 }, clippingPlanes);
-    jmp.position.set(-w * 0.28, pcbY + 0.35, d * 0.05);
-    group.add(jmp);
-    // Tactile reset button
-    var rst = boxMesh(0.6, 0.28, 0.6, '#d9480f', { roughness: 0.45 }, clippingPlanes);
-    rst.position.set(-w * 0.4, pcbY + 0.24, -d * 0.3);
-    group.add(rst);
+
+    // White RoHS check logo (top-left of underside)
+    ctx.strokeStyle = '#f8fafc'; ctx.lineWidth = 2.6;
+    ctx.strokeRect(px(-4.35), py(-2.22), 92, 42);
+    ctx.fillStyle = '#f8fafc'; ctx.font = 'bold 20px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('✓ RoHS', px(-4.35) + 46, py(-2.22) + 21);
+
+    ctx.fillStyle = '#93c5fd'; ctx.font = 'bold 14px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('MEGA Sensor Shield V2.0 · 100×58mm', px(0.2), py(2.12));
+
+    _megaShieldV2BotTex = makeSharedCanvasTex(canvas);
+    return _megaShieldV2BotTex;
+  }
+
+  function buildMegaSensorShieldV2(item, group, clippingPlanes) {
+    // Arduino Mega Sensor Shield V2.0 — 100 × 58 × 20 mm
+    // Vertical stack: 9.5 mm downward stacking pins + 1.6 mm PCB + 8.9 mm top blue screw terminal/headers = 20.0 mm
+    var w = Math.max(2, Number(item.sx) || 10.0);
+    var h = Math.max(0.6, Number(item.sy) || 2.0);
+    var d = Math.max(2, Number(item.sz) || 5.8);
+    var op = item.opacity !== undefined ? Number(item.opacity) : 1;
+    var isTrans = op < 0.999;
+
+    function mOpts(extra) {
+      var o = Object.assign({}, extra || {});
+      if (isTrans) { o.opacity = op; o.transparent = true; }
+      return o;
+    }
+
+    var W = 10.0, D = 5.8, H = 2.0, pcbT = 0.16;
+    var yBot = -0.05;          // -1.00 to -0.05 = 9.5 mm downward stacking pins
+    var yTop = yBot + pcbT;    // +0.11 (+0.11 to +1.00 = 8.9 mm top terminal/headers)
+
+    var root = new THREE.Group();
+    root.scale.set(w / W, h / H, d / D);
+    group.add(root);
+
+    // 1. Stepped-notch PCB (100 × 58 × 1.6 mm) + 4 corner mounting holes
+    var shape = new THREE.Shape();
+    shape.moveTo(-5.00,  2.90);
+    shape.lineTo(-5.00, -2.90);
+    shape.lineTo( 4.75, -2.90);
+    shape.lineTo( 4.75, -2.36);
+    shape.lineTo( 5.00, -2.11);
+    shape.lineTo( 5.00,  0.80);
+    shape.lineTo( 4.75,  1.05);
+    shape.lineTo( 4.75,  2.90);
+    shape.closePath();
+
+    var holePts = [[-4.64, -2.56], [3.62, -2.56], [-3.28, 2.58], [4.38, 2.60]];
+    holePts.forEach(function (hp) {
+      var p = new THREE.Path();
+      p.absarc(hp[0], -hp[1], 0.155, 0, Math.PI * 2, true);
+      shape.holes.push(p);
+    });
+
+    var pcbGeo = new THREE.ExtrudeGeometry(shape, { depth: pcbT, bevelEnabled: false, curveSegments: 16 });
+    pcbGeo.rotateX(-Math.PI / 2);
+    var pcbMesh = new THREE.Mesh(pcbGeo, makeStandardMat('#143A82', mOpts({ roughness: 0.42, metalness: 0.08 }), clippingPlanes));
+    pcbMesh.position.y = yBot;
+    pcbMesh.castShadow = !isTrans;
+    pcbMesh.receiveShadow = true;
+    root.add(pcbMesh);
+
+    var topGeo = new THREE.ShapeGeometry(shape, 16);
+    var tPos = topGeo.attributes.position, tUv = topGeo.attributes.uv;
+    for (var ti = 0; ti < tPos.count; ti++) tUv.setXY(ti, (tPos.getX(ti) + W / 2) / W, (tPos.getY(ti) + D / 2) / D);
+    tUv.needsUpdate = true;
+    topGeo.rotateX(-Math.PI / 2);
+    var topCap = new THREE.Mesh(topGeo, makeStandardMat('#ffffff', mOpts({ map: getMegaShieldV2TopTexture(), roughness: 0.36, metalness: 0.06 }), clippingPlanes));
+    topCap.position.y = yTop + 0.004;
+    topCap.receiveShadow = true;
+    root.add(topCap);
+
+    var botGeo = new THREE.ShapeGeometry(shape, 16);
+    var bPos = botGeo.attributes.position, bUv = botGeo.attributes.uv;
+    for (var bi = 0; bi < bPos.count; bi++) bUv.setXY(bi, (bPos.getX(bi) + W / 2) / W, (D / 2 - bPos.getY(bi)) / D);
+    bUv.needsUpdate = true;
+    botGeo.rotateX(-Math.PI / 2);
+    if (botGeo.index) {
+      var idx = botGeo.index.array;
+      for (var ii = 0; ii < idx.length; ii += 3) { var tmp = idx[ii + 1]; idx[ii + 1] = idx[ii + 2]; idx[ii + 2] = tmp; }
+      botGeo.index.needsUpdate = true;
+    }
+    botGeo.computeVertexNormals();
+    var botCap = new THREE.Mesh(botGeo, makeStandardMat('#ffffff', mOpts({ map: getMegaShieldV2BottomTexture(), roughness: 0.45, metalness: 0.05 }), clippingPlanes));
+    botCap.position.y = yBot - 0.004;
+    root.add(botCap);
+
+    var ringMat = makeStandardMat('#c8d0d8', mOpts({ metalness: 0.78, roughness: 0.28, side: THREE.DoubleSide }), clippingPlanes);
+    holePts.forEach(function (hp) {
+      var r = new THREE.Mesh(new THREE.CylinderGeometry(0.158, 0.158, pcbT + 0.008, 16, 1, true), ringMat);
+      r.position.set(hp[0], yBot + pcbT / 2, hp[1]);
+      root.add(r);
+    });
+
+    // 2. Merged BufferGeometry batches for high-performance rendering of 300+ pins & black bases (2 draw calls!)
+    var blkPos = [], blkNrm = [];
+    var pinPos = [], pinNrm = [];
+    function pushMergedBox(posArr, nrmArr, cx, cy, cz, sx, sy, sz) {
+      var hx = sx / 2, hy = sy / 2, hz = sz / 2;
+      var xA = cx - hx, xB = cx + hx, yA = cy - hy, yB = cy + hy, zA = cz - hz, zB = cz + hz;
+      var faces = [
+        [[xA,yB,zA],[xA,yB,zB],[xB,yB,zB],[xB,yB,zA],[0,1,0]],
+        [[xA,yA,zA],[xB,yA,zA],[xB,yA,zB],[xA,yA,zB],[0,-1,0]],
+        [[xA,yB,zA],[xA,yA,zA],[xA,yA,zB],[xA,yB,zB],[-1,0,0]],
+        [[xB,yB,zA],[xB,yB,zB],[xB,yA,zB],[xB,yA,zA],[1,0,0]],
+        [[xA,yB,zB],[xA,yA,zB],[xB,yA,zB],[xB,yB,zB],[0,0,1]],
+        [[xA,yB,zA],[xB,yB,zA],[xB,yA,zA],[xA,yA,zA],[0,0,-1]]
+      ];
+      faces.forEach(function (fc) {
+        var v0 = fc[0], v1 = fc[1], v2 = fc[2], v3 = fc[3], n = fc[4];
+        posArr.push(v0[0],v0[1],v0[2], v1[0],v1[1],v1[2], v2[0],v2[1],v2[2],
+                    v0[0],v0[1],v0[2], v2[0],v2[1],v2[2], v3[0],v3[1],v3[2]);
+        for (var ni = 0; ni < 6; ni++) nrmArr.push(n[0], n[1], n[2]);
+      });
+    }
+    function addMaleHeader(xc, zc, colsX, rowsZ) {
+      var p = 0.254;
+      pushMergedBox(blkPos, blkNrm, xc, yTop + 0.125, zc, colsX * p, 0.25, rowsZ * p);
+      for (var ix = 0; ix < colsX; ix++) {
+        for (var iz = 0; iz < rowsZ; iz++) {
+          var gx = xc - ((colsX - 1) * p) / 2 + ix * p;
+          var gz = zc - ((rowsZ - 1) * p) / 2 + iz * p;
+          pushMergedBox(pinPos, pinNrm, gx, yTop + 0.44, gz, 0.064, 0.78, 0.064);
+        }
+      }
+    }
+    function addDownwardStackHeader(xc, zc, colsX, rowsZ) {
+      var p = 0.254;
+      pushMergedBox(blkPos, blkNrm, xc, yBot - 0.125, zc, colsX * p, 0.25, rowsZ * p);
+      for (var ix = 0; ix < colsX; ix++) {
+        for (var iz = 0; iz < rowsZ; iz++) {
+          var gx = xc - ((colsX - 1) * p) / 2 + ix * p;
+          var gz = zc - ((rowsZ - 1) * p) / 2 + iz * p;
+          pushMergedBox(pinPos, pinNrm, gx, -0.525, gz, 0.064, 0.95, 0.064); // reaches y = -1.00 (exact 20 mm total height)
+        }
+      }
+    }
+
+    // 18 G/V/S 3×4 male header blocks = 216 pins
+    var blockX = [-2.52, -1.36, -0.20, 0.96, 2.12, 3.28];
+    [-1.48, -0.22, 1.04].forEach(function (zc) {
+      blockX.forEach(function (bx) { addMaleHeader(bx, zc, 4, 3); });
+    });
+
+    // Left PWR_SEL jumper cap + ICSP 2×3 male header
+    pushMergedBox(blkPos, blkNrm, -4.15, yTop + 0.30, -1.55, 0.56, 0.60, 0.28);
+    addMaleHeader(-4.15, 2.15, 3, 2);
+
+    // Bottom peripheral headers: URF01 (4P), Bluetooth (6P), SD Card (6P 90° right-angle), APC220 (7P female socket)
+    addMaleHeader(-2.40, 2.58, 4, 1);
+    addMaleHeader(-1.42, 2.02, 6, 1);
+    // SD Card 90° right-angle pins protruding forward (+Z)
+    pushMergedBox(blkPos, blkNrm, 0.26, yTop + 0.125, 1.94, 6 * 0.254, 0.25, 0.24);
+    for (var sdi = 0; sdi < 6; sdi++) {
+      var sdx = 0.26 - (5 * 0.254) / 2 + sdi * 0.254;
+      pushMergedBox(pinPos, pinNrm, sdx, yTop + 0.14, 2.22, 0.064, 0.064, 0.42);
+    }
+    // APC220 7-pin black female socket body (beveled cavity hints added below)
+    pushMergedBox(blkPos, blkNrm, 2.02, yTop + 0.425, 2.02, 7 * 0.254, 0.85, 0.254);
+
+    // 7 downward stacking male pin blocks aligned millimeter-for-millimeter with buildArduinoMega sockets
+    addDownwardStackHeader( 2.36,   -2.38, 8, 1);
+    addDownwardStackHeader( 0.16,   -2.38, 8, 1);
+    addDownwardStackHeader(-2.006,  -2.38, 8, 1);
+    addDownwardStackHeader(-1.586,   2.38, 6, 1);
+    addDownwardStackHeader( 0.32,    2.38, 8, 1);
+    addDownwardStackHeader( 2.46,    2.38, 8, 1);
+    addDownwardStackHeader( 4.34,    0.0,  2, 18);
+
+    var blkGeo = new THREE.BufferGeometry();
+    blkGeo.setAttribute('position', new THREE.Float32BufferAttribute(blkPos, 3));
+    blkGeo.setAttribute('normal',   new THREE.Float32BufferAttribute(blkNrm, 3));
+    var blkMesh = new THREE.Mesh(blkGeo, makeStandardMat('#1b1f24', mOpts({ roughness: 0.56 }), clippingPlanes));
+    blkMesh.castShadow = !isTrans;
+    blkMesh.receiveShadow = true;
+    root.add(blkMesh);
+
+    var pinGeo = new THREE.BufferGeometry();
+    pinGeo.setAttribute('position', new THREE.Float32BufferAttribute(pinPos, 3));
+    pinGeo.setAttribute('normal',   new THREE.Float32BufferAttribute(pinNrm, 3));
+    var pinMesh = new THREE.Mesh(pinGeo, makeStandardMat('#d8e0e8', mOpts({ metalness: 0.88, roughness: 0.18 }), clippingPlanes));
+    root.add(pinMesh);
+
+    // APC220 top dark socket hole accents
+    var cavMat = makeStandardMat('#08090b', mOpts({ roughness: 0.95 }), clippingPlanes);
+    for (var ai = 0; ai < 7; ai++) {
+      var ax = 2.02 - 3 * 0.254 + ai * 0.254;
+      var cav = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.02, 0.11), cavMat);
+      cav.position.set(ax, yTop + 0.855, 2.02);
+      root.add(cav);
+    }
+
+    // 3. Blue 2-pin screw terminal block (height = 8.9 mm -> reaches exact y = +1.00!)
+    var term = boxMesh(0.92, 0.89, 1.08, '#1F82D6', mOpts({ roughness: 0.42, metalness: 0.05 }), clippingPlanes);
+    term.position.set(-4.15, yTop + 0.445, -0.28);
+    root.add(term);
+    [-0.55, -0.01].forEach(function (tz) {
+      var entry = boxMesh(0.12, 0.34, 0.32, '#0d2238', mOpts({ roughness: 0.9 }), clippingPlanes);
+      entry.position.set(-4.58, yTop + 0.30, tz);
+      root.add(entry);
+      var scr = cylMesh(0.16, 0.16, 0.05, 16, '#d8e0e8', mOpts({ metalness: 0.88, roughness: 0.2 }), clippingPlanes);
+      scr.position.set(-4.15, yTop + 0.89, tz);
+      root.add(scr);
+      var sl1 = boxMesh(0.22, 0.02, 0.04, '#343a40', mOpts({ roughness: 0.7 }), clippingPlanes);
+      sl1.position.set(-4.15, yTop + 0.918, tz);
+      root.add(sl1);
+      var sl2 = boxMesh(0.04, 0.02, 0.22, '#343a40', mOpts({ roughness: 0.7 }), clippingPlanes);
+      sl2.position.set(-4.15, yTop + 0.918, tz);
+      root.add(sl2);
+    });
+
+    // 4. RESET tactile switch (6×6 mm silver housing + black round plunger)
+    var rstBase = boxMesh(0.60, 0.28, 0.60, '#d2d9e0', mOpts({ metalness: 0.78, roughness: 0.28 }), clippingPlanes);
+    rstBase.position.set(-4.15, yTop + 0.14, 0.88);
+    root.add(rstBase);
+    var rstBtn = cylMesh(0.175, 0.175, 0.22, 16, '#1f2328', mOpts({ roughness: 0.45 }), clippingPlanes);
+    rstBtn.position.set(-4.15, yTop + 0.32, 0.88);
+    root.add(rstBtn);
+
+    // 5. PWR green SMD LED + 102 resistor
+    var pwrLed = boxMesh(0.22, 0.10, 0.14, '#22c55e', mOpts({ emissive: '#15803d', emissiveIntensity: 0.45, roughness: 0.3 }), clippingPlanes);
+    pwrLed.position.set(3.26, yTop + 0.05, 2.02);
+    root.add(pwrLed);
+    var pwrRes = boxMesh(0.22, 0.08, 0.12, '#1b1f24', mOpts({ roughness: 0.55 }), clippingPlanes);
+    pwrRes.position.set(3.58, yTop + 0.04, 2.02);
+    root.add(pwrRes);
   }
 
   function buildFanBoard12V(item, group, clippingPlanes) {

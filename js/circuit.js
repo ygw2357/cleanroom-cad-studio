@@ -721,13 +721,32 @@
       };
       var vA = pairVolt(roleA), vB = pairVolt(roleB);
 
-      // 1. Overvoltage into 3.3V-only pins (RPi4, RC522, PM-G7 RX/SET)
+      // 5V MCU host / stacked shield driving 3.3V-only logic input (e.g., Mega Shield V2 D16 TX2 -> PM-G7 RX / HC-06 RXD)
+      var FIVE_VOLT_HOSTS = { arduino_mega: 1, mega_sensor_shield_v2: 1, arduino_uno: 1, sensor_shield_v5: 1 };
+      function drives5VLogic(ep, otherEp) {
+        if (!FIVE_VOLT_HOSTS[ep.def.kind]) return false;
+        var r = ep.pin.role;
+        if (r === 'gnd' || r === 'power_3v3' || r === 'analog') return false;
+        if (String(ep.pin.voltage || '').indexOf('5V') === -1) return false;
+        // Safe: 3.3V sensor TX driving a 5V MCU RX high-Z input (e.g., PM-G7 TX -> D17 RX2)
+        if (r === 'uart_rx' && otherEp.pin.role === 'uart_tx') return false;
+        return true;
+      }
+
+      // 1. Overvoltage into 3.3V-only pins (RPi4, RC522, PM-G7 RX/SET, HC-06 RXD)
       if ((vA >= 5 && b.pin.maxV && b.pin.maxV <= 3.3) || (vB >= 5 && a.pin.maxV && a.pin.maxV <= 3.3)) {
         issues.push({
           severity: 'danger',
           wireId: w.id,
           title: '과전압 위험 (3.3V 전용 핀)',
           detail: (a.node.label || a.def.shortName) + '.' + a.pin.label + ' ↔ ' + (b.node.label || b.def.shortName) + '.' + b.pin.label + ' (5V/12V 직결 금지!)'
+        });
+      } else if ((drives5VLogic(a, b) && b.pin.maxV && b.pin.maxV <= 3.3) || (drives5VLogic(b, a) && a.pin.maxV && a.pin.maxV <= 3.3)) {
+        issues.push({
+          severity: 'danger',
+          wireId: w.id,
+          title: '3.3V 로직 충돌 위험 (5V 출력 직결 금지)',
+          detail: (a.node.label || a.def.shortName) + '.' + a.pin.label + ' ↔ ' + (b.node.label || b.def.shortName) + '.' + b.pin.label + ' (5V 로직 → 3.3V 전용 핀 직결 금지 — 레벨 시프터·분압 저항 필요)'
         });
       }
 

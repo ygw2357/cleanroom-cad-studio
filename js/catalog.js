@@ -624,12 +624,12 @@
       },
       {
         kind: 'mega_sensor_shield_v2',
-        name: 'Mega Sensor Shield V2.0',
-        sx: 10.16, sy: 2.05, sz: 5.35,
+        name: 'Arduino Mega Sensor Shield V2.0',
+        sx: 10.0, sy: 2.0, sz: 5.8,
         color: '#143A82',
-        pin: 'Mega 적층 · G/V/S',
+        pin: 'Mega 적층 · 216 G/V/S',
         category: 'control',
-        memo: '동료 v4.2+ Arduino Mega 2560 적층용 Mega Sensor Shield V2.0 (101.6×53.5mm, G/V/S 3핀 헤더, 외부 전원 단자·점퍼 · 부하 5V 금지)'
+        memo: 'Arduino Mega 2560 적층용 Mega Sensor Shield V2.0 (100×58×20mm, 18블록 216핀 G·V·S, 외부 5V 터미널·PWR_SEL 점퍼, 하향 스태킹 핀)'
       },
       {
         kind: 'fan_board_12v',
