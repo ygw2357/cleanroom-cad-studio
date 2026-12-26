@@ -19,6 +19,7 @@
   --shadow: 0 6px 22px rgba(15, 23, 42, 0.11);
   --hdr-h: 82px;
   --drawer-w: 292px;
+  --guide-w: 232px;
   color-scheme: light;
 }
 
@@ -206,9 +207,11 @@ body.ws-bom { --hdr-h: 44px; }
 
 /* ===== Top-Left Tinkercad 3D Rotating ViewCube ===== */
 #nav-3d-left {
-  position: absolute; top: 16px; left: 16px; z-index: 6;
+  position: absolute; top: 14px; left: calc(var(--guide-w) + 32px); z-index: 6;
   display: flex; flex-direction: column; align-items: center; gap: 12px;
+  transition: left 0.2s ease;
 }
+body.guide-closed #nav-3d-left { left: 34px; }
 .vc-scene {
   width: 66px; height: 66px;
   perspective: 260px;
@@ -267,6 +270,15 @@ body.ws-bom { --hdr-h: 44px; }
   border-radius: 999px; padding: 6px 8px 6px 14px;
   box-shadow: var(--shadow); font-size: 11.5px; color: var(--fg);
   display: inline-flex; align-items: center; gap: 8px;
+  transition: left 0.2s ease;
+}
+body:not(.guide-closed) #hint-bar-3d {
+  left: calc(var(--guide-w) + 16px);
+  max-width: min(460px, calc(100% - var(--guide-w) - var(--drawer-w) - 180px));
+}
+body.guide-closed #hint-bar-3d { left: 16px; }
+body.drawer-closed:not(.guide-closed) #hint-bar-3d {
+  max-width: min(520px, calc(100% - var(--guide-w) - 200px));
 }
 .tc-hint-pill strong { color: var(--accent-fg); }
 
@@ -334,6 +346,8 @@ body:not(.drawer-closed) #float-3d-br { right: calc(var(--drawer-w) + 16px); }
 }
 body:not(.drawer-closed) .tc-popover:not(.left-side) { right: calc(var(--drawer-w) + 16px); }
 .tc-popover.left-side { right: auto; left: 96px; width: 268px; }
+#view-3d .tc-popover.left-side { left: calc(var(--guide-w) + 110px); transition: left 0.2s ease; }
+body.guide-closed #view-3d .tc-popover.left-side { left: 112px; }
 #view-circuit .tc-popover.left-side {
   left: 60px; width: 264px; max-height: 290px;
   background: rgba(255, 255, 255, 0.93); backdrop-filter: blur(6px);
@@ -631,8 +645,88 @@ table.data-table tr:hover td { background: var(--surface); }
 .kbd-row { display: flex; align-items: center; justify-content: space-between; padding: 3px 0; border-bottom: 1px dashed var(--border); gap: 6px; }
 kbd { background: var(--chrome); border: 1px solid var(--border); border-radius: 5px; padding: 1px 6px; font: 10.5px ui-monospace, monospace; white-space: nowrap; }
 
+/* ===== Collapsible Top-Left Visual 3D CAD Control Guide Panel ===== */
+#cad-guide-wrap {
+  position: absolute; top: 12px; left: 0; right: auto; z-index: 8;
+  display: flex; align-items: flex-start;
+  pointer-events: none;
+}
+
+#guide-toggle-tab {
+  pointer-events: auto;
+  width: 22px; height: 50px; padding: 0;
+  margin-top: 12px;
+  background: var(--chrome); border: 1px solid var(--border); border-left: none;
+  border-radius: 0 8px 8px 0;
+  box-shadow: 3px 0 10px rgba(15, 23, 42, 0.08);
+  font-size: 11px; font-weight: 800; color: var(--muted);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+  transition: background 0.12s, color 0.12s, border-color 0.12s;
+}
+#guide-toggle-tab:hover { background: var(--accent-soft); color: var(--accent-fg); border-color: var(--accent); }
+body.guide-closed #guide-toggle-tab {
+  width: 24px; height: auto; padding: 8px 3px;
+}
+.cg-tab-txt {
+  writing-mode: vertical-rl; text-orientation: upright;
+  font-size: 10px; font-weight: 800; letter-spacing: 1px; line-height: 1;
+}
+
+#cad-guide-panel {
+  pointer-events: auto;
+  width: var(--guide-w); max-height: calc(100% - 24px);
+  background: var(--panel); border: 1px solid var(--border); border-left: none;
+  border-radius: 0 12px 12px 0;
+  box-shadow: var(--shadow);
+  display: flex; flex-direction: column; overflow: hidden;
+}
+body.guide-closed #cad-guide-panel { display: none; }
+
+#cad-guide-panel .pop-head { padding: 7px 10px; font-size: 12px; }
+.cg-body { padding: 7px 9px 8px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
+.cg-sec { border-bottom: 1px solid var(--border); padding-bottom: 6px; }
+.cg-sec:last-child { border-bottom: none; padding-bottom: 0; }
+.cg-title { font-size: 10px; font-weight: 800; color: var(--accent-fg); margin-bottom: 4px; letter-spacing: 0.2px; }
+
+.cg-mouse-list { display: flex; flex-direction: column; gap: 3px; }
+.cg-mouse-row {
+  display: flex; align-items: center; gap: 7px;
+  padding: 4px 7px; border-radius: 7px;
+  background: var(--surface); border: 1px solid var(--border);
+}
+.cg-mouse-ico { flex-shrink: 0; color: var(--muted); width: 18px; height: 22px; }
+.cg-mtxt { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.cg-mtxt strong { font-size: 10.6px; color: var(--fg); line-height: 1.18; }
+.cg-mtxt span { font-size: 9.4px; color: var(--muted); line-height: 1.18; }
+
+.cg-tile-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; }
+.cg-tile {
+  display: flex; align-items: center; gap: 5px;
+  padding: 4px 5px; border-radius: 6px;
+  background: var(--surface); border: 1px solid var(--border);
+}
+.cg-tile > div { display: flex; flex-direction: column; line-height: 1.18; min-width: 0; }
+.cg-tile strong { font-size: 10.2px; color: var(--fg); }
+.cg-tile small { font-size: 9px; color: var(--muted); }
+
+.cg-tool-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; }
+.cg-tool {
+  display: flex; align-items: center; gap: 5px;
+  padding: 4px 6px; border-radius: 6px;
+  background: var(--surface); border: 1px solid var(--border);
+}
+.cg-tool-ico { font-size: 12px; line-height: 1; width: 14px; text-align: center; flex-shrink: 0; }
+.cg-tool > div { display: flex; flex-direction: column; line-height: 1.18; min-width: 0; }
+.cg-tool strong { font-size: 10.2px; color: var(--fg); }
+.cg-tool small { font-size: 8.9px; color: var(--muted); }
+
+.cg-body kbd { padding: 0 4px; font-size: 9.2px; font-weight: 700; }
+.cg-kbd-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 3px 6px; font-size: 9.8px; }
+.cg-row { display: flex; align-items: center; gap: 4px; color: var(--muted); white-space: nowrap; }
+.cg-row kbd { min-width: 22px; text-align: center; }
+
 @media (max-width: 900px) {
-  :root { --drawer-w: 256px; }
+  :root { --drawer-w: 256px; --guide-w: 208px; }
   .tc-popover.left-side { left: 10px; width: 230px; }
   .tc-popover:not(.left-side) { right: 10px; width: 248px; }
   .tc-brand { font-size: 12.5px; }

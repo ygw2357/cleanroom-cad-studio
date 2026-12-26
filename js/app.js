@@ -12,6 +12,7 @@
     unit: 'cm',
     theme: 'light',
     drawerOpen: (typeof window !== 'undefined' ? window.innerWidth > 900 : true),
+    guideOpen: (typeof window !== 'undefined' ? window.innerWidth > 1000 : false),
     catView: 'grid',
     catFilter: '',
     catKey: 'all',
@@ -211,6 +212,24 @@
   // Apply initial drawer state
   document.body.classList.toggle('drawer-closed', !state.drawerOpen);
   $('drawer-toggle-tab').textContent = state.drawerOpen ? '❯' : '❮';
+
+  /* ===== Collapsible Right-Side 3D CAD Control Guide Panel ===== */
+  function setGuideOpen(open) {
+    state.guideOpen = Boolean(open);
+    document.body.classList.toggle('guide-closed', !state.guideOpen);
+    var tab = $('guide-toggle-tab');
+    if (tab) {
+      tab.innerHTML = state.guideOpen ? '❮' : '<span>❯</span><span class="cg-tab-txt">설명</span>';
+      tab.title = state.guideOpen ? '조작 설명 숨기기' : '조작 설명 보이기';
+    }
+  }
+  if ($('guide-toggle-tab')) {
+    $('guide-toggle-tab').addEventListener('click', function () { setGuideOpen(!state.guideOpen); });
+  }
+  if ($('btn-guide-hide')) {
+    $('btn-guide-hide').addEventListener('click', function () { setGuideOpen(false); });
+  }
+  setGuideOpen(state.guideOpen);
 
   // Top 3 Tinkercad Blue Drawer Icons
   $('dq-workplane').addEventListener('click', function () {
@@ -1020,6 +1039,33 @@
   $('btn-show-all').addEventListener('click', function () {
     if (state.ws === '3d') editor.showAllUserHidden();
   });
+  var lastActiveLabelMode = 'sensors';
+  function syncLabelUI() {
+    var mode = editor.labelMode;
+    if (mode !== 'off') lastActiveLabelMode = mode;
+    $('sel-label').value = mode;
+    $('btn-lbl-toggle').classList.toggle('active', mode !== 'off');
+    if ($('btn-top-labels')) $('btn-top-labels').classList.toggle('active', mode !== 'off');
+  }
+  function syncDimUI() {
+    var on = Boolean(editor.zoneDimVisible);
+    $('btn-zonedim').textContent = on ? '켜짐' : '꺼짐';
+    $('btn-zonedim').classList.toggle('active', on);
+    if ($('btn-top-dims')) $('btn-top-dims').classList.toggle('active', on);
+  }
+  if ($('btn-top-labels')) {
+    $('btn-top-labels').addEventListener('click', function () {
+      var next = editor.labelMode === 'off' ? (lastActiveLabelMode || 'sensors') : 'off';
+      editor.setLabelMode(next);
+      syncLabelUI();
+    });
+  }
+  if ($('btn-top-dims')) {
+    $('btn-top-dims').addEventListener('click', function () {
+      editor.setZoneDimVisible(!editor.zoneDimVisible);
+      syncDimUI();
+    });
+  }
   $('btn-lbl-toggle').addEventListener('click', function () {
     if (state.ws === 'circuit') {
       var shown = circuit.toggleLabels();
@@ -1027,8 +1073,7 @@
     } else {
       var next = editor.labelMode === 'off' ? 'sensors' : (editor.labelMode === 'sensors' ? 'all' : 'off');
       editor.setLabelMode(next);
-      $('sel-label').value = next;
-      $('btn-lbl-toggle').classList.toggle('active', next !== 'off');
+      syncLabelUI();
     }
   });
 
@@ -1140,10 +1185,8 @@
     $('btn-theme').textContent = state.theme === 'light' ? '다크 모드로' : '라이트 모드로';
   });
   $('btn-zonedim').addEventListener('click', function () {
-    var next = !editor.zoneDimVisible;
-    editor.setZoneDimVisible(next);
-    $('btn-zonedim').textContent = next ? '켜짐' : '꺼짐';
-    $('btn-zonedim').classList.toggle('active', next);
+    editor.setZoneDimVisible(!editor.zoneDimVisible);
+    syncDimUI();
   });
   $('btn-airflow').addEventListener('click', function () {
     var next = !editor.airflowVisible;
@@ -1153,8 +1196,10 @@
   });
   $('sel-label').addEventListener('change', function () {
     editor.setLabelMode($('sel-label').value);
-    $('btn-lbl-toggle').classList.toggle('active', $('sel-label').value !== 'off');
+    syncLabelUI();
   });
+  syncLabelUI();
+  syncDimUI();
   function openHelpModal() {
     state.hintDismissed = false;
     updateHintBar(editor.mode, editor.getSelectedItem());
