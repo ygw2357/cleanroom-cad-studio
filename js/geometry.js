@@ -6381,6 +6381,411 @@
     }
   }
 
+  /* ===== Colleague v4.6 New Parts (Additive Only — Existing Refined Parts Untouched) ===== */
+  var _lcd1602Tex = null;
+  function getLcd1602ScreenTexture() {
+    if (_lcd1602Tex) return _lcd1602Tex;
+    var canvas = document.createElement('canvas');
+    canvas.width = 512;
+    canvas.height = 160;
+    var ctx = canvas.getContext('2d');
+    // Blue backlit HD44780 LCD background
+    var grad = ctx.createLinearGradient(0, 0, 0, 160);
+    grad.addColorStop(0, '#0b5fd1');
+    grad.addColorStop(0.5, '#1372eb');
+    grad.addColorStop(1, '#094db0');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 512, 160);
+    // Faint 16x2 character cells
+    ctx.fillStyle = 'rgba(255,255,255,0.08)';
+    for (var r = 0; r < 2; r++) {
+      for (var c = 0; c < 16; c++) {
+        ctx.fillRect(16 + c * 30, 18 + r * 68, 24, 54);
+      }
+    }
+    ctx.fillStyle = '#e8f5ff';
+    ctx.font = 'bold 42px monospace';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('READY', 22, 46);
+    ctx.font = 'bold 34px monospace';
+    ctx.fillStyle = '#d0ebff';
+    ctx.fillText('CLEANROOM FAB', 22, 114);
+    _lcd1602Tex = makeSharedCanvasTex(canvas);
+    return _lcd1602Tex;
+  }
+
+  function buildAHT20BMP280(item, group, clippingPlanes) {
+    var w = item.sx || 2.0, h = item.sy || 0.45, d = item.sz || 1.6;
+    var pcbT = h * 0.36;
+    var pcb = boxMesh(w, pcbT, d, '#4c2a85', { roughness: 0.42 }, clippingPlanes);
+    pcb.position.y = -h * 0.15;
+    group.add(pcb);
+    addEdges(group, pcb.geometry, '#2e1654', 0.5, 25, clippingPlanes);
+    // Mounting holes (gold rings)
+    [-0.36, 0.36].forEach(function (fx) {
+      var ring = cylMesh(0.16, 0.16, pcbT + 0.02, 14, '#d9b44a', { metalness: 0.75, roughness: 0.25 }, clippingPlanes);
+      ring.position.set(w * fx, -h * 0.15, -d * 0.3);
+      group.add(ring);
+    });
+    // White square AHT20 sensor package with dark sensor window
+    var aht = boxMesh(0.55, 0.14, 0.55, '#f1f3f5', { roughness: 0.55 }, clippingPlanes);
+    aht.position.set(-w * 0.18, pcbT * 0.5 - h * 0.15 + 0.07, -d * 0.02);
+    group.add(aht);
+    var ahtWin = boxMesh(0.24, 0.03, 0.24, '#212529', { roughness: 0.6 }, clippingPlanes);
+    ahtWin.position.set(-w * 0.18, pcbT * 0.5 - h * 0.15 + 0.145, -d * 0.02);
+    group.add(ahtWin);
+    // Silver metal BMP280 barometer can
+    var bmp = boxMesh(0.32, 0.12, 0.26, '#c8d0d8', { metalness: 0.85, roughness: 0.22 }, clippingPlanes);
+    bmp.position.set(w * 0.22, pcbT * 0.5 - h * 0.15 + 0.06, -d * 0.05);
+    group.add(bmp);
+    var bmpHole = cylMesh(0.04, 0.04, 0.03, 10, '#111418', {}, clippingPlanes);
+    bmpHole.position.set(w * 0.22, pcbT * 0.5 - h * 0.15 + 0.125, -d * 0.05);
+    group.add(bmpHole);
+    // 4-pin header along front edge (VIN, GND, SCL, SDA)
+    var hdr = boxMesh(w * 0.56, 0.16, 0.22, '#1d2127', { roughness: 0.5 }, clippingPlanes);
+    hdr.position.set(0, pcbT * 0.5 - h * 0.15 + 0.08, d * 0.36);
+    group.add(hdr);
+    for (var i = 0; i < 4; i++) {
+      var pin = boxMesh(0.05, 0.32, 0.05, '#e2c15d', { metalness: 0.85, roughness: 0.25 }, clippingPlanes);
+      pin.position.set(-w * 0.18 + i * (w * 0.12), pcbT * 0.5 - h * 0.15 + 0.18, d * 0.36);
+      group.add(pin);
+    }
+  }
+
+  function buildLeakCopper(item, group, clippingPlanes) {
+    var w = item.sx || 3.0, h = item.sy || 0.25, d = item.sz || 1.4;
+    var base = boxMesh(w, h * 0.35, d, '#d8d2c5', { opacity: 0.72, transparent: true, roughness: 0.85 }, clippingPlanes);
+    base.position.y = -h * 0.22;
+    group.add(base);
+    // Two parallel bare copper wires spaced 1.0 cm apart
+    [-0.5, 0.5].forEach(function (dz) {
+      var wire = cylMesh(0.07, 0.07, w * 0.94, 12, '#c87533', { metalness: 0.88, roughness: 0.24 }, clippingPlanes);
+      wire.rotation.z = Math.PI / 2;
+      wire.position.set(0, 0.02, dz);
+      group.add(wire);
+      var tap = boxMesh(0.24, 0.12, 0.24, dz < 0 ? '#ae3ec9' : '#212529', { roughness: 0.5 }, clippingPlanes);
+      tap.position.set(-w * 0.44, 0.04, dz);
+      group.add(tap);
+    });
+  }
+
+  function buildDoorFoilContact(item, group, clippingPlanes) {
+    var w = item.sx || 3.0, h = item.sy || 0.25, d = item.sz || 1.2;
+    var frame = boxMesh(w, h * 0.45, d, '#495057', { roughness: 0.75 }, clippingPlanes);
+    frame.position.y = -h * 0.2;
+    group.add(frame);
+    // Two separated silver foil pads with central insulating gap
+    [-w * 0.24, w * 0.24].forEach(function (dx, idx) {
+      var pad = boxMesh(w * 0.38, h * 0.22, d * 0.76, '#d9e0e8', { metalness: 0.85, roughness: 0.18 }, clippingPlanes);
+      pad.position.set(dx, h * 0.08, 0);
+      group.add(pad);
+      var tap = cylMesh(0.07, 0.07, 0.18, 10, idx === 0 ? '#2f9e44' : '#212529', {}, clippingPlanes);
+      tap.position.set(dx + (idx === 0 ? -w * 0.14 : w * 0.14), h * 0.16, d * 0.32);
+      group.add(tap);
+    });
+  }
+
+  function buildIMX477HQCam(item, group, clippingPlanes) {
+    var w = item.sx || 3.8, h = item.sy || 3.8, d = item.sz || 4.2;
+    var pcb = boxMesh(w, h, 0.28, '#1f5132', { roughness: 0.42 }, clippingPlanes);
+    pcb.position.z = -d * 0.38;
+    group.add(pcb);
+    addEdges(group, pcb.geometry, '#0f2d1b', 0.45, 25, clippingPlanes);
+    // Corner M2.5 mounting pads
+    [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(function (pt) {
+      var m = cylMesh(0.2, 0.2, 0.32, 12, '#d9b44a', { metalness: 0.75, roughness: 0.25 }, clippingPlanes);
+      m.rotation.x = Math.PI / 2;
+      m.position.set(pt[0] * w * 0.39, pt[1] * h * 0.39, -d * 0.38);
+      group.add(m);
+    });
+    // Silver anodized tripod mount block
+    var tripod = boxMesh(w * 0.62, h * 0.36, d * 0.24, '#aeb6bf', { metalness: 0.82, roughness: 0.28 }, clippingPlanes);
+    tripod.position.set(0, -h * 0.3, -d * 0.18);
+    group.add(tripod);
+    // CS-mount base ring
+    var cs = cylMesh(1.32, 1.38, d * 0.26, 24, '#212529', { metalness: 0.45, roughness: 0.38 }, clippingPlanes);
+    cs.rotation.x = Math.PI / 2;
+    cs.position.z = -d * 0.18;
+    group.add(cs);
+    // 6mm lens barrel (stepped knurled rings)
+    var barrel = cylMesh(1.48, 1.48, d * 0.46, 24, '#16191d', { metalness: 0.35, roughness: 0.45 }, clippingPlanes);
+    barrel.rotation.x = Math.PI / 2;
+    barrel.position.z = d * 0.12;
+    group.add(barrel);
+    var accentRing = cylMesh(1.5, 1.5, 0.16, 24, '#c8d0d8', { metalness: 0.85, roughness: 0.22 }, clippingPlanes);
+    accentRing.rotation.x = Math.PI / 2;
+    accentRing.position.z = d * 0.04;
+    group.add(accentRing);
+    // Front coated optical glass element
+    var glass = cylMesh(1.12, 1.12, 0.12, 24, '#1d4ed8', { metalness: 0.25, roughness: 0.08, opacity: 0.88, transparent: true }, clippingPlanes);
+    glass.rotation.x = Math.PI / 2;
+    glass.position.z = d * 0.36;
+    group.add(glass);
+  }
+
+  function buildLCD1602I2C(item, group, clippingPlanes) {
+    var w = item.sx || 8.0, h = item.sy || 3.6, d = item.sz || 1.9;
+    var pcb = boxMesh(w, h, 0.22, '#1e6f50', { roughness: 0.44 }, clippingPlanes);
+    pcb.position.z = -d * 0.08;
+    group.add(pcb);
+    addEdges(group, pcb.geometry, '#124330', 0.45, 25, clippingPlanes);
+    // 4 corner M3 holes
+    [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(function (pt) {
+      var pad = cylMesh(0.24, 0.24, 0.25, 12, '#d8b44e', { metalness: 0.72, roughness: 0.28 }, clippingPlanes);
+      pad.rotation.x = Math.PI / 2;
+      pad.position.set(pt[0] * (w / 2 - 0.35), pt[1] * (h / 2 - 0.35), -d * 0.08);
+      group.add(pad);
+    });
+    // Black front metal bezel
+    var bezel = boxMesh(w * 0.89, h * 0.67, 0.65, '#1b1f24', { metalness: 0.55, roughness: 0.32 }, clippingPlanes);
+    bezel.position.z = 0.28;
+    group.add(bezel);
+    // Blue backlit LCD screen face
+    var scrMat = new THREE.MeshStandardMaterial({
+      map: getLcd1602ScreenTexture(),
+      emissive: new THREE.Color('#0b5fd1'),
+      emissiveMap: getLcd1602ScreenTexture(),
+      emissiveIntensity: 0.32,
+      roughness: 0.2,
+      metalness: 0.05,
+      clippingPlanes: clippingPlanes || []
+    });
+    var scr = new THREE.Mesh(new THREE.PlaneGeometry(w * 0.8, h * 0.48), scrMat);
+    scr.position.z = 0.615;
+    group.add(scr);
+    // Rear PCF8574 I2C backpack
+    var bp = boxMesh(w * 0.52, h * 0.53, 0.26, '#1c2026', { roughness: 0.55 }, clippingPlanes);
+    bp.position.set(w * 0.12, 0.0, -0.45);
+    group.add(bp);
+    // Blue contrast trimmer potentiometer on backpack
+    var pot = boxMesh(0.7, 0.7, 0.38, '#1971c2', { roughness: 0.45 }, clippingPlanes);
+    pot.position.set(w * 0.24, 0.3, -0.68);
+    group.add(pot);
+    // 4-pin I2C header (GND/VCC/SDA/SCL)
+    for (var i = 0; i < 4; i++) {
+      var p = boxMesh(0.08, 0.08, 0.6, '#e2c15d', { metalness: 0.82, roughness: 0.24 }, clippingPlanes);
+      p.position.set(-w * 0.12, -0.45 + i * 0.254, -0.68);
+      group.add(p);
+    }
+  }
+
+  function buildServoSF006C(item, group, clippingPlanes) {
+    var w = item.sx || 3.25, h = item.sy || 2.73, d = item.sz || 1.63;
+    var body = boxMesh(w, h * 0.76, d, item.color || '#2b303a', { roughness: 0.42 }, clippingPlanes);
+    body.position.y = -h * 0.08;
+    group.add(body);
+    addEdges(group, body.geometry, '#111418', 0.45, 25, clippingPlanes);
+    // Side mounting ears
+    var ear = boxMesh(w * 1.32, h * 0.1, d, '#252a33', { roughness: 0.45 }, clippingPlanes);
+    ear.position.y = h * 0.16;
+    group.add(ear);
+    // SunFounder amber/yellow label stripe on front face
+    var lbl = boxMesh(w * 0.68, h * 0.24, 0.04, '#f59f00', { roughness: 0.5 }, clippingPlanes);
+    lbl.position.set(-w * 0.08, -h * 0.08, d / 2 + 0.02);
+    group.add(lbl);
+    // Clutch collar + metal output spline
+    var collar = cylMesh(d * 0.36, d * 0.4, h * 0.18, 18, '#3d4450', { roughness: 0.38 }, clippingPlanes);
+    collar.position.set(w * 0.22, h * 0.36, 0);
+    group.add(collar);
+    var spline = cylMesh(d * 0.16, d * 0.16, h * 0.1, 14, '#c8d0d8', { metalness: 0.85, roughness: 0.2 }, clippingPlanes);
+    spline.position.set(w * 0.22, h * 0.45, 0);
+    group.add(spline);
+    // White servo horn arm
+    var horn = boxMesh(w * 0.74, h * 0.09, d * 0.28, '#f8f9fa', { roughness: 0.48 }, clippingPlanes);
+    horn.position.set(w * 0.44, h * 0.46, 0);
+    group.add(horn);
+  }
+
+  function buildHumidWick(item, group, clippingPlanes) {
+    var w = item.sx || 9.6, h = item.sy || 10.0, d = item.sz || 0.8;
+    // Soft white non-woven fabric wrap sheet
+    var wrap = boxMesh(w, h, d, '#f1f3f5', { roughness: 0.92, opacity: 0.92, transparent: true }, clippingPlanes);
+    group.add(wrap);
+    addEdges(group, wrap.geometry, '#ced4da', 0.45, 25, clippingPlanes);
+    // 4 internal vertical cotton humidifier filter cores (Ø8mm each)
+    for (var i = 0; i < 4; i++) {
+      var xPos = -w * 0.36 + i * (w * 0.24);
+      var core = cylMesh(Math.min(0.4, d * 0.48), Math.min(0.4, d * 0.48), h * 0.99, 14, '#e4dfd5', { roughness: 0.95 }, clippingPlanes);
+      core.position.set(xPos, 0, 0);
+      group.add(core);
+    }
+    // Thin elastic/stitch bands holding the non-woven wrap
+    [-h * 0.32, h * 0.32].forEach(function (by) {
+      var band = boxMesh(w * 1.01, 0.22, d * 1.04, '#cbd5e1', { roughness: 0.75 }, clippingPlanes);
+      band.position.y = by;
+      group.add(band);
+    });
+  }
+
+  function buildMegaSensorShieldV2(item, group, clippingPlanes) {
+    var w = item.sx || 10.16, h = item.sy || 2.05, d = item.sz || 5.35;
+    var pcbY = 0.35;
+    var pcb = boxMesh(w, 0.2, d, '#143A82', { roughness: 0.42 }, clippingPlanes);
+    pcb.position.y = pcbY;
+    group.add(pcb);
+    addEdges(group, pcb.geometry, '#0a2250', 0.45, 25, clippingPlanes);
+    // Lower stacking pin strips
+    [-d * 0.43, d * 0.43].forEach(function (pz) {
+      var sHdr = boxMesh(w * 0.72, 0.65, 0.24, '#1b1f24', { roughness: 0.55 }, clippingPlanes);
+      sHdr.position.set(-w * 0.05, -0.35, pz);
+      group.add(sHdr);
+    });
+    // G/V/S 3-pin header rows (black G, red V, yellow S)
+    [-d * 0.36, -d * 0.14, d * 0.14, d * 0.36].forEach(function (rz, rowIdx) {
+      var cols = rowIdx === 0 || rowIdx === 3 ? 16 : 8;
+      var stripLen = cols * 0.28;
+      var baseX = rowIdx < 2 ? -0.6 : -0.4;
+      ['#1b1f24', '#c92a2a', '#f08c00'].forEach(function (clr, ci) {
+        var bar = boxMesh(stripLen, 0.26, 0.16, clr, { roughness: 0.5 }, clippingPlanes);
+        bar.position.set(baseX, pcbY + 0.22, rz + (ci - 1) * 0.18);
+        group.add(bar);
+      });
+    });
+    // Right-side dual-row D22~D53 header block
+    var rBlk = boxMesh(1.4, 0.5, d * 0.84, '#1b1f24', { roughness: 0.5 }, clippingPlanes);
+    rBlk.position.set(w * 0.41, pcbY + 0.35, 0);
+    group.add(rBlk);
+    // Blue 2-pin external power terminal block + yellow jumper cap
+    var term = boxMesh(1.0, 0.9, 0.82, '#1c7ed6', { roughness: 0.45 }, clippingPlanes);
+    term.position.set(-w * 0.38, pcbY + 0.55, d * 0.05);
+    group.add(term);
+    var jmp = boxMesh(0.28, 0.5, 0.5, '#fcc419', { roughness: 0.45 }, clippingPlanes);
+    jmp.position.set(-w * 0.28, pcbY + 0.35, d * 0.05);
+    group.add(jmp);
+    // Tactile reset button
+    var rst = boxMesh(0.6, 0.28, 0.6, '#d9480f', { roughness: 0.45 }, clippingPlanes);
+    rst.position.set(-w * 0.4, pcbY + 0.24, -d * 0.3);
+    group.add(rst);
+  }
+
+  function buildFanBoard12V(item, group, clippingPlanes) {
+    var w = item.sx || 7.0, h = item.sy || 1.8, d = item.sz || 5.0;
+    var pcb = boxMesh(w, 0.2, d, '#2f6f44', { roughness: 0.65 }, clippingPlanes);
+    pcb.position.y = -h * 0.35;
+    group.add(pcb);
+    addEdges(group, pcb.geometry, '#1d472b', 0.45, 25, clippingPlanes);
+    // 3x 4-pin fan headers (F1, F2, F3)
+    [-1.9, 0, 1.9].forEach(function (hx) {
+      var hdr = boxMesh(1.25, 0.55, 0.55, '#1e2228', { roughness: 0.45 }, clippingPlanes);
+      hdr.position.set(hx, -h * 0.35 + 0.38, -d * 0.28);
+      group.add(hdr);
+      for (var p = 0; p < 4; p++) {
+        var pin = boxMesh(0.08, 0.72, 0.08, '#e2c15d', { metalness: 0.85, roughness: 0.25 }, clippingPlanes);
+        pin.position.set(hx - 0.38 + p * 0.254, -h * 0.35 + 0.48, -d * 0.28);
+        group.add(pin);
+      }
+    });
+    // 470uF 35V electrolytic capacitor
+    var cap = cylMesh(0.5, 0.5, 1.1, 18, '#1b1f24', { roughness: 0.35 }, clippingPlanes);
+    cap.position.set(-w * 0.34, -h * 0.35 + 0.65, d * 0.22);
+    group.add(cap);
+    var capTop = cylMesh(0.45, 0.45, 0.04, 18, '#ced4da', { metalness: 0.85, roughness: 0.25 }, clippingPlanes);
+    capTop.position.set(-w * 0.34, -h * 0.35 + 1.21, d * 0.22);
+    group.add(capTop);
+    // 6x 10kΩ TACH resistors (tan bodies) + 2x 330Ω PWM protection resistors (blue bodies, v4.6)
+    for (var i = 0; i < 6; i++) {
+      var r10k = cylMesh(0.11, 0.11, 0.68, 10, '#e3c598', { roughness: 0.5 }, clippingPlanes);
+      r10k.rotation.z = Math.PI / 2;
+      r10k.position.set(-1.8 + (i % 3) * 1.8, -h * 0.35 + 0.22, i < 3 ? 0.35 : 0.85);
+      group.add(r10k);
+    }
+    [-0.9, 1.2].forEach(function (rx) {
+      var r330 = cylMesh(0.13, 0.13, 0.78, 10, '#339af0', { roughness: 0.45 }, clippingPlanes);
+      r330.rotation.z = Math.PI / 2;
+      r330.position.set(rx, -h * 0.35 + 0.24, 1.65);
+      group.add(r330);
+    });
+  }
+
+  function buildServoBoard5V(item, group, clippingPlanes) {
+    var w = item.sx || 7.0, h = item.sy || 1.8, d = item.sz || 5.0;
+    var pcb = boxMesh(w, 0.2, d, '#2f6f44', { roughness: 0.65 }, clippingPlanes);
+    pcb.position.y = -h * 0.35;
+    group.add(pcb);
+    addEdges(group, pcb.geometry, '#1d472b', 0.45, 25, clippingPlanes);
+    // 4x 470uF 25V electrolytic capacitors (1880uF total)
+    for (var c = 0; c < 4; c++) {
+      var cap = cylMesh(0.45, 0.45, 1.05, 16, '#1c2b4a', { roughness: 0.38 }, clippingPlanes);
+      cap.position.set(-w * 0.36 + c * 1.05, -h * 0.35 + 0.62, -d * 0.26);
+      group.add(cap);
+      var top = cylMesh(0.4, 0.4, 0.04, 16, '#d0d7e2', { metalness: 0.85, roughness: 0.25 }, clippingPlanes);
+      top.position.set(-w * 0.36 + c * 1.05, -h * 0.35 + 1.15, -d * 0.26);
+      group.add(top);
+    }
+    // 7x 5-pin servo headers (H1~H7)
+    for (var i = 0; i < 7; i++) {
+      var hx = -2.55 + i * 0.85;
+      var blk = boxMesh(0.32, 0.32, 1.32, '#1b1f24', { roughness: 0.5 }, clippingPlanes);
+      blk.position.set(hx, -h * 0.35 + 0.26, d * 0.16);
+      group.add(blk);
+      for (var p = 0; p < 5; p++) {
+        var pin = boxMesh(0.06, 0.65, 0.06, '#e2c15d', { metalness: 0.85, roughness: 0.25 }, clippingPlanes);
+        pin.position.set(hx, -h * 0.35 + 0.46, d * 0.16 - 0.5 + p * 0.25);
+        group.add(pin);
+      }
+    }
+    // 5-pin common GND header (v4.4 decision 86)
+    var gHdr = boxMesh(1.3, 0.3, 0.3, '#1e2228', { roughness: 0.5 }, clippingPlanes);
+    gHdr.position.set(w * 0.28, -h * 0.35 + 0.25, -d * 0.32);
+    group.add(gHdr);
+  }
+
+  function buildSensorRail5V(item, group, clippingPlanes) {
+    var w = item.sx || 8.3, h = item.sy || 1.0, d = item.sz || 5.5;
+    var body = boxMesh(w, h * 0.72, d, '#f1f5f9', { roughness: 0.55 }, clippingPlanes);
+    body.position.y = -h * 0.1;
+    group.add(body);
+    addEdges(group, body.geometry, '#94a3b8', 0.4, 25, clippingPlanes);
+    // Red + and Blue - power rail stripes along top & bottom edges
+    [-d * 0.42, d * 0.34].forEach(function (z) {
+      var red = boxMesh(w * 0.94, 0.04, 0.14, '#e03131', {}, clippingPlanes);
+      red.position.set(0, h * 0.27, z);
+      group.add(red);
+      var blu = boxMesh(w * 0.94, 0.04, 0.14, '#1971c2', {}, clippingPlanes);
+      blu.position.set(0, h * 0.27, z + 0.42);
+      group.add(blu);
+    });
+    // Central IC trench
+    var trench = boxMesh(w * 0.94, 0.06, 0.4, '#cbd5e1', {}, clippingPlanes);
+    trench.position.set(0, h * 0.25, 0);
+    group.add(trench);
+    // 100uF 50V electrolytic + 0.1uF ceramic cap
+    var c100 = cylMesh(0.38, 0.38, 0.85, 16, '#1b1f24', {}, clippingPlanes);
+    c100.position.set(-w * 0.36, h * 0.6, d * 0.38);
+    group.add(c100);
+    var cCer = cylMesh(0.22, 0.22, 0.14, 12, '#f08c00', {}, clippingPlanes);
+    cCer.rotation.x = Math.PI / 2;
+    cCer.position.set(-w * 0.24, h * 0.48, d * 0.38);
+    group.add(cCer);
+  }
+
+  function buildFuseBlock12V(item, group, clippingPlanes) {
+    var w = item.sx || 5.4, h = item.sy || 1.6, d = item.sz || 3.2;
+    var base = boxMesh(w, 0.22, d, '#343a40', { roughness: 0.72 }, clippingPlanes);
+    base.position.y = -h * 0.38;
+    group.add(base);
+    // Waterproof ATO 7.5A fuse holder
+    var fh = boxMesh(2.0, 1.0, 1.25, '#212529', { roughness: 0.5 }, clippingPlanes);
+    fh.position.set(-w * 0.22, 0.05, -d * 0.2);
+    group.add(fh);
+    var f75 = boxMesh(1.4, 0.6, 0.38, '#a66321', { roughness: 0.35, opacity: 0.9, transparent: true }, clippingPlanes);
+    f75.position.set(-w * 0.22, 0.56, -d * 0.2);
+    group.add(f75);
+    // Inline ATO 2A fan fuse (gray, v4.6 decision 94)
+    var f2a = boxMesh(1.45, 0.7, 0.42, '#868e96', { roughness: 0.35, opacity: 0.9, transparent: true }, clippingPlanes);
+    f2a.position.set(w * 0.24, 0.22, -d * 0.2);
+    group.add(f2a);
+    // PCT-212/213/214 lever connectors (gray body + orange levers)
+    [-1.4, 0, 1.4].forEach(function (px) {
+      var body = boxMesh(1.1, 0.75, 1.05, '#adb5bd', { roughness: 0.55 }, clippingPlanes);
+      body.position.set(px, 0.0, d * 0.25);
+      group.add(body);
+      var lever = boxMesh(0.95, 0.2, 0.5, '#e8590c', { roughness: 0.42 }, clippingPlanes);
+      lever.position.set(px, 0.45, d * 0.16);
+      group.add(lever);
+    });
+  }
+
   G.buildObject3D = function (item, clippingPlanes) {
     var group = new THREE.Group();
     group.name = item.name || item.id;
@@ -6469,8 +6874,32 @@
       zMesh.renderOrder = -1;
       group.add(zMesh);
       addEdges(group, zMesh.geometry, item.color || '#7db7e8', 0.45, 25, clippingPlanes);
-    } else if (item.kind === 'fan_120' || item.kind === 'fan_80') {
+    } else if (item.kind === 'fan_120' || item.kind === 'fan_80' || item.kind === 'fan_80_12v') {
       buildFan(item, group, clippingPlanes);
+    } else if (item.kind === 'aht20_bmp280') {
+      buildAHT20BMP280(item, group, clippingPlanes);
+    } else if (item.kind === 'leak_copper') {
+      buildLeakCopper(item, group, clippingPlanes);
+    } else if (item.kind === 'door_foil_contact') {
+      buildDoorFoilContact(item, group, clippingPlanes);
+    } else if (item.kind === 'imx477_hq_cam') {
+      buildIMX477HQCam(item, group, clippingPlanes);
+    } else if (item.kind === 'lcd1602_i2c') {
+      buildLCD1602I2C(item, group, clippingPlanes);
+    } else if (item.kind === 'servo_sf006c') {
+      buildServoSF006C(item, group, clippingPlanes);
+    } else if (item.kind === 'humid_wick') {
+      buildHumidWick(item, group, clippingPlanes);
+    } else if (item.kind === 'mega_sensor_shield_v2') {
+      buildMegaSensorShieldV2(item, group, clippingPlanes);
+    } else if (item.kind === 'fan_board_12v') {
+      buildFanBoard12V(item, group, clippingPlanes);
+    } else if (item.kind === 'servo_board_5v') {
+      buildServoBoard5V(item, group, clippingPlanes);
+    } else if (item.kind === 'sensor_rail_5v') {
+      buildSensorRail5V(item, group, clippingPlanes);
+    } else if (item.kind === 'fuse_block_12v') {
+      buildFuseBlock12V(item, group, clippingPlanes);
     } else if (item.kind === 'hepa_filter') {
       buildHepaFilter(item, group, clippingPlanes);
     } else if (item.kind === 'hepa_paper_16mm') {

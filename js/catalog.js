@@ -373,6 +373,42 @@
         pin: 'A0~A5',
         category: 'sensor',
         memo: 'DFRobot Gravity DFR0034 아날로그 사운드 센서 (30×22mm, 좌측 U노치 Ø9.7mm 마이크, PH2.0-3P 위→아래 GND/VCC/A)'
+      },
+      {
+        kind: 'aht20_bmp280',
+        name: 'AHT20+BMP280 온습도·기압',
+        sx: 2.0, sy: 0.45, sz: 1.6,
+        color: '#4c2a85',
+        pin: 'Pi I2C 3.3V (GPIO2/3)',
+        category: 'sensor',
+        memo: '동료 v4.6 메인 센서 S1 (20×16mm, 온도·습도 ±0.3°C/±2% + 기압, 파이 물리 1/3/5/9번 · 3.3V 전용 5V 금지!)'
+      },
+      {
+        kind: 'leak_copper',
+        name: '누수 감지선 (맨 구리선 S13)',
+        sx: 3.0, sy: 0.25, sz: 1.4,
+        color: '#c87533',
+        pin: 'A3 (INPUT_PULLUP)',
+        category: 'sensor',
+        memo: '동료 v4.6 S13 가습실 밑 물받이 누수 감지선 (맨 구리선 2가닥 1cm 간격, 쉴드 A3 S/G · 1초당 1ms 풀업)'
+      },
+      {
+        kind: 'door_foil_contact',
+        name: '문 닫힘 은박지 접점 (S14/S15)',
+        sx: 3.0, sy: 0.25, sz: 1.2,
+        color: '#cfd7e0',
+        pin: 'D22/D24 (LOW=닫힘)',
+        category: 'sensor',
+        memo: '동료 v4.6 S14(바깥문 D22)/S15(안쪽 문 D24) 문틀 은박지 접점 스위치 (INPUT_PULLUP · LOW=닫힘)'
+      },
+      {
+        kind: 'imx477_hq_cam',
+        name: 'HQ 카메라 IMX477 (6mm 렌즈)',
+        sx: 3.8, sy: 3.8, sz: 4.2,
+        color: '#1f5132',
+        pin: '비전 Pi CSI',
+        category: 'sensor',
+        memo: '동료 v4.6 전시용 외부 사람 감지 HQ 카메라 (38×38mm, CS마운트 6mm 렌즈, 별도 비전 라즈베리파이 4 CSI)'
       }
     ],
     actuator: [
@@ -466,6 +502,42 @@
         pin: 'D41~D43 (V/R/G/B)',
         category: 'actuator',
         memo: 'YUROBOT LED-RGB 공통 양극(Common Anode) 확산형 8mm RGB LED 모듈 (24×20mm, 220Ω 내장, 우측 4핀 위→아래 V/R/G/B · Active-LOW)'
+      },
+      {
+        kind: 'lcd1602_i2c',
+        name: 'LCD1602 + I2C 백팩',
+        sx: 8.0, sy: 3.6, sz: 1.9,
+        color: '#1e6f50',
+        pin: 'D47/48 · D31/32 (5V)',
+        category: 'actuator',
+        memo: '동료 v4.5+ 문 위 안내 LCD1602 + PCF8574 I2C 백팩 (80×36mm, #2 안쪽 문 D47/48 · #3 바깥문 D31/32, 센서레일 5V)'
+      },
+      {
+        kind: 'servo_sf006c',
+        name: 'SF006C 디지털 서보 (클러치)',
+        sx: 3.25, sy: 2.73, sz: 1.63,
+        color: '#2b303a',
+        pin: 'D28/D29 (서보보드 5V)',
+        category: 'actuator',
+        memo: '동료 v4.5+ SunFounder SF006C 디지털 서보 (32.5×27.3×16.3mm, 걸림 방지 클러치 내장, 5초 구속 시 차단 · D28/D29)'
+      },
+      {
+        kind: 'fan_80_12v',
+        name: '가습실 12V 팬 80mm (2선)',
+        sx: 8.0, sy: 2.0, sz: 8.0,
+        color: '#1f5fb0',
+        pin: 'D6 MOSFET (12V · 1N4007)',
+        category: 'actuator',
+        memo: '동료 v4.6 가습실 12V 80×80×20mm 0.2A 2선 팬 (AOD4184 #3 D6 스위칭 + 1N4007 역기전력 방지 다이오드, 기존 fan_80 5V 별도 유지)'
+      },
+      {
+        kind: 'humid_wick',
+        name: '가습 심지 (부직포+면필터)',
+        sx: 9.6, sy: 10.0, sz: 0.8,
+        color: '#eef2f6',
+        pin: '비전기 기구물',
+        category: 'actuator',
+        memo: '동료 v4.3 결정 85: 순면 가습기 필터 Ø8mm×4 + 부직포 감쌈 (9.6×10×0.8cm, 총 8장 · 비전기 기구물로 2D 회로 미포함)'
       }
     ],
     control: [
@@ -549,6 +621,51 @@
         opacity: 0.35,
         category: 'control',
         memo: 'Mega / Pi4 / 어댑터 수납 전장 케이스'
+      },
+      {
+        kind: 'mega_sensor_shield_v2',
+        name: 'Mega Sensor Shield V2.0',
+        sx: 10.16, sy: 2.05, sz: 5.35,
+        color: '#143A82',
+        pin: 'Mega 적층 · G/V/S',
+        category: 'control',
+        memo: '동료 v4.2+ Arduino Mega 2560 적층용 Mega Sensor Shield V2.0 (101.6×53.5mm, G/V/S 3핀 헤더, 외부 전원 단자·점퍼 · 부하 5V 금지)'
+      },
+      {
+        kind: 'fan_board_12v',
+        name: '12V 5A 팬 보드 (만능기판 #2)',
+        sx: 7.0, sy: 1.8, sz: 5.0,
+        color: '#2f6f44',
+        pin: '12V5A · 330Ω×2 · 2A퓨즈',
+        category: 'control',
+        memo: '동료 v4.6 팬 분배 만능기판 #2 (F1~F3 4핀 헤더, 470µF 35V, TACH 10kΩ×6, PWM 보호 330Ω×2 결정 93, ATO 2A 퓨즈)'
+      },
+      {
+        kind: 'servo_board_5v',
+        name: '5V 3A 서보 보드 (만능기판 #1)',
+        sx: 7.0, sy: 1.8, sz: 5.0,
+        color: '#2f6f44',
+        pin: 'COK-2310 5V3.1A · H1~H7',
+        category: 'control',
+        memo: '동료 v4.4+ 서보 분배 만능기판 #1 (470µF 25V×4=1880µF, 5핀 헤더 H1~H7, 5핀 공통 GND 헤더 결정 86)'
+      },
+      {
+        kind: 'sensor_rail_5v',
+        name: '5V 2A 센서 레일 (MB-102)',
+        sx: 8.3, sy: 1.0, sz: 5.5,
+        color: '#f1f5f9',
+        pin: 'SRM05020 5V2A',
+        category: 'control',
+        memo: '동료 v4.6 센서 레일 MB-102 브레드보드 (5V 센서 9개 + LCD1602×2 전원, 100µF 50V + 0.1µF 세라믹 디커플링)'
+      },
+      {
+        kind: 'fuse_block_12v',
+        name: '12V 10A 퓨즈·레버 분배 (7.5A+2A)',
+        sx: 5.4, sy: 1.6, sz: 3.2,
+        color: '#343a40',
+        pin: '12V10A · 16AWG · ATO 7.5A/2A',
+        category: 'control',
+        memo: '동료 v4.6 쿨링 키트 분배 블록 (방수 ATO 7.5A 퓨즈 + 키트 팬용 ATO 2A 퓨즈 결정 94 + PCT-212/213/214 레버 커넥터, 공통 GND 분리)'
       }
     ]
   };

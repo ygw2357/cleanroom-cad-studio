@@ -630,14 +630,23 @@
     return buildModularCleanroom();
   }
 
+  function buildV46Colleague() {
+    if (CRStudio.SEED_V46 && Array.isArray(CRStudio.SEED_V46.objects)) {
+      return convertV35ToItems(CRStudio.SEED_V46);
+    }
+    return buildV42Exact();
+  }
+
   CRStudio.Templates = {
     list: [
       { id: 'v42_exact',         label: '청정구역 24×20×20 최신 (v4.2 · 434개 · FFU 12×12×2)' },
+      { id: 'v46_colleague',     label: '동료 v4.6 최신 모델 (426개 · LCD1602 · SF006C)' },
       { id: 'modular_cleanroom', label: '단순화 3단 클린룸 (벽체 타공 편집용)' },
       { id: 'compact_chamber',   label: '컴팩트 챔버 (24×20×20)' },
       { id: 'empty_workbench',   label: '빈 작업판 (60×60)' }
     ],
     get: function (id) {
+      if (id === 'v46_colleague') return buildV46Colleague();
       if (id === 'modular_cleanroom') return buildModularCleanroom();
       if (id === 'compact_chamber') return buildCompactChamber();
       if (id === 'empty_workbench') return buildEmptyWorkbench();

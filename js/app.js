@@ -1211,6 +1211,32 @@
   $('close-help').addEventListener('click', function () { $('modal-help').hidden = true; });
 
   /* ===== Circuit Toolbar Controls ===== */
+  (function initCircuitPresets() {
+    var psel = $('sel-circuit-preset');
+    if (!psel || !Array.isArray(CP.CIRCUIT_PRESETS)) return;
+    CP.CIRCUIT_PRESETS.forEach(function (pr) {
+      var o = document.createElement('option');
+      o.value = pr.id;
+      o.textContent = pr.label;
+      psel.appendChild(o);
+    });
+    psel.value = circuit.activePresetId || 'default_starter';
+    psel.addEventListener('change', function () {
+      var pr = CP.getCircuitPreset(psel.value);
+      if (!pr) return;
+      if (!confirm('현재 회로 대신 "' + pr.label + '" 프리셋을 불러올까요?')) {
+        psel.value = circuit.activePresetId || 'default_starter';
+        return;
+      }
+      circuit.activePresetId = pr.id;
+      circuit.guideIdx = 0;
+      circuit.loadData(pr.build(), false);
+      circuit.saveToLocal();
+      circuit.fitView();
+      if (!$('popover-c-guide').hidden) renderGuideContent();
+      setStatus('회로 프리셋 전환: ' + pr.label);
+    });
+  })();
   (function initWireColors() {
     var sel = $('sel-wire-color');
     CP.WIRE_COLORS.forEach(function (c) {
@@ -1256,8 +1282,11 @@
     $('guide-mode-all').classList.toggle('active', circuit.guideMode === 'all');
     $('guide-mode-step').classList.toggle('active', circuit.guideMode === 'step');
 
+    var guideSteps = circuit.getGuideSteps ? circuit.getGuideSteps() : CP.GUIDE_STEPS;
     if (circuit.guideMode === 'step') {
-      var s = CP.GUIDE_STEPS[circuit.guideIdx];
+      var safeIdx = Math.max(0, Math.min(guideSteps.length - 1, circuit.guideIdx));
+      circuit.guideIdx = safeIdx;
+      var s = guideSteps[safeIdx];
       var done = Boolean(circuit.guideDone[s.id]);
       wrap.innerHTML =
         '<div class="guide-step-card active">' +
@@ -1266,14 +1295,14 @@
         '<label><input type="checkbox" id="g-step-chk"' + (done ? ' checked' : '') + '> 연결 완료</label>' +
         '</div>' +
         '<div class="seg-row">' +
-        '<button id="g-prev" class="tc-btn sm"' + (circuit.guideIdx === 0 ? ' disabled' : '') + '>← 이전</button>' +
-        '<button id="g-next" class="tc-btn sm primary-soft"' + (circuit.guideIdx >= CP.GUIDE_STEPS.length - 1 ? ' disabled' : '') + '>다음 →</button>' +
+        '<button id="g-prev" class="tc-btn sm"' + (safeIdx === 0 ? ' disabled' : '') + '>← 이전</button>' +
+        '<button id="g-next" class="tc-btn sm primary-soft"' + (safeIdx >= guideSteps.length - 1 ? ' disabled' : '') + '>다음 →</button>' +
         '</div>';
       $('g-step-chk').addEventListener('change', function () { circuit.setGuideDone(s.id, $('g-step-chk').checked); });
-      $('g-prev').addEventListener('click', function () { circuit.setGuideState(true, 'step', circuit.guideIdx - 1); renderGuideContent(); });
-      $('g-next').addEventListener('click', function () { circuit.setGuideState(true, 'step', circuit.guideIdx + 1); renderGuideContent(); });
+      $('g-prev').addEventListener('click', function () { circuit.setGuideState(true, 'step', safeIdx - 1); renderGuideContent(); });
+      $('g-next').addEventListener('click', function () { circuit.setGuideState(true, 'step', safeIdx + 1); renderGuideContent(); });
     } else {
-      CP.GUIDE_STEPS.forEach(function (s, idx) {
+      guideSteps.forEach(function (s, idx) {
         var card = document.createElement('div');
         card.className = 'guide-step-card';
         card.innerHTML = '<strong>' + escapeHtml(s.title) + '</strong><br><span>' + escapeHtml(s.desc) + '</span>' +

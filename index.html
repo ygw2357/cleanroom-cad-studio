@@ -20,6 +20,7 @@
         <strong class="tc-brand">클린룸 3D</strong>
         <select id="sel-template" class="tc-pill-select" title="예제 모델 바꾸기">
           <option value="v42_exact">v4.2 전체 모델 (434개)</option>
+          <option value="v46_colleague">v4.6 동료 최신 모델 (426개)</option>
           <option value="modular_cleanroom">단순화 3단 (추천)</option>
           <option value="compact_chamber">컴팩트 24×20×20</option>
           <option value="empty_workbench">빈 작업판</option>
@@ -92,6 +93,7 @@
       <!-- Circuit mode middle controls -->
       <div class="sb-grp" id="subbar-circuit" hidden>
         <span class="sb-sep"></span>
+        <select id="sel-circuit-preset" class="tc-sel-sm" title="회로 배선 프리셋"></select>
         <select id="sel-wire-color" class="tc-sel-sm" title="점퍼선 색상"></select>
         <select id="sel-wire-style" class="tc-sel-sm" title="점퍼선 모양">
           <option value="curved">곡선</option>
@@ -578,14 +580,15 @@
   <script src="vendor/TransformControls.js"></script>
 
   <!-- App Modules -->
-  <script src="js/catalog.js?v=20261225_2"></script>
+  <script src="js/catalog.js?v=20261226_1"></script>
   <script src="js/seed_v42.js?v=20261225_2"></script>
-  <script src="js/geometry.js?v=20261225_2"></script>
-  <script src="js/templates.js?v=20261225_2"></script>
+  <script src="js/seed_v46.js?v=20261226_1"></script>
+  <script src="js/geometry.js?v=20261226_1"></script>
+  <script src="js/templates.js?v=20261226_1"></script>
   <script src="js/cutsheet.js?v=20261225_2"></script>
   <script src="js/editor.js?v=20261225_2"></script>
-  <script src="js/circuit_parts.js?v=20261225_2"></script>
-  <script src="js/circuit.js?v=20261225_2"></script>
-  <script src="js/app.js?v=20261225_2"></script>
+  <script src="js/circuit_parts.js?v=20261226_1"></script>
+  <script src="js/circuit.js?v=20261226_1"></script>
+  <script src="js/app.js?v=20261226_1"></script>
 </body>
 </html>

@@ -39,6 +39,7 @@
     this.guideMode = 'all'; // 'all' | 'step'
     this.guideIdx = 0;
     this.guideDone = this._loadGuideDone();
+    this.activePresetId = 'default_starter';
     this.drcIssues = [];
 
     this.view = { x: 40, y: 30, scale: 0.92 };
@@ -259,7 +260,8 @@
     this.wiresLayer.innerHTML = '';
     this.pinsLayer.innerHTML = '';
 
-    var activeGuideStep = (this.guideActive && this.guideMode === 'step') ? CP.GUIDE_STEPS[this.guideIdx] : null;
+    var steps = this.getGuideSteps();
+    var activeGuideStep = (this.guideActive && this.guideMode === 'step') ? (steps[this.guideIdx] || null) : null;
     var errorWireIds = {};
     this.drcIssues.forEach(function (iss) {
       if (iss.wireId) errorWireIds[iss.wireId] = iss.severity;
@@ -685,10 +687,14 @@
     this.guideDone[stepId] = Boolean(checked);
     try { localStorage.setItem(GUIDE_KEY, JSON.stringify(this.guideDone)); } catch (e) {}
   };
+  P.getGuideSteps = function () {
+    return (CP.getGuideSteps ? CP.getGuideSteps(this.activePresetId) : CP.GUIDE_STEPS) || CP.GUIDE_STEPS;
+  };
   P.setGuideState = function (active, mode, idx) {
+    var steps = this.getGuideSteps();
     if (active !== undefined) this.guideActive = Boolean(active);
     if (mode !== undefined) this.guideMode = mode;
-    if (idx !== undefined) this.guideIdx = Math.max(0, Math.min(CP.GUIDE_STEPS.length - 1, idx));
+    if (idx !== undefined) this.guideIdx = Math.max(0, Math.min(steps.length - 1, idx));
     this.render();
   };
 
@@ -812,7 +818,7 @@
     // Unconnected power/GND warnings for sensors & actuators
     this.nodes.forEach(function (nd) {
       var def = CP.getDef(nd.kind);
-      if (!def || def.category === 'control' || nd.kind === 'ntc10k' || nd.kind === 'reed_sw' || nd.kind === 'ov5647') return;
+      if (!def || def.category === 'control' || nd.kind === 'ntc10k' || nd.kind === 'reed_sw' || nd.kind === 'ov5647' || nd.kind === 'leak_copper' || nd.kind === 'door_foil_contact' || nd.kind === 'imx477_hq_cam') return;
       if (!nodeConnectedPower[nd.id]) {
         issues.push({ severity: 'info', nodeId: nd.id, title: '전원 미연결', detail: (nd.label || def.name) + ' — VCC/전원 핀이 연결되지 않았습니다.' });
       }
@@ -912,7 +918,7 @@
 
   P.saveToLocal = function () {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify({ v: 1, nodes: this.nodes, wires: this.wires }));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ v: 1, presetId: this.activePresetId, nodes: this.nodes, wires: this.wires }));
     } catch (e) {}
   };
 
@@ -924,6 +930,7 @@
   };
 
   P.loadData = function (data, keepHistory) {
+    if (data && data.presetId) this.activePresetId = data.presetId;
     this.nodes = clone(data.nodes || []);
     this.wires = clone(data.wires || []);
     this.selectedNodeId = null;
