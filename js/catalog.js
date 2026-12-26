@@ -396,12 +396,12 @@
       },
       {
         kind: 'hepa_filter',
-        name: 'HEPA H11 필터',
-        sx: 25, sy: 2.5, sz: 25,
-        color: '#eef2f6',
+        name: 'HEPA H11 필터 (프레임리스)',
+        sx: 30, sy: 1.0, sz: 40,
+        color: '#f2f4f7',
         pin: '패시브',
         category: 'actuator',
-        memo: '수직 층류 공급 고효율 미세먼지 필터'
+        memo: '프레임리스 미니플리트 HEPA 필터 (원본 300×400×10mm, 무테두리 V자 지그재그 주름 + 양면 핫멜트 고정 라인 · 자유 재단 가능)'
       },
       {
         kind: 'prefilter',

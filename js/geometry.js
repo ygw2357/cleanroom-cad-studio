@@ -323,6 +323,275 @@
     }
   }
 
+  var _hepaFiberTex  = null;
+  var _hepaBumpTex   = null;
+
+  function getHepaFiberTexture() {
+    if (_hepaFiberTex) return _hepaFiberTex;
+    var S = 256;
+    var canvas = document.createElement('canvas');
+    canvas.width = S;
+    canvas.height = S;
+    var ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#f3f5f8';
+    ctx.fillRect(0, 0, S, S);
+    // Deterministic seeded PRNG for repeatable offline non-woven melt-blown fibers
+    var seed = 4219;
+    function rnd() {
+      seed = (seed * 16807) % 2147483647;
+      return (seed - 1) / 2147483646;
+    }
+    // Fine papery speckles
+    for (var p = 0; p < 1800; p++) {
+      var px = rnd() * S, py = rnd() * S;
+      var v = 228 + Math.floor(rnd() * 24);
+      ctx.fillStyle = 'rgb(' + v + ',' + (v + 1) + ',' + (v + 3) + ')';
+      ctx.fillRect(px, py, 1.5, 1.5);
+    }
+    // Ultra-thin overlapping melt-blown micro-fibers (tileable wrap)
+    ctx.lineCap = 'round';
+    for (var f = 0; f < 460; f++) {
+      var x0 = rnd() * S, y0 = rnd() * S;
+      var ang = rnd() * Math.PI * 2;
+      var len = 10 + rnd() * 24;
+      var x1 = x0 + Math.cos(ang) * len;
+      var y1 = y0 + Math.sin(ang) * len;
+      var c = rnd();
+      ctx.strokeStyle = c < 0.35 ? 'rgba(255,255,255,0.65)' : (c < 0.7 ? 'rgba(222,228,236,0.55)' : 'rgba(210,217,227,0.45)');
+      ctx.lineWidth = 0.6 + rnd() * 0.9;
+      ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+    }
+    var tex = makeSharedCanvasTex(canvas);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    _hepaFiberTex = tex;
+    return _hepaFiberTex;
+  }
+
+  function getHepaFiberBumpTexture() {
+    if (_hepaBumpTex) return _hepaBumpTex;
+    var S = 256;
+    var canvas = document.createElement('canvas');
+    canvas.width = S;
+    canvas.height = S;
+    var ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#808080';
+    ctx.fillRect(0, 0, S, S);
+    var seed = 8831;
+    function rnd() {
+      seed = (seed * 16807) % 2147483647;
+      return (seed - 1) / 2147483646;
+    }
+    for (var p = 0; p < 2200; p++) {
+      var v = 90 + Math.floor(rnd() * 80);
+      ctx.fillStyle = 'rgb(' + v + ',' + v + ',' + v + ')';
+      ctx.fillRect(rnd() * S, rnd() * S, 1.8, 1.8);
+    }
+    for (var f = 0; f < 360; f++) {
+      var x0 = rnd() * S, y0 = rnd() * S;
+      var ang = rnd() * Math.PI * 2;
+      var len = 8 + rnd() * 20;
+      var v2 = 105 + Math.floor(rnd() * 75);
+      ctx.strokeStyle = 'rgba(' + v2 + ',' + v2 + ',' + v2 + ',0.55)';
+      ctx.lineWidth = 0.8 + rnd() * 0.8;
+      ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x0 + Math.cos(ang) * len, y0 + Math.sin(ang) * len); ctx.stroke();
+    }
+    var tex = makeSharedCanvasTex(canvas);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    _hepaBumpTex = tex;
+    return _hepaBumpTex;
+  }
+
+  function buildHepaFilter(item, group, clippingPlanes) {
+    // Frameless mini-pleat HEPA filter (default real-world 300 × 400 × 10 mm, horizontal airflow pose)
+    var w = Math.max(1.0, Number(item.sx) || 30);
+    var h = Math.max(0.2, Number(item.sy) || 1.0);
+    var d = Math.max(1.0, Number(item.sz) || 40);
+    var op = item.opacity !== undefined ? Number(item.opacity) : 1;
+    var isTrans = op < 0.999;
+
+    // Preserve real ~4.0 mm peak-to-peak pitch dynamically so cutting/resizing never stretches pleats
+    var pleatCount = Math.max(8, Math.min(130, Math.round(d / 0.40)));
+    var hp = d / (2 * pleatCount); // half-pleat step along Z
+    var dySheet = Math.min(h * 0.28, Math.max(0.06, h * 0.22)); // ~0.55 mm true perpendicular paper wall at h=1 cm
+    var segLen = Math.sqrt(hp * hp + (h - dySheet) * (h - dySheet));
+
+    var pos = [];
+    var uvs = [];
+    var col = [];
+
+    function pushVert(x, y, z, u, v, r, g, b) {
+      pos.push(x, y, z);
+      uvs.push(u, v);
+      col.push(r, g, b);
+    }
+
+    function pushTri(a, b, c) {
+      pushVert(a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7]);
+      pushVert(b[0], b[1], b[2], b[3], b[4], b[5], b[6], b[7]);
+      pushVert(c[0], c[1], c[2], c[3], c[4], c[5], c[6], c[7]);
+    }
+
+    var x0 = -w / 2, x1 = w / 2;
+    var u0 = x0 / 6.0, u1 = x1 / 6.0;
+
+    // Subtle cool-gray valley AO ensures crisp pleat legibility even on the bright light-theme background
+    var cPeak   = [0.97, 0.975, 0.985];
+    var cValley = [0.70, 0.74,  0.80];
+    var cEdgePk = [0.92, 0.935, 0.955];
+    var cEdgeVl = [0.74, 0.78,  0.83];
+
+    var totalSteps = 2 * pleatCount;
+    for (var k = 0; k < totalSteps; k++) {
+      var z0 = -d / 2 + k * hp;
+      var z1 = z0 + hp;
+      var isEven0 = (k % 2 === 0);
+      var yt0 = isEven0 ? (-h / 2 + dySheet) : ( h / 2);
+      var yb0 = isEven0 ? (-h / 2)           : ( h / 2 - dySheet);
+      var yt1 = isEven0 ? ( h / 2)           : (-h / 2 + dySheet);
+      var yb1 = isEven0 ? ( h / 2 - dySheet) : (-h / 2);
+
+      var v0 = (k * segLen) / 6.0;
+      var v1 = ((k + 1) * segLen) / 6.0;
+      var ct0 = isEven0 ? cValley : cPeak;
+      var ct1 = isEven0 ? cPeak   : cValley;
+      var cb0 = isEven0 ? cPeak   : cValley;
+      var cb1 = isEven0 ? cValley : cPeak;
+      var ce0 = isEven0 ? cEdgeVl : cEdgePk;
+      var ce1 = isEven0 ? cEdgePk : cEdgeVl;
+
+      // Top face (+Y outward normal)
+      pushTri([x0, yt0, z0, u0, v0, ct0[0], ct0[1], ct0[2]],
+              [x0, yt1, z1, u0, v1, ct1[0], ct1[1], ct1[2]],
+              [x1, yt1, z1, u1, v1, ct1[0], ct1[1], ct1[2]]);
+      pushTri([x0, yt0, z0, u0, v0, ct0[0], ct0[1], ct0[2]],
+              [x1, yt1, z1, u1, v1, ct1[0], ct1[1], ct1[2]],
+              [x1, yt0, z0, u1, v0, ct0[0], ct0[1], ct0[2]]);
+
+      // Bottom face (-Y outward normal)
+      pushTri([x0, yb0, z0, u0, v0, cb0[0], cb0[1], cb0[2]],
+              [x1, yb1, z1, u1, v1, cb1[0], cb1[1], cb1[2]],
+              [x0, yb1, z1, u0, v1, cb1[0], cb1[1], cb1[2]]);
+      pushTri([x0, yb0, z0, u0, v0, cb0[0], cb0[1], cb0[2]],
+              [x1, yb0, z0, u1, v0, cb0[0], cb0[1], cb0[2]],
+              [x1, yb1, z1, u1, v1, cb1[0], cb1[1], cb1[2]]);
+
+      // Left cut-edge V-ribbon (-X outward normal — frameless exposed accordion edge!)
+      pushTri([x0, yt0, z0, 0, v0, ce0[0], ce0[1], ce0[2]],
+              [x0, yb0, z0, 0.08, v0, ce0[0], ce0[1], ce0[2]],
+              [x0, yb1, z1, 0.08, v1, ce1[0], ce1[1], ce1[2]]);
+      pushTri([x0, yt0, z0, 0, v0, ce0[0], ce0[1], ce0[2]],
+              [x0, yb1, z1, 0.08, v1, ce1[0], ce1[1], ce1[2]],
+              [x0, yt1, z1, 0, v1, ce1[0], ce1[1], ce1[2]]);
+
+      // Right cut-edge V-ribbon (+X outward normal — frameless exposed accordion edge!)
+      pushTri([x1, yt0, z0, 0, v0, ce0[0], ce0[1], ce0[2]],
+              [x1, yt1, z1, 0, v1, ce1[0], ce1[1], ce1[2]],
+              [x1, yb1, z1, 0.08, v1, ce1[0], ce1[1], ce1[2]]);
+      pushTri([x1, yt0, z0, 0, v0, ce0[0], ce0[1], ce0[2]],
+              [x1, yb1, z1, 0.08, v1, ce1[0], ce1[1], ce1[2]],
+              [x1, yb0, z0, 0.08, v0, ce0[0], ce0[1], ce0[2]]);
+
+      // Back end-cap (-Z) at k=0 and Front end-cap (+Z) at k=totalSteps-1
+      if (k === 0) {
+        pushTri([x0, yt0, z0, u0, 0, ce0[0], ce0[1], ce0[2]],
+                [x1, yt0, z0, u1, 0, ce0[0], ce0[1], ce0[2]],
+                [x1, yb0, z0, u1, 0.1, ce0[0], ce0[1], ce0[2]]);
+        pushTri([x0, yt0, z0, u0, 0, ce0[0], ce0[1], ce0[2]],
+                [x1, yb0, z0, u1, 0.1, ce0[0], ce0[1], ce0[2]],
+                [x0, yb0, z0, u0, 0.1, ce0[0], ce0[1], ce0[2]]);
+      }
+      if (k === totalSteps - 1) {
+        pushTri([x0, yt1, z1, u0, 0, ce1[0], ce1[1], ce1[2]],
+                [x1, yb1, z1, u1, 0.1, ce1[0], ce1[1], ce1[2]],
+                [x1, yt1, z1, u1, 0, ce1[0], ce1[1], ce1[2]]);
+        pushTri([x0, yt1, z1, u0, 0, ce1[0], ce1[1], ce1[2]],
+                [x0, yb1, z1, u0, 0.1, ce1[0], ce1[1], ce1[2]],
+                [x1, yb1, z1, u1, 0.1, ce1[0], ce1[1], ce1[2]]);
+      }
+    }
+
+    var pleatGeo = new THREE.BufferGeometry();
+    pleatGeo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    pleatGeo.setAttribute('uv',       new THREE.Float32BufferAttribute(uvs, 2));
+    pleatGeo.setAttribute('color',    new THREE.Float32BufferAttribute(col, 3));
+    pleatGeo.computeVertexNormals();
+
+    var tintHex = (item.color && item.color.toLowerCase() !== '#eef2f6' && item.color.toLowerCase() !== '#f2f4f7')
+      ? item.color : '#ffffff';
+    var pleatMat = new THREE.MeshStandardMaterial({
+      color: new THREE.Color(tintHex),
+      map: getHepaFiberTexture(),
+      bumpMap: getHepaFiberBumpTexture(),
+      bumpScale: 0.025,
+      vertexColors: true,
+      roughness: 0.92,
+      metalness: 0.0,
+      transparent: isTrans,
+      opacity: op,
+      clippingPlanes: clippingPlanes || []
+    });
+
+    var pleatMesh = new THREE.Mesh(pleatGeo, pleatMat);
+    pleatMesh.castShadow = !isTrans;
+    pleatMesh.receiveShadow = true;
+    pleatMesh.userData.pleatCount = pleatCount;
+    group.add(pleatMesh);
+
+    // Orthogonal hot-melt glue separator bead lines (top & bottom faces, merged into 1 draw call)
+    var beadCount = Math.max(2, Math.min(12, Math.round(w / 4.2)));
+    var beadW = Math.min(0.16, Math.max(0.10, w * 0.0044)); // ~1.3 mm at w=30 cm
+    var beadH = Math.min(0.065, h * 0.06);
+    var beadLen = Math.max(0.4, d - 0.12);
+    var bPos = [];
+    var bNrm = [];
+    function pushBox(cx, cy, cz, sx, sy, sz) {
+      var hx = sx / 2, hy = sy / 2, hz = sz / 2;
+      var xA = cx - hx, xB = cx + hx, yA = cy - hy, yB = cy + hy, zA = cz - hz, zB = cz + hz;
+      var faces = [
+        // +Y
+        [[xA,yB,zA],[xA,yB,zB],[xB,yB,zB],[xB,yB,zA],[0,1,0]],
+        // -Y
+        [[xA,yA,zA],[xB,yA,zA],[xB,yA,zB],[xA,yA,zB],[0,-1,0]],
+        // -X
+        [[xA,yB,zA],[xA,yA,zA],[xA,yA,zB],[xA,yB,zB],[-1,0,0]],
+        // +X
+        [[xB,yB,zA],[xB,yB,zB],[xB,yA,zB],[xB,yA,zA],[1,0,0]],
+        // +Z
+        [[xA,yB,zB],[xA,yA,zB],[xB,yA,zB],[xB,yB,zB],[0,0,1]],
+        // -Z
+        [[xA,yB,zA],[xB,yB,zA],[xB,yA,zA],[xA,yA,zA],[0,0,-1]]
+      ];
+      faces.forEach(function (fc) {
+        var v0 = fc[0], v1 = fc[1], v2 = fc[2], v3 = fc[3], n = fc[4];
+        bPos.push(v0[0],v0[1],v0[2], v1[0],v1[1],v1[2], v2[0],v2[1],v2[2],
+                  v0[0],v0[1],v0[2], v2[0],v2[1],v2[2], v3[0],v3[1],v3[2]);
+        for (var ni = 0; ni < 6; ni++) bNrm.push(n[0], n[1], n[2]);
+      });
+    }
+    var beadStep = w / beadCount;
+    for (var bi = 0; bi < beadCount; bi++) {
+      var bx = -w / 2 + (bi + 0.5) * beadStep;
+      pushBox(bx,  h / 2 - beadH * 0.18, 0, beadW, beadH, beadLen); // top bead line
+      pushBox(bx, -h / 2 + beadH * 0.18, 0, beadW, beadH, beadLen); // bottom bead line
+    }
+    var beadGeo = new THREE.BufferGeometry();
+    beadGeo.setAttribute('position', new THREE.Float32BufferAttribute(bPos, 3));
+    beadGeo.setAttribute('normal',   new THREE.Float32BufferAttribute(bNrm, 3));
+    var beadMat = new THREE.MeshStandardMaterial({
+      color: new THREE.Color('#dce2ea'),
+      roughness: 0.45,
+      metalness: 0.02,
+      transparent: true,
+      opacity: isTrans ? op * 0.85 : 0.88,
+      clippingPlanes: clippingPlanes || []
+    });
+    var beadMesh = new THREE.Mesh(beadGeo, beadMat);
+    beadMesh.userData.beadCount = beadCount;
+    group.add(beadMesh);
+  }
+
   function buildPeltierKit(item, group, clippingPlanes) {
     var w = item.sx, h = item.sy, d = item.sz;
     // Cold side block (blue aluminum)
@@ -6064,7 +6333,9 @@
       addEdges(group, zMesh.geometry, item.color || '#7db7e8', 0.45, 25, clippingPlanes);
     } else if (item.kind === 'fan_120' || item.kind === 'fan_80') {
       buildFan(item, group, clippingPlanes);
-    } else if (item.kind === 'hepa_filter' || item.kind === 'prefilter') {
+    } else if (item.kind === 'hepa_filter') {
+      buildHepaFilter(item, group, clippingPlanes);
+    } else if (item.kind === 'prefilter') {
       buildFilter(item, group, clippingPlanes);
     } else if (item.kind === 'peltier_kit') {
       buildPeltierKit(item, group, clippingPlanes);
