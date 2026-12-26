@@ -296,29 +296,29 @@
       {
         kind: 'dht11',
         name: 'DHT11 온습도',
-        sx: 1.6, sy: 1.2, sz: 0.6,
-        color: '#15aabf',
+        sx: 3.2, sy: 1.4, sz: 0.8,
+        color: '#2FA4E7',
         pin: 'D22~D24',
         category: 'sensor',
-        memo: '구역별 온도·상대습도 모니터링'
+        memo: 'DHT11 3핀 PCB 온습도 센서 모듈 (32×14×8mm, 하늘색 격자 케이지, 내장 10kΩ 풀업 저항)'
       },
       {
         kind: 'sht31',
         name: 'SHT31 정밀 온습도',
-        sx: 1.8, sy: 1.5, sz: 0.4,
-        color: '#12b886',
+        sx: 1.8, sy: 1.3, sz: 0.4,
+        color: '#5B2C82',
         pin: 'I2C 0x44',
         category: 'sensor',
-        memo: '고정밀 항온·항습 제어 기준 센서 (22~23°C, 40~45%RH)'
+        memo: 'SHT31-D 고정밀 I2C 온습도 브레이크아웃 (18×13×4mm, ±0.2°C / ±2% RH, PTFE 투습 멤브레인)'
       },
       {
         kind: 'ntc10k',
         name: 'NTC 10k 써미스터',
-        sx: 0.6, sy: 2.5, sz: 0.6,
-        color: '#f59f00',
+        sx: 3.2, sy: 0.8, sz: 1.4,
+        color: '#113C8A',
         pin: 'A0/A1',
         category: 'sensor',
-        memo: '제습·재가열 표면 온도 감시'
+        memo: 'LM393 NTC 10kΩ 써미스터 온도 센서 모듈 (32×14×8mm, 물방울형 프로브 + 3362 트리머, AO/DO)'
       },
       {
         kind: 'bh1750',
@@ -333,28 +333,28 @@
         kind: 'hcsr04',
         name: 'HC-SR04 초음파',
         sx: 4.5, sy: 2.0, sz: 1.5,
-        color: '#0b7285',
+        color: '#143A82',
         pin: 'D34/D35',
         category: 'sensor',
-        memo: '에어샤워실 진입 감지'
+        memo: 'HC-SR04 초음파 거리 센서 (45×20×15mm, 2~400cm, 5V 전용 — RPi 3.3V 직결 시 분압 저항 필수)'
       },
       {
         kind: 'rc522',
         name: 'RC522 RFID 리더',
-        sx: 6.0, sy: 4.0, sz: 0.4,
-        color: '#2f9e44',
-        pin: 'Pi SPI',
+        sx: 6.0, sy: 4.0, sz: 0.5,
+        color: '#103B7C',
+        pin: '3.3V 전용 SPI',
         category: 'sensor',
-        memo: '출입 통제 카드/태그 인증'
+        memo: 'MFRC522 13.56MHz RFID 리더 모듈 (60×40×5mm, 3.3V 전용 — 5V 연결 금지!)'
       },
       {
         kind: 'reed_sw',
         name: '도어 리드 스위치',
-        sx: 2.7, sy: 0.8, sz: 1.4,
-        color: '#495057',
+        sx: 3.2, sy: 0.8, sz: 1.4,
+        color: '#113C8A',
         pin: 'D32',
         category: 'sensor',
-        memo: '이중문 개폐 인터록 감지'
+        memo: 'LM393 마그네틱 리드 스위치 모듈 (32×14×8mm, 유리관 자성 접점, 도어 개폐 인터록용)'
       },
       {
         kind: 'ov5647',
@@ -464,16 +464,16 @@
         color: '#4dabf7',
         pin: 'D3/D5 MOSFET',
         category: 'actuator',
-        memo: '제습(냉각) / 재가열 열교환 모듈'
+        memo: 'TEC1-12706 제습/재가열 열교환 키트 (12V 최대 6A, 방열판+냉각팬 어셈블리 필수)'
       },
       {
         kind: 'humidifier',
-        name: '가습실 모듈',
-        sx: 13.5, sy: 12, sz: 12,
-        color: '#1a9e6e',
-        pin: 'HW-532 #3',
+        name: '초음파 가습 모듈',
+        sx: 6.2, sy: 1.2, sz: 2.4,
+        color: '#1A7F4B',
+        pin: '5V 300mA',
         category: 'actuator',
-        memo: '초음파 가습 및 습기 공급 챔버'
+        memo: '5V 미스트 드라이버 보드(35×20mm) + Ø20mm 초음파 피에조 진동자 (모스펫/릴레이 외부 5V 제어)'
       },
       {
         kind: 'water_bottle',
@@ -599,10 +599,10 @@
         kind: 'mosfet_hw532',
         name: 'MOSFET HW-532',
         sx: 3.4, sy: 1.2, sz: 1.7,
-        color: '#c92a2a',
+        color: '#143A82',
         pin: 'D3/D5/D6',
         category: 'control',
-        memo: 'AOD4184 광절연 PWM 스위칭 모듈'
+        memo: 'HW-532 AOD4184A 듀얼 MOSFET 모듈 (34×17×12mm, 5~36V 최대 15A 연속, 광절연 PWM 스위칭)'
       },
       {
         kind: 'hc06',

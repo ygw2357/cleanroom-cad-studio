@@ -229,56 +229,118 @@
     addEdges(group, geo, edgeColor, edgeOp, 25, clippingPlanes);
   }
 
+  var _fanHubTex = null;
+  function getFanHubTexture() {
+    if (_fanHubTex) return _fanHubTex;
+    var S = 256;
+    var cv = document.createElement('canvas'); cv.width = S; cv.height = S;
+    var ctx = cv.getContext('2d');
+    ctx.fillStyle = '#181c22'; ctx.fillRect(0, 0, S, S);
+    ctx.strokeStyle = '#334155'; ctx.lineWidth = 6;
+    ctx.beginPath(); ctx.arc(S / 2, S / 2, S * 0.44, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = '#f8fafc'; ctx.font = 'bold 44px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('ARCTIC', S / 2, S * 0.44);
+    ctx.fillStyle = '#94a3b8'; ctx.font = 'bold 26px sans-serif';
+    ctx.fillText('P12 Pro', S / 2, S * 0.62);
+    _fanHubTex = makeSharedCanvasTex(cv);
+    return _fanHubTex;
+  }
+
   function buildFan(item, group, clippingPlanes) {
     var w = Math.max(3, item.sx);
     var h = Math.max(0.8, item.sy);
     var d = Math.max(3, item.sz);
     var dia = Math.min(w, d);
     var rOuter = dia * 0.46;
-    var rHub = dia * 0.16;
+    var rHub = dia * 0.175;
+    var isP12 = (item.kind === 'fan_120');
 
-    // Outer frame with circular bore
+    // Outer frame with rounded corners, central circular bore, and 4 mounting holes
     var shape = new THREE.Shape();
-    shape.moveTo(-w / 2, -d / 2);
-    shape.lineTo(w / 2, -d / 2);
-    shape.lineTo(w / 2, d / 2);
-    shape.lineTo(-w / 2, d / 2);
-    shape.closePath();
+    var rCorner = dia * 0.06;
+    shape.moveTo(-w / 2 + rCorner, -d / 2);
+    shape.lineTo( w / 2 - rCorner, -d / 2);
+    shape.quadraticCurveTo(w / 2, -d / 2, w / 2, -d / 2 + rCorner);
+    shape.lineTo( w / 2,  d / 2 - rCorner);
+    shape.quadraticCurveTo(w / 2,  d / 2, w / 2 - rCorner,  d / 2);
+    shape.lineTo(-w / 2 + rCorner,  d / 2);
+    shape.quadraticCurveTo(-w / 2,  d / 2, -w / 2,  d / 2 - rCorner);
+    shape.lineTo(-w / 2, -d / 2 + rCorner);
+    shape.quadraticCurveTo(-w / 2, -d / 2, -w / 2 + rCorner, -d / 2);
 
     var hole = new THREE.Path();
     hole.absarc(0, 0, rOuter, 0, Math.PI * 2, true);
     shape.holes.push(hole);
 
+    var mhOff = dia * 0.435;
+    var mhR = Math.max(0.18, dia * 0.018);
+    [[-mhOff, -mhOff], [mhOff, -mhOff], [-mhOff, mhOff], [mhOff, mhOff]].forEach(function (mp) {
+      var mh = new THREE.Path();
+      mh.absarc(mp[0], mp[1], mhR, 0, Math.PI * 2, true);
+      shape.holes.push(mh);
+    });
+
     var frameGeo = new THREE.ExtrudeGeometry(shape, { depth: h, bevelEnabled: false, curveSegments: 24 });
     frameGeo.translate(0, 0, -h / 2);
     frameGeo.rotateX(-Math.PI / 2);
-    var frameMat = makeStandardMat('#272c34', { roughness: 0.55, metalness: 0.15 }, clippingPlanes);
+    var frameMat = makeStandardMat(isP12 ? '#1C1F24' : '#252930', { roughness: 0.56, metalness: 0.14 }, clippingPlanes);
     var frame = new THREE.Mesh(frameGeo, frameMat);
     frame.castShadow = true;
     frame.receiveShadow = true;
     group.add(frame);
-    addEdges(group, frameGeo, '#495466', 0.6, 25, clippingPlanes);
+    addEdges(group, frameGeo, '#3f4650', 0.42, 28, clippingPlanes);
 
-    // Hub
-    var hub = cylMesh(rHub, rHub, h * 0.72, 16, item.color || '#2b7bd6', { roughness: 0.4, metalness: 0.25 }, clippingPlanes);
+    // 4 rear radial stator struts
+    for (var si = 0; si < 2; si++) {
+      var strut = boxMesh(rOuter * 1.98, Math.max(0.12, h * 0.14), dia * 0.025, '#181b20', { roughness: 0.6 }, clippingPlanes);
+      strut.position.y = -h * 0.36;
+      strut.rotation.y = si * Math.PI / 2;
+      group.add(strut);
+    }
+
+    // Hub + ARCTIC cap for P12 Pro
+    var hub = cylMesh(rHub, rHub, h * 0.72, 24, '#181c22', { roughness: 0.42, metalness: 0.22 }, clippingPlanes);
     group.add(hub);
+    if (isP12) {
+      var cap = new THREE.Mesh(
+        new THREE.CircleGeometry(rHub * 0.94, 24),
+        makeStandardMat('#ffffff', { map: getFanHubTexture(), roughness: 0.38 }, clippingPlanes)
+      );
+      cap.rotation.x = -Math.PI / 2;
+      cap.position.y = h * 0.365;
+      group.add(cap);
+    }
 
-    // 7 tilted blades
-    var bladeCount = 7;
-    var bladeLen = (rOuter - rHub) * 0.94;
-    var bladeW = dia * 0.18;
+    // Blades (5 swept blades + outer pressure ring for P12 Pro; 7 for 80mm axial)
+    var bladeCount = isP12 ? 5 : 7;
+    var bladeLen = (rOuter - rHub) * 0.92;
+    var bladeW = dia * (isP12 ? 0.22 : 0.16);
+    var bladeMat = makeStandardMat(isP12 ? '#2b3038' : '#323842', { roughness: 0.42, metalness: 0.18 }, clippingPlanes);
     for (var i = 0; i < bladeCount; i++) {
       var ang = (i / bladeCount) * Math.PI * 2;
       var pivot = new THREE.Group();
       pivot.rotation.y = ang;
-      var bGeo = new THREE.BoxGeometry(bladeLen, Math.max(0.12, h * 0.12), bladeW);
-      var bMat = makeStandardMat(item.color || '#2b7bd6', { roughness: 0.35, metalness: 0.2 }, clippingPlanes);
-      var bMesh = new THREE.Mesh(bGeo, bMat);
+      var bGeo = new THREE.BoxGeometry(bladeLen, Math.max(0.12, h * 0.10), bladeW);
+      var bMesh = new THREE.Mesh(bGeo, bladeMat);
       bMesh.position.set(rHub + bladeLen * 0.46, 0, 0);
-      bMesh.rotation.x = 0.52;
+      bMesh.rotation.x = 0.56;
       pivot.add(bMesh);
       group.add(pivot);
     }
+    if (isP12) {
+      var ring = new THREE.Mesh(
+        new THREE.TorusGeometry(rOuter * 0.91, Math.max(0.08, dia * 0.012), 8, 32),
+        makeStandardMat('#2d333b', { roughness: 0.48, metalness: 0.16 }, clippingPlanes)
+      );
+      ring.rotation.x = Math.PI / 2;
+      ring.position.y = h * 0.04;
+      group.add(ring);
+    }
+
+    // Side cable stub
+    var cable = boxMesh(dia * 0.08, Math.max(0.16, h * 0.18), dia * 0.08, '#181c22', { roughness: 0.7 }, clippingPlanes);
+    cable.position.set(0, -h * 0.15, d / 2 + dia * 0.04);
+    group.add(cable);
 
     // Small cyan airflow arrow cone pointing downward (-Y)
     var arrow = new THREE.Mesh(
@@ -290,6 +352,77 @@
     group.add(arrow);
 
     // Invisible solid hitbox spanning the exact fan body so clicking anywhere on the fan selects/drags it
+    var hitMesh = new THREE.Mesh(
+      new THREE.BoxGeometry(w, h, d),
+      new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, colorWrite: false })
+    );
+    hitMesh.castShadow = false;
+    hitMesh.receiveShadow = false;
+    hitMesh.userData.isHitbox = true;
+    group.add(hitMesh);
+  }
+
+  function buildBlowerFan80(item, group, clippingPlanes) {
+    // 80 × 80 × 20 mm snail-scroll centrifugal blower fan
+    var w = Math.max(2, Number(item.sx) || 8.0);
+    var h = Math.max(0.6, Number(item.sy) || 2.0);
+    var d = Math.max(2, Number(item.sz) || 8.0);
+    var W = 8.0, H = 2.0, D = 8.0;
+    var root = new THREE.Group();
+    root.scale.set(w / W, h / H, d / D);
+    group.add(root);
+
+    var shape = new THREE.Shape();
+    shape.absarc(-0.3, 0, 3.4, Math.PI * 0.5, Math.PI * 2.0, false);
+    shape.lineTo(3.1, -3.4);
+    shape.lineTo(3.9, -3.4);
+    shape.lineTo(3.9, -0.4);
+    shape.lineTo(3.1, -0.4);
+    shape.quadraticCurveTo(2.9, 3.4, -0.3, 3.4);
+
+    var bore = new THREE.Path();
+    bore.absarc(-0.3, 0, 2.35, 0, Math.PI * 2, true);
+    shape.holes.push(bore);
+
+    var scrollGeo = new THREE.ExtrudeGeometry(shape, { depth: H, bevelEnabled: false, curveSegments: 24 });
+    scrollGeo.translate(0, 0, -H / 2);
+    scrollGeo.rotateX(-Math.PI / 2);
+    var body = new THREE.Mesh(scrollGeo, makeStandardMat('#1E2228', { roughness: 0.56, metalness: 0.14 }, clippingPlanes));
+    body.castShadow = true;
+    body.receiveShadow = true;
+    root.add(body);
+
+    var outlet = boxMesh(0.3, H * 0.72, 2.4, '#0c0e12', { roughness: 0.9 }, clippingPlanes);
+    outlet.position.set(3.85, 0, 1.9);
+    root.add(outlet);
+
+    var back = cylMesh(2.55, 2.55, 0.22, 24, '#14171c', { roughness: 0.65 }, clippingPlanes);
+    back.position.set(-0.3, -H * 0.39, 0);
+    root.add(back);
+
+    var hub = cylMesh(1.0, 1.0, H * 0.68, 18, '#232830', { roughness: 0.45 }, clippingPlanes);
+    hub.position.set(-0.3, -0.05, 0);
+    root.add(hub);
+    for (var i = 0; i < 14; i++) {
+      var a = (i / 14) * Math.PI * 2;
+      var bl = boxMesh(0.85, H * 0.56, 0.12, '#475569', { roughness: 0.42 }, clippingPlanes);
+      bl.position.set(-0.3 + Math.cos(a) * 1.75, -0.05, Math.sin(a) * 1.75);
+      bl.rotation.y = -a + 0.45;
+      root.add(bl);
+    }
+
+    [[-3.2, -2.5], [2.4, -2.6], [-2.5, 2.8]].forEach(function (ep) {
+      var ear = cylMesh(0.55, 0.55, 0.38, 12, '#252a32', { roughness: 0.6 }, clippingPlanes);
+      ear.position.set(ep[0], -H * 0.30, ep[1]);
+      root.add(ear);
+    });
+    var wRed = boxMesh(0.14, 0.14, 1.4, '#e03131', { roughness: 0.5 }, clippingPlanes);
+    wRed.position.set(-0.5, -H * 0.25, 3.8);
+    root.add(wRed);
+    var wBlk = boxMesh(0.14, 0.14, 1.4, '#1b1f24', { roughness: 0.5 }, clippingPlanes);
+    wBlk.position.set(-0.1, -H * 0.25, 3.8);
+    root.add(wBlk);
+
     var hitMesh = new THREE.Mesh(
       new THREE.BoxGeometry(w, h, d),
       new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, colorWrite: false })
@@ -730,52 +863,137 @@
     group.add(pleatMesh);
   }
 
+  var _tecLabelTex = null;
+  function getTecLabelTexture() {
+    if (_tecLabelTex) return _tecLabelTex;
+    var cv = document.createElement('canvas'); cv.width = 256; cv.height = 256;
+    var ctx = cv.getContext('2d');
+    ctx.fillStyle = '#F2F4F7'; ctx.fillRect(0, 0, 256, 256);
+    ctx.fillStyle = '#1e293b'; ctx.font = 'bold 34px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('TEC1-12706', 128, 114);
+    ctx.fillStyle = '#dc2626'; ctx.font = 'bold 20px sans-serif';
+    ctx.fillText('12V · MAX 6A', 128, 156);
+    _tecLabelTex = makeSharedCanvasTex(cv);
+    return _tecLabelTex;
+  }
+
   function buildPeltierKit(item, group, clippingPlanes) {
-    var w = item.sx, h = item.sy, d = item.sz;
-    // Cold side block (blue aluminum)
-    var cold = boxMesh(w * 0.55, h * 0.5, d * 0.24, '#4dabf7', { metalness: 0.45, roughness: 0.35 }, clippingPlanes);
-    cold.position.z = d * 0.28;
-    group.add(cold);
-    // White ceramic TEC wafer
-    var tec = boxMesh(w * 0.45, h * 0.5, 0.45, '#f8f9fa', { roughness: 0.5 }, clippingPlanes);
-    tec.position.z = d * 0.1;
-    group.add(tec);
-    // Hot side heatsink base
-    var base = boxMesh(w * 0.95, h * 0.9, d * 0.12, '#adb5bd', { metalness: 0.6, roughness: 0.3 }, clippingPlanes);
-    base.position.z = -d * 0.02;
+    var w = Math.max(3, Number(item.sx) || 10);
+    var h = Math.max(2, Number(item.sy) || 8);
+    var d = Math.max(3, Number(item.sz) || 10);
+    var coldBase = boxMesh(w * 0.56, h * 0.54, d * 0.10, '#cbd5e1', { metalness: 0.72, roughness: 0.28 }, clippingPlanes);
+    coldBase.position.z = d * 0.20;
+    group.add(coldBase);
+    for (var cf = 0; cf < 6; cf++) {
+      var cfin = boxMesh(w * 0.045, h * 0.52, d * 0.20, '#d8e0e8', { metalness: 0.72, roughness: 0.26 }, clippingPlanes);
+      cfin.position.set(-w * 0.23 + (cf / 5) * w * 0.46, 0, d * 0.34);
+      group.add(cfin);
+    }
+    var tecCore = boxMesh(w * 0.44, h * 0.48, d * 0.045, '#1e293b', { roughness: 0.65 }, clippingPlanes);
+    tecCore.position.z = d * 0.11;
+    group.add(tecCore);
+    var tecCold = boxMesh(w * 0.46, h * 0.50, 0.10, '#F2F4F7', { roughness: 0.42 }, clippingPlanes);
+    tecCold.position.z = d * 0.14;
+    group.add(tecCold);
+    var tecHot = new THREE.Mesh(
+      new THREE.BoxGeometry(w * 0.46, h * 0.50, 0.10),
+      makeStandardMat('#ffffff', { map: getTecLabelTexture(), roughness: 0.42 }, clippingPlanes)
+    );
+    tecHot.position.z = d * 0.08;
+    group.add(tecHot);
+    var leadR = boxMesh(w * 0.22, 0.22, 0.22, '#e03131', { roughness: 0.5 }, clippingPlanes);
+    leadR.position.set(w * 0.30, -h * 0.12, d * 0.11);
+    group.add(leadR);
+    var leadB = boxMesh(w * 0.22, 0.22, 0.22, '#1b1f24', { roughness: 0.5 }, clippingPlanes);
+    leadB.position.set(w * 0.30, -h * 0.22, d * 0.11);
+    group.add(leadB);
+    var base = boxMesh(w * 0.96, h * 0.92, d * 0.10, '#adb5bd', { metalness: 0.72, roughness: 0.28 }, clippingPlanes);
+    base.position.z = -d * 0.01;
     group.add(base);
-    // Heatsink fins
-    var finCount = 8;
+    var finCount = 11;
     for (var i = 0; i < finCount; i++) {
-      var fin = boxMesh(w * 0.055, h * 0.88, d * 0.36, '#ced4da', { metalness: 0.6, roughness: 0.3 }, clippingPlanes);
-      fin.position.set(-w * 0.42 + (i / (finCount - 1)) * w * 0.84, 0, -d * 0.26);
+      var fin = boxMesh(w * 0.036, h * 0.90, d * 0.34, '#ced4da', { metalness: 0.72, roughness: 0.28 }, clippingPlanes);
+      fin.position.set(-w * 0.44 + (i / (finCount - 1)) * w * 0.88, 0, -d * 0.23);
       group.add(fin);
     }
-    // Hot-side fan shroud
-    var fan = boxMesh(w * 0.78, h * 0.78, d * 0.16, '#2b3038', { roughness: 0.6 }, clippingPlanes);
-    fan.position.z = -d * 0.44;
-    group.add(fan);
-    var hub = cylMesh(h * 0.18, h * 0.18, d * 0.18, 12, '#f08c00', {}, clippingPlanes);
+    var fanFrame = boxMesh(w * 0.80, h * 0.80, d * 0.16, '#1c1f24', { roughness: 0.56 }, clippingPlanes);
+    fanFrame.position.z = -d * 0.44;
+    group.add(fanFrame);
+    var hub = cylMesh(h * 0.16, h * 0.16, d * 0.18, 16, '#2b303a', { roughness: 0.45 }, clippingPlanes);
     hub.rotation.x = Math.PI / 2;
     hub.position.z = -d * 0.44;
     group.add(hub);
   }
 
+  var _hcMeshTex = null;
+  function getHcTransducerTex() {
+    if (_hcMeshTex) return _hcMeshTex;
+    var S = 192;
+    var cv = document.createElement('canvas'); cv.width = S; cv.height = S;
+    var ctx = cv.getContext('2d');
+    ctx.fillStyle = '#aeb8c4'; ctx.fillRect(0, 0, S, S);
+    for (var y = 8; y < S; y += 11) {
+      for (var x = 8; x < S; x += 11) {
+        ctx.beginPath(); ctx.arc(x, y, 3.0, 0, Math.PI * 2);
+        ctx.fillStyle = '#1e242c'; ctx.fill();
+      }
+    }
+    ctx.beginPath(); ctx.arc(S / 2, S / 2, S * 0.22, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(20,24,30,0.45)'; ctx.fill();
+    _hcMeshTex = makeSharedCanvasTex(cv);
+    return _hcMeshTex;
+  }
+
   function buildHCSR04(item, group, clippingPlanes) {
-    var w = item.sx, h = item.sy, d = item.sz;
-    var pcb = boxMesh(w, h, d * 0.25, '#1971c2', { roughness: 0.45 }, clippingPlanes);
-    pcb.position.z = -d * 0.35;
-    group.add(pcb);
-    var r = Math.min(h * 0.38, w * 0.18);
-    [-w * 0.26, w * 0.26].forEach(function (ox) {
-      var can = cylMesh(r, r, d * 0.75, 18, '#ced4da', { metalness: 0.65, roughness: 0.28 }, clippingPlanes);
+    var w = Math.max(1.5, Number(item.sx) || 4.5);
+    var h = Math.max(0.8, Number(item.sy) || 2.0);
+    var d = Math.max(0.6, Number(item.sz) || 1.5);
+    var W = 4.5, H = 2.0, D = 1.5;
+    var root = new THREE.Group();
+    root.scale.set(w / W, h / H, d / D);
+    group.add(root);
+
+    var pcb = boxMesh(W, H, 0.16, '#143A82', { roughness: 0.42 }, clippingPlanes);
+    pcb.position.z = -0.52;
+    root.add(pcb);
+
+    [[-2.05, -0.80], [2.05, -0.80], [-2.05, 0.80], [2.05, 0.80]].forEach(function (hp) {
+      var hr = cylMesh(0.14, 0.14, 0.18, 12, '#cbd5e1', { metalness: 0.78, roughness: 0.25 }, clippingPlanes);
+      hr.rotation.x = Math.PI / 2;
+      hr.position.set(hp[0], hp[1], -0.52);
+      root.add(hr);
+    });
+
+    var meshMat = makeStandardMat('#ffffff', { map: getHcTransducerTex(), metalness: 0.65, roughness: 0.3 }, clippingPlanes);
+    [-1.28, 1.28].forEach(function (ox) {
+      var can = cylMesh(0.80, 0.80, 1.18, 24, '#d2d9e0', { metalness: 0.82, roughness: 0.24 }, clippingPlanes);
       can.rotation.x = Math.PI / 2;
-      can.position.set(ox, 0, d * 0.12);
-      group.add(can);
-      var inner = cylMesh(r * 0.75, r * 0.75, d * 0.78, 14, '#343a40', { roughness: 0.8 }, clippingPlanes);
-      inner.rotation.x = Math.PI / 2;
-      inner.position.set(ox, 0, d * 0.13);
-      group.add(inner);
+      can.position.set(ox, 0, 0.15);
+      root.add(can);
+      var face = new THREE.Mesh(new THREE.CircleGeometry(0.70, 24), meshMat);
+      face.position.set(ox, 0, 0.745);
+      root.add(face);
+    });
+
+    var xtal = cylMesh(0.20, 0.20, 0.26, 14, '#d8e0e8', { metalness: 0.86, roughness: 0.22 }, clippingPlanes);
+    xtal.scale.set(1.0, 1.0, 2.0);
+    xtal.rotation.x = Math.PI / 2;
+    xtal.position.set(0, 0.48, -0.34);
+    root.add(xtal);
+
+    [-1.1, 0, 1.1].forEach(function (ix) {
+      var ic = boxMesh(0.55, 0.85, 0.14, '#1a1e24', { roughness: 0.55 }, clippingPlanes);
+      ic.position.set(ix, 0, -0.67);
+      root.add(ic);
+    });
+
+    var hBase = boxMesh(1.05, 0.25, 0.25, '#1b1f24', { roughness: 0.55 }, clippingPlanes);
+    hBase.position.set(0, -0.82, -0.65);
+    root.add(hBase);
+    [-0.381, -0.127, 0.127, 0.381].forEach(function (px) {
+      var pin = boxMesh(0.064, 0.65, 0.064, '#d8e0e8', { metalness: 0.88, roughness: 0.2 }, clippingPlanes);
+      pin.position.set(px, -1.10, -0.68);
+      root.add(pin);
     });
   }
 
@@ -1385,18 +1603,313 @@
   }
 
   function buildDHT11(item, group, clippingPlanes) {
-    var w = item.sx, h = item.sy, d = item.sz;
-    var body = boxMesh(w, h * 0.8, d, item.color || '#15aabf', { roughness: 0.4 }, clippingPlanes);
-    body.position.y = h * 0.1;
-    group.add(body);
-    var grille = boxMesh(w * 0.72, h * 0.56, d * 1.06, '#0b7285', { roughness: 0.7 }, clippingPlanes);
-    grille.position.y = h * 0.12;
-    group.add(grille);
-    [-w * 0.26, 0, w * 0.26].forEach(function (ox) {
-      var pin = boxMesh(0.1, h * 0.35, 0.1, '#ced4da', { metalness: 0.7, roughness: 0.3 }, clippingPlanes);
-      pin.position.set(ox, -h * 0.38, 0);
-      group.add(pin);
+    var w = Math.max(1.0, Number(item.sx) || 3.2);
+    var h = Math.max(0.6, Number(item.sy) || 1.4);
+    var d = Math.max(0.4, Number(item.sz) || 0.8);
+    var W = 3.2, H = 1.4, D = 0.8;
+    var root = new THREE.Group();
+    root.scale.set(w / W, h / H, d / D);
+    group.add(root);
+
+    var pcb = boxMesh(W, H, 0.16, '#143A82', { roughness: 0.42 }, clippingPlanes);
+    pcb.position.z = -0.26;
+    root.add(pcb);
+    var ring = cylMesh(0.16, 0.16, 0.18, 14, '#cbd5e1', { metalness: 0.75, roughness: 0.28 }, clippingPlanes);
+    ring.rotation.x = Math.PI / 2;
+    ring.position.set(0.58, 0, -0.26);
+    root.add(ring);
+    var cage = boxMesh(1.55, 1.20, 0.55, '#2FA4E7', { roughness: 0.38 }, clippingPlanes);
+    cage.position.set(-0.68, 0, 0.10);
+    root.add(cage);
+    for (var r = 0; r < 4; r++) {
+      for (var c = 0; c < 4; c++) {
+        var slot = boxMesh(0.24, 0.18, 0.04, '#0d4f7a', { roughness: 0.85 }, clippingPlanes);
+        slot.position.set(-1.14 + c * 0.31, 0.34 - r * 0.23, 0.37);
+        root.add(slot);
+      }
+    }
+    var res = boxMesh(0.26, 0.14, 0.08, '#181c22', { roughness: 0.55 }, clippingPlanes);
+    res.position.set(0.95, 0.34, -0.14);
+    root.add(res);
+    var led = boxMesh(0.22, 0.14, 0.08, '#ef4444', { emissive: '#991b1b', emissiveIntensity: 0.35, roughness: 0.3 }, clippingPlanes);
+    led.position.set(0.95, -0.34, -0.14);
+    root.add(led);
+    var hBase = boxMesh(0.26, 0.78, 0.24, '#1b1f24', { roughness: 0.55 }, clippingPlanes);
+    hBase.position.set(1.42, 0, -0.06);
+    root.add(hBase);
+    [-0.254, 0, 0.254].forEach(function (py) {
+      var pin = boxMesh(0.72, 0.064, 0.064, '#d8e0e8', { metalness: 0.88, roughness: 0.2 }, clippingPlanes);
+      pin.position.set(1.86, py, -0.06);
+      root.add(pin);
     });
+  }
+
+  function buildMosfetHW532(item, group, clippingPlanes) {
+    var w = Math.max(1.5, Number(item.sx) || 3.4);
+    var h = Math.max(0.6, Number(item.sy) || 1.2);
+    var d = Math.max(0.8, Number(item.sz) || 1.7);
+    var W = 3.4, H = 1.2, D = 1.7;
+    var root = new THREE.Group();
+    root.scale.set(w / W, h / H, d / D);
+    group.add(root);
+
+    var yBot = -H / 2, yTop = yBot + 0.16;
+    var pcb = boxMesh(W, 0.16, D, '#143A82', { roughness: 0.42 }, clippingPlanes);
+    pcb.position.y = yBot + 0.08;
+    root.add(pcb);
+
+    [-0.30, 0.48].forEach(function (mx) {
+      var tab = boxMesh(0.54, 0.06, 0.26, '#d8e0e8', { metalness: 0.88, roughness: 0.22 }, clippingPlanes);
+      tab.position.set(mx, yTop + 0.03, -0.44);
+      root.add(tab);
+      var pkg = boxMesh(0.64, 0.24, 0.62, '#181c22', { roughness: 0.48 }, clippingPlanes);
+      pkg.position.set(mx, yTop + 0.12, -0.04);
+      root.add(pkg);
+    });
+    var opto = boxMesh(0.42, 0.22, 0.48, '#1a1e24', { roughness: 0.5 }, clippingPlanes);
+    opto.position.set(-1.02, yTop + 0.11, -0.10);
+    root.add(opto);
+    var ledR = boxMesh(0.18, 0.08, 0.12, '#ef4444', { emissive: '#991b1b', emissiveIntensity: 0.4 }, clippingPlanes);
+    ledR.position.set(-1.12, yTop + 0.04, 0.42);
+    root.add(ledR);
+    var ledG = boxMesh(0.18, 0.08, 0.12, '#22c55e', { emissive: '#15803d', emissiveIntensity: 0.4 }, clippingPlanes);
+    ledG.position.set(-0.82, yTop + 0.04, 0.42);
+    root.add(ledG);
+    var hb = boxMesh(0.24, 0.24, 0.52, '#1b1f24', { roughness: 0.55 }, clippingPlanes);
+    hb.position.set(-1.54, yTop + 0.12, 0);
+    root.add(hb);
+    [-0.127, 0.127].forEach(function (pz) {
+      var pin = boxMesh(0.56, 0.064, 0.064, '#d8e0e8', { metalness: 0.88, roughness: 0.2 }, clippingPlanes);
+      pin.position.set(-1.82, yTop + 0.14, pz);
+      root.add(pin);
+    });
+    [-0.42, 0.42].forEach(function (tz) {
+      var term = boxMesh(0.76, 0.94, 0.78, '#1F82D6', { roughness: 0.42 }, clippingPlanes);
+      term.position.set(1.32, yTop + 0.47, tz);
+      root.add(term);
+      [-0.18, 0.18].forEach(function (sz) {
+        var scr = cylMesh(0.13, 0.13, 0.05, 14, '#d8e0e8', { metalness: 0.88, roughness: 0.2 }, clippingPlanes);
+        scr.position.set(1.32, yTop + 0.95, tz + sz);
+        root.add(scr);
+      });
+    });
+  }
+
+  function buildSHT31(item, group, clippingPlanes) {
+    var w = Math.max(0.8, Number(item.sx) || 1.8);
+    var h = Math.max(0.6, Number(item.sy) || 1.3);
+    var d = Math.max(0.2, Number(item.sz) || 0.4);
+    var W = 1.8, H = 1.3, D = 0.4;
+    var root = new THREE.Group();
+    root.scale.set(w / W, h / H, d / D);
+    group.add(root);
+
+    var pcb = boxMesh(W, H, 0.16, '#5B2C82', { roughness: 0.44 }, clippingPlanes);
+    pcb.position.z = -0.10;
+    root.add(pcb);
+    [-0.64, 0.64].forEach(function (hx) {
+      var hr = cylMesh(0.14, 0.14, 0.18, 12, '#D4AF37', { metalness: 0.78, roughness: 0.26 }, clippingPlanes);
+      hr.rotation.x = Math.PI / 2;
+      hr.position.set(hx, 0.42, -0.10);
+      root.add(hr);
+    });
+    var chip = boxMesh(0.28, 0.28, 0.10, '#1a1e24', { roughness: 0.45 }, clippingPlanes);
+    chip.position.set(0, 0.04, 0.03);
+    root.add(chip);
+    var mem = boxMesh(0.16, 0.16, 0.03, '#f1f5f9', { roughness: 0.85 }, clippingPlanes);
+    mem.position.set(0, 0.04, 0.09);
+    root.add(mem);
+    var hb = boxMesh(1.04, 0.22, 0.20, '#1b1f24', { roughness: 0.55 }, clippingPlanes);
+    hb.position.set(0, -0.52, -0.02);
+    root.add(hb);
+    [-0.381, -0.127, 0.127, 0.381].forEach(function (px) {
+      var pin = boxMesh(0.06, 0.42, 0.06, '#d8e0e8', { metalness: 0.88, roughness: 0.2 }, clippingPlanes);
+      pin.position.set(px, -0.78, -0.02);
+      root.add(pin);
+    });
+  }
+
+  function buildNTC10K(item, group, clippingPlanes) {
+    var w = Math.max(1.2, Number(item.sx) || 3.2);
+    var h = Math.max(0.4, Number(item.sy) || 0.8);
+    var d = Math.max(0.6, Number(item.sz) || 1.4);
+    var W = 3.2, H = 0.8, D = 1.4;
+    var root = new THREE.Group();
+    root.scale.set(w / W, h / H, d / D);
+    group.add(root);
+
+    var yBot = -H / 2, yTop = yBot + 0.16;
+    var pcb = boxMesh(2.65, 0.16, D, '#113C8A', { roughness: 0.42 }, clippingPlanes);
+    pcb.position.set(0.18, yBot + 0.08, 0);
+    root.add(pcb);
+    [-0.14, 0.14].forEach(function (lz) {
+      var ld = boxMesh(0.36, 0.05, 0.05, '#cbd5e1', { metalness: 0.86, roughness: 0.2 }, clippingPlanes);
+      ld.position.set(-1.30, yTop - 0.02, lz);
+      root.add(ld);
+    });
+    var bead = new THREE.Mesh(new THREE.SphereGeometry(0.18, 16, 12), makeStandardMat('#1e3a5f', { roughness: 0.24, metalness: 0.1 }, clippingPlanes));
+    bead.scale.set(1.25, 0.9, 0.95);
+    bead.position.set(-1.54, yTop, 0);
+    root.add(bead);
+    var pot = boxMesh(0.68, 0.46, 0.68, '#1875D1', { roughness: 0.42 }, clippingPlanes);
+    pot.position.set(-0.20, yTop + 0.23, 0);
+    root.add(pot);
+    var dial = cylMesh(0.20, 0.20, 0.05, 14, '#e9ecef', { roughness: 0.5 }, clippingPlanes);
+    dial.position.set(-0.20, yTop + 0.47, 0);
+    root.add(dial);
+    var ic = boxMesh(0.42, 0.14, 0.56, '#1a1e24', { roughness: 0.5 }, clippingPlanes);
+    ic.position.set(0.66, yTop + 0.07, -0.10);
+    root.add(ic);
+    var hb = boxMesh(0.24, 0.24, 1.02, '#1b1f24', { roughness: 0.55 }, clippingPlanes);
+    hb.position.set(1.38, yTop + 0.12, 0);
+    root.add(hb);
+    [-0.381, -0.127, 0.127, 0.381].forEach(function (pz) {
+      var pin = boxMesh(0.58, 0.064, 0.064, '#d8e0e8', { metalness: 0.88, roughness: 0.2 }, clippingPlanes);
+      pin.position.set(1.74, yTop + 0.14, pz);
+      root.add(pin);
+    });
+  }
+
+  var _rc522TopTex = null;
+  function getRc522TopTexture() {
+    if (_rc522TopTex) return _rc522TopTex;
+    var CW = 512, CH = 342;
+    var cv = document.createElement('canvas'); cv.width = CW; cv.height = CH;
+    var ctx = cv.getContext('2d');
+    ctx.fillStyle = '#103B7C'; ctx.fillRect(0, 0, CW, CH);
+    ctx.strokeStyle = '#60a5fa'; ctx.lineWidth = 5;
+    for (var i = 0; i < 4; i++) {
+      var pad = 42 + i * 16;
+      ctx.strokeRect(pad, pad, 232 - i * 32, CH - pad * 2);
+    }
+    ctx.fillStyle = '#ffffff'; ctx.font = 'bold 26px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('RFID-RC522', 158, 152);
+    ctx.fillStyle = '#fef08a'; ctx.fillRect(108, 174, 100, 26);
+    ctx.fillStyle = '#7f1d1d'; ctx.font = 'bold 14px sans-serif';
+    ctx.fillText('3.3V ONLY', 158, 192);
+    _rc522TopTex = makeSharedCanvasTex(cv);
+    return _rc522TopTex;
+  }
+
+  function buildRC522(item, group, clippingPlanes) {
+    var w = Math.max(2, Number(item.sx) || 6.0);
+    var h = Math.max(1.5, Number(item.sy) || 4.0);
+    var d = Math.max(0.25, Number(item.sz) || 0.5);
+    var W = 6.0, H = 4.0, D = 0.5;
+    var root = new THREE.Group();
+    root.scale.set(w / W, h / H, d / D);
+    group.add(root);
+
+    var pcb = new THREE.Mesh(
+      new THREE.BoxGeometry(W, H, 0.16),
+      [
+        makeStandardMat('#0c2a61', { roughness: 0.45 }, clippingPlanes),
+        makeStandardMat('#0c2a61', { roughness: 0.45 }, clippingPlanes),
+        makeStandardMat('#0c2a61', { roughness: 0.45 }, clippingPlanes),
+        makeStandardMat('#0c2a61', { roughness: 0.45 }, clippingPlanes),
+        makeStandardMat('#ffffff', { map: getRc522TopTexture(), roughness: 0.36 }, clippingPlanes),
+        makeStandardMat('#0b2252', { roughness: 0.5 }, clippingPlanes)
+      ]
+    );
+    pcb.position.z = -0.10;
+    root.add(pcb);
+    var ic = boxMesh(0.75, 0.75, 0.10, '#181c22', { roughness: 0.48 }, clippingPlanes);
+    ic.position.set(1.60, 0.10, 0.03);
+    root.add(ic);
+    var xtal = boxMesh(0.95, 0.38, 0.18, '#d8e0e8', { metalness: 0.86, roughness: 0.22 }, clippingPlanes);
+    xtal.position.set(1.60, 1.05, 0.07);
+    root.add(xtal);
+    var led = boxMesh(0.24, 0.14, 0.08, '#ef4444', { emissive: '#991b1b', emissiveIntensity: 0.45 }, clippingPlanes);
+    led.position.set(2.35, -0.75, 0.02);
+    root.add(led);
+    var hb = boxMesh(2.05, 0.24, 0.24, '#1b1f24', { roughness: 0.55 }, clippingPlanes);
+    hb.position.set(0, -1.78, 0.10);
+    root.add(hb);
+    for (var i = 0; i < 8; i++) {
+      var pin = boxMesh(0.064, 0.064, 0.52, '#d8e0e8', { metalness: 0.88, roughness: 0.2 }, clippingPlanes);
+      pin.position.set(-0.889 + i * 0.254, -1.78, 0.28);
+      root.add(pin);
+    }
+  }
+
+  function buildReedSwitch(item, group, clippingPlanes) {
+    var w = Math.max(1.2, Number(item.sx) || 3.2);
+    var h = Math.max(0.4, Number(item.sy) || 0.8);
+    var d = Math.max(0.6, Number(item.sz) || 1.4);
+    var W = 3.2, H = 0.8, D = 1.4;
+    var root = new THREE.Group();
+    root.scale.set(w / W, h / H, d / D);
+    group.add(root);
+
+    var yBot = -H / 2, yTop = yBot + 0.16;
+    var pcb = boxMesh(2.45, 0.16, D, '#113C8A', { roughness: 0.42 }, clippingPlanes);
+    pcb.position.set(0.28, yBot + 0.08, 0);
+    root.add(pcb);
+    var tube = cylMesh(0.16, 0.16, 1.15, 16, '#bae6fd', { transparent: true, opacity: 0.52, roughness: 0.12, metalness: 0.1 }, clippingPlanes);
+    tube.rotation.z = Math.PI / 2;
+    tube.position.set(-1.35, yTop + 0.14, 0);
+    root.add(tube);
+    var blade = boxMesh(1.38, 0.03, 0.07, '#e2e8f0', { metalness: 0.9, roughness: 0.18 }, clippingPlanes);
+    blade.position.set(-1.30, yTop + 0.14, 0);
+    root.add(blade);
+    var pot = boxMesh(0.68, 0.46, 0.68, '#1875D1', { roughness: 0.42 }, clippingPlanes);
+    pot.position.set(-0.12, yTop + 0.23, 0);
+    root.add(pot);
+    var ic = boxMesh(0.42, 0.14, 0.56, '#1a1e24', { roughness: 0.5 }, clippingPlanes);
+    ic.position.set(0.70, yTop + 0.07, -0.08);
+    root.add(ic);
+    var hb = boxMesh(0.24, 0.24, 0.78, '#1b1f24', { roughness: 0.55 }, clippingPlanes);
+    hb.position.set(1.38, yTop + 0.12, 0);
+    root.add(hb);
+    [-0.254, 0, 0.254].forEach(function (pz) {
+      var pin = boxMesh(0.58, 0.064, 0.064, '#d8e0e8', { metalness: 0.88, roughness: 0.2 }, clippingPlanes);
+      pin.position.set(1.74, yTop + 0.14, pz);
+      root.add(pin);
+    });
+  }
+
+  function buildHumidifier(item, group, clippingPlanes) {
+    var w = Math.max(2, Number(item.sx) || 6.2);
+    var h = Math.max(0.6, Number(item.sy) || 1.2);
+    var d = Math.max(1.5, Number(item.sz) || 2.4);
+
+    if (h >= 4) {
+      var box = boxMesh(w, h, d, '#e0f2fe', { transparent: true, opacity: 0.32, roughness: 0.2 }, clippingPlanes);
+      group.add(box);
+      addEdges(group, box.geometry, '#0284c7', 0.45, 25, clippingPlanes);
+    }
+
+    var mGroup = new THREE.Group();
+    if (h >= 4) mGroup.position.y = h * 0.44;
+    group.add(mGroup);
+
+    var pcb = boxMesh(3.5, 0.16, 2.0, '#1A7F4B', { roughness: 0.44 }, clippingPlanes);
+    pcb.position.set(-1.3, 0, 0);
+    mGroup.add(pcb);
+    var ind = cylMesh(0.45, 0.45, 0.36, 18, '#1a1e24', { roughness: 0.5 }, clippingPlanes);
+    ind.position.set(-1.6, 0.26, -0.15);
+    mGroup.add(ind);
+    var ic = boxMesh(0.55, 0.12, 0.48, '#1a1e24', { roughness: 0.5 }, clippingPlanes);
+    ic.position.set(-0.65, 0.14, -0.25);
+    mGroup.add(ic);
+    var usb = boxMesh(0.42, 0.28, 0.72, '#cbd5e1', { metalness: 0.82, roughness: 0.24 }, clippingPlanes);
+    usb.position.set(-3.0, 0.22, 0);
+    mGroup.add(usb);
+    var sock = boxMesh(0.45, 0.34, 0.68, '#f1f5f9', { roughness: 0.5 }, clippingPlanes);
+    sock.position.set(0.22, 0.25, 0);
+    mGroup.add(sock);
+    var sil = cylMesh(1.0, 1.0, 0.18, 28, '#f1f5f9', { roughness: 0.65 }, clippingPlanes);
+    sil.position.set(1.9, 0.01, 0);
+    mGroup.add(sil);
+    var steel = cylMesh(0.78, 0.78, 0.21, 28, '#cbd5e1', { metalness: 0.82, roughness: 0.24 }, clippingPlanes);
+    steel.position.set(1.9, 0.02, 0);
+    mGroup.add(steel);
+    var ceramic = cylMesh(0.58, 0.58, 0.23, 28, '#ffffff', { roughness: 0.45 }, clippingPlanes);
+    ceramic.position.set(1.9, 0.025, 0);
+    mGroup.add(ceramic);
+    var mesh = cylMesh(0.28, 0.28, 0.25, 20, '#64748b', { metalness: 0.7, roughness: 0.35 }, clippingPlanes);
+    mesh.position.set(1.9, 0.03, 0);
+    mGroup.add(mesh);
   }
 
   function buildOV5647(item, group, clippingPlanes) {
@@ -1413,20 +1926,57 @@
     group.add(lens);
   }
 
+  var _sg90Tex = null;
+  function getSg90LabelTex() {
+    if (_sg90Tex) return _sg90Tex;
+    var cv = document.createElement('canvas'); cv.width = 256; cv.height = 128;
+    var ctx = cv.getContext('2d');
+    ctx.fillStyle = '#1C7CD6'; ctx.fillRect(0, 0, 256, 128);
+    ctx.strokeStyle = '#93c5fd'; ctx.lineWidth = 4; ctx.strokeRect(10, 10, 236, 108);
+    ctx.fillStyle = '#ffffff'; ctx.font = 'bold 34px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('TowerPro', 128, 52);
+    ctx.fillStyle = '#e0f2fe'; ctx.font = 'bold 26px sans-serif';
+    ctx.fillText('Micro Servo 9g', 128, 86);
+    ctx.fillStyle = '#fde68a'; ctx.font = 'bold 24px sans-serif';
+    ctx.fillText('SG90', 128, 114);
+    _sg90Tex = makeSharedCanvasTex(cv);
+    return _sg90Tex;
+  }
+
   function buildServo(item, group, clippingPlanes) {
-    var w = item.sx, h = item.sy, d = item.sz;
-    var body = boxMesh(w, h * 0.76, d, item.color || '#1c7ed6', { roughness: 0.45 }, clippingPlanes);
+    var w = item.sx || 2.3, h = item.sy || 2.9, d = item.sz || 1.2;
+    var body = boxMesh(w, h * 0.76, d, '#1C7CD6', { transparent: true, opacity: 0.85, roughness: 0.35 }, clippingPlanes);
     body.position.y = -h * 0.08;
     group.add(body);
-    var ear = boxMesh(w * 1.38, h * 0.1, d, item.color || '#1c7ed6', { roughness: 0.45 }, clippingPlanes);
+    var g1 = cylMesh(d * 0.28, d * 0.28, d * 0.32, 12, '#f8fafc', { roughness: 0.5 }, clippingPlanes);
+    g1.position.set(w * 0.14, h * 0.14, 0);
+    group.add(g1);
+    var g2 = cylMesh(d * 0.20, d * 0.20, d * 0.26, 10, '#e2e8f0', { roughness: 0.5 }, clippingPlanes);
+    g2.position.set(-w * 0.12, h * 0.08, 0);
+    group.add(g2);
+    var lbl = new THREE.Mesh(
+      new THREE.PlaneGeometry(w * 0.86, h * 0.36),
+      makeStandardMat('#ffffff', { map: getSg90LabelTex(), roughness: 0.4 }, clippingPlanes)
+    );
+    lbl.position.set(0, -h * 0.10, d / 2 + 0.01);
+    group.add(lbl);
+    var ear = boxMesh(w * 1.40, h * 0.09, d, '#1864ab', { transparent: true, opacity: 0.88, roughness: 0.4 }, clippingPlanes);
     ear.position.y = h * 0.16;
     group.add(ear);
-    var gear = cylMesh(d * 0.42, d * 0.42, h * 0.2, 16, item.color || '#1864ab', {}, clippingPlanes);
+    var gear = cylMesh(d * 0.44, d * 0.44, h * 0.20, 18, '#1864ab', { roughness: 0.38 }, clippingPlanes);
     gear.position.set(w * 0.22, h * 0.38, 0);
     group.add(gear);
-    var horn = boxMesh(w * 0.72, h * 0.1, d * 0.28, '#f8f9fa', { roughness: 0.5 }, clippingPlanes);
-    horn.position.set(w * 0.45, h * 0.47, 0);
+    var horn = boxMesh(w * 0.74, h * 0.08, d * 0.26, '#f8fafc', { roughness: 0.48 }, clippingPlanes);
+    horn.position.set(w * 0.46, h * 0.47, 0);
     group.add(horn);
+    var scr = cylMesh(d * 0.10, d * 0.10, h * 0.10, 10, '#cbd5e1', { metalness: 0.85, roughness: 0.2 }, clippingPlanes);
+    scr.position.set(w * 0.22, h * 0.49, 0);
+    group.add(scr);
+    [['#f97316', -0.09], ['#dc2626', 0], ['#78350f', 0.09]].forEach(function (wc) {
+      var wr = boxMesh(0.42, 0.09, 0.08, wc[0], { roughness: 0.5 }, clippingPlanes);
+      wr.position.set(-w / 2 - 0.18, -h * 0.32, wc[1]);
+      group.add(wr);
+    });
   }
 
   var _unoTopTex = null;
@@ -7254,8 +7804,22 @@
       zMesh.renderOrder = -1;
       group.add(zMesh);
       addEdges(group, zMesh.geometry, item.color || '#7db7e8', 0.45, 25, clippingPlanes);
-    } else if (item.kind === 'fan_120' || item.kind === 'fan_80' || item.kind === 'fan_80_12v') {
+    } else if (item.kind === 'fan_120' || item.kind === 'fan_80_12v') {
       buildFan(item, group, clippingPlanes);
+    } else if (item.kind === 'fan_80') {
+      buildBlowerFan80(item, group, clippingPlanes);
+    } else if (item.kind === 'mosfet_hw532') {
+      buildMosfetHW532(item, group, clippingPlanes);
+    } else if (item.kind === 'sht31') {
+      buildSHT31(item, group, clippingPlanes);
+    } else if (item.kind === 'ntc10k') {
+      buildNTC10K(item, group, clippingPlanes);
+    } else if (item.kind === 'rc522') {
+      buildRC522(item, group, clippingPlanes);
+    } else if (item.kind === 'reed_sw') {
+      buildReedSwitch(item, group, clippingPlanes);
+    } else if (item.kind === 'humidifier') {
+      buildHumidifier(item, group, clippingPlanes);
     } else if (item.kind === 'aht20_bmp280') {
       buildAHT20BMP280(item, group, clippingPlanes);
     } else if (item.kind === 'leak_copper') {
@@ -7333,7 +7897,7 @@
       var cap = cylMesh(bR * 0.4, bR * 0.4, item.sy * 0.08, 16, '#1c7ed6', {}, clippingPlanes);
       cap.position.y = item.sy * 0.46;
       group.add(cap);
-    } else if (item.kind === 'duct_cyl' || item.kind === 'cable_tube' || item.kind === 'ntc10k') {
+    } else if (item.kind === 'duct_cyl' || item.kind === 'cable_tube') {
       var cR = Math.min(item.sx, item.sz) / 2;
       var cMesh = cylMesh(cR, cR, item.sy, 18, item.color || '#4dabf7', {
         opacity: item.opacity !== undefined ? item.opacity : 1,

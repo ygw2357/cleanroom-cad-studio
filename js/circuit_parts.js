@@ -1386,25 +1386,70 @@
         svg: function () { return rpiSvgCache; }
       };
     })(),
-    mosfet_hw532: {
-      kind: 'mosfet_hw532', name: 'MOSFET HW-532', shortName: 'HW-532', category: 'control', badge: 'AOD4184',
-      w: 132, h: 90,
-      pins: [
-        { id:'PWM',    label:'PWM',   x:14,  y:30, role:'pwm',      voltage:'3.3~5V', protocol:'PWM 입력', side:'left' },
-        { id:'GND_IN', label:'GND',   x:14,  y:60, role:'gnd',      voltage:'0V',     protocol:'신호 GND', side:'left' },
-        { id:'VIN+',   label:'VIN+',  x:118, y:22, role:'power_12v',voltage:'12V',    protocol:'전원 입력+', side:'right' },
-        { id:'VIN-',   label:'VIN-',  x:118, y:40, role:'gnd',      voltage:'0V',     protocol:'전원 입력-', side:'right' },
-        { id:'VOUT+',  label:'OUT+',  x:118, y:58, role:'load_out', voltage:'12V',    protocol:'부하 출력+', side:'right' },
-        { id:'VOUT-',  label:'OUT-',  x:118, y:76, role:'gnd',      voltage:'0V',     protocol:'부하 스위칭-', side:'right' }
-      ],
-      svg: function () {
-        return '<rect x="12" y="8" width="108" height="74" rx="6" fill="#2d3440" stroke="#181d24" stroke-width="2"/>' +
-          '<rect x="52" y="20" width="28" height="32" rx="2" fill="#111" stroke="#5c6675"/>' +
-          '<rect x="104" y="14" width="18" height="62" rx="2" fill="#2b8a3e" stroke="#1b5e28"/>' +
-          '<text x="66" y="69" text-anchor="middle" font-size="8" font-weight="700" fill="#ffd43b">HW-532</text>' +
-          '<text x="66" y="79" text-anchor="middle" font-size="6.5" fill="#cbd5e1">MOSFET</text>';
+    mosfet_hw532: (function () {
+      var pins = [
+        { id:'PWM',    label:'PWM (TRIG)', x:14,  y:29, role:'pwm',       voltage:'3.3~5V', side:'left',  pinStyle:'male_pin', protocol:'아두이노 디지털/PWM 핀 연결 (3.3V~20V 입력, 최대 20kHz PWM)' },
+        { id:'GND_IN', label:'GND_IN',     x:14,  y:49, role:'gnd',       voltage:'0V',     side:'left',  pinStyle:'male_pin', protocol:'아두이노 신호 공통 GND' },
+        { id:'VIN+',   label:'VIN+',       x:134, y:18, role:'power_12v', voltage:'5~36V',  side:'right', pinStyle:'male_pin', protocol:'DC 5V~36V 외부 전원 입력 (12V 펠티어/팬 구동 시 12V 어댑터 연결)' },
+        { id:'VIN-',   label:'GND',        x:134, y:34, role:'gnd',       voltage:'0V',     side:'right', pinStyle:'male_pin', protocol:'외부 전원 GND' },
+        { id:'VOUT+',  label:'OUT+',       x:134, y:52, role:'load_out',  voltage:'5~36V',  side:'right', pinStyle:'male_pin', protocol:'부하(+) 출력 (VIN+와 내부 직결)' },
+        { id:'VOUT-',  label:'OUT-',       x:134, y:68, role:'gnd',       voltage:'0V',     side:'right', pinStyle:'male_pin', protocol:'부하(-) 스위칭 출력 (Low-side MOSFET 제어, 최대 15A 연속)' }
+      ];
+      function renderScrewTerm(x, y, lblTop, lblBot) {
+        return '<rect x="' + x + '" y="' + y + '" width="22" height="32" rx="1.6" fill="#1F82D6" stroke="#0F4F8A" stroke-width="1"/>' +
+          '<rect x="' + (x + 17) + '" y="' + (y + 3) + '" width="5" height="9.5" rx="0.6" fill="#0d2542" opacity="0.85"/>' +
+          '<rect x="' + (x + 17) + '" y="' + (y + 19.5) + '" width="5" height="9.5" rx="0.6" fill="#0d2542" opacity="0.85"/>' +
+          '<circle cx="' + (x + 9.5) + '" cy="' + (y + 8) + '" r="5.2" fill="#d8e0e8" stroke="#64748b" stroke-width="0.6"/>' +
+          '<path d="M' + (x + 6.3) + ',' + (y + 8) + ' H' + (x + 12.7) + ' M' + (x + 9.5) + ',' + (y + 4.8) + ' V' + (y + 11.2) + '" stroke="#475569" stroke-width="1.05" stroke-linecap="round"/>' +
+          '<circle cx="' + (x + 9.5) + '" cy="' + (y + 24) + '" r="5.2" fill="#d8e0e8" stroke="#64748b" stroke-width="0.6"/>' +
+          '<path d="M' + (x + 6.3) + ',' + (y + 24) + ' H' + (x + 12.7) + ' M' + (x + 9.5) + ',' + (y + 20.8) + ' V' + (y + 27.2) + '" stroke="#475569" stroke-width="1.05" stroke-linecap="round"/>' +
+          '<line x1="' + (x + 0.6) + '" y1="' + (y + 16) + '" x2="' + (x + 21.4) + '" y2="' + (y + 16) + '" stroke="#0F4F8A" stroke-width="0.7"/>' +
+          '<text x="' + (x - 2.5) + '" y="' + (y + 8) + '" text-anchor="end" dominant-baseline="central" font-size="3.9" font-weight="800" fill="#fde68a">' + lblTop + '</text>' +
+          '<text x="' + (x - 2.5) + '" y="' + (y + 24) + '" text-anchor="end" dominant-baseline="central" font-size="3.9" font-weight="800" fill="#f8fafc">' + lblBot + '</text>';
       }
-    },
+      function renderDpak(x, y) {
+        return '<rect x="' + (x + 4) + '" y="' + (y - 5.5) + '" width="15" height="6" rx="0.6" fill="#d8e0e8" stroke="#64748b" stroke-width="0.5"/>' +
+          '<rect x="' + x + '" y="' + y + '" width="23" height="20" rx="1.2" fill="#181c22" stroke="#3c434d" stroke-width="0.65"/>' +
+          '<rect x="' + (x + 2.5) + '" y="' + (y + 20) + '" width="3.5" height="6.5" fill="#d8e0e8"/>' +
+          '<rect x="' + (x + 9.75) + '" y="' + (y + 20) + '" width="3.5" height="4.2" fill="#94a3b8"/>' +
+          '<rect x="' + (x + 17) + '" y="' + (y + 20) + '" width="3.5" height="6.5" fill="#d8e0e8"/>' +
+          '<text x="' + (x + 11.5) + '" y="' + (y + 8.5) + '" text-anchor="middle" font-size="3.2" font-weight="700" fill="#94a3b8">AOD</text>' +
+          '<text x="' + (x + 11.5) + '" y="' + (y + 13.5) + '" text-anchor="middle" font-size="3.4" font-weight="700" fill="#cbd5e1">4184A</text>';
+      }
+      var svgCache =
+        '<defs><linearGradient id="hw532-pcb" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#174596"/><stop offset="100%" stop-color="#0D2B61"/></linearGradient></defs>' +
+        '<rect x="12" y="6" width="124" height="72" rx="6" fill="url(#hw532-pcb)" stroke="#082452" stroke-width="1.6"/>' +
+        '<g stroke="#1F56B3" stroke-width="1.1" fill="none" opacity="0.6"><path d="M22,29 H44 M22,49 H44 M78,34 H114 M78,52 H114"/></g>' +
+        // 4 corner mounting holes
+        '<circle cx="19" cy="13" r="3.6" fill="#cbd5e1"/><circle cx="19" cy="13" r="2.1" fill="#fff"/>' +
+        '<circle cx="19" cy="71" r="3.6" fill="#cbd5e1"/><circle cx="19" cy="71" r="2.1" fill="#fff"/>' +
+        '<circle cx="109" cy="13" r="3.6" fill="#cbd5e1"/><circle cx="109" cy="13" r="2.1" fill="#fff"/>' +
+        '<circle cx="109" cy="71" r="3.6" fill="#cbd5e1"/><circle cx="109" cy="71" r="2.1" fill="#fff"/>' +
+        // Left 2-pin input male header
+        '<rect x="12" y="21.5" width="8.5" height="34" rx="0.9" fill="#1b1f24" stroke="#0b0d11" stroke-width="0.6"/>' +
+        '<rect x="5" y="27.2" width="9" height="3.6" rx="0.5" fill="#d8e0e8" stroke="#475569" stroke-width="0.35"/>' +
+        '<rect x="5" y="47.2" width="9" height="3.6" rx="0.5" fill="#d8e0e8" stroke="#475569" stroke-width="0.35"/>' +
+        '<text x="23" y="29" dominant-baseline="central" font-size="3.9" font-weight="800" fill="#fde68a">TRIG</text>' +
+        '<text x="23" y="49" dominant-baseline="central" font-size="3.9" font-weight="800" fill="#f8fafc">GND</text>' +
+        // Optocoupler PC817 + LEDs + resistor
+        '<rect x="36" y="28" width="12" height="17" rx="0.8" fill="#181c22" stroke="#495057" stroke-width="0.5"/>' +
+        '<circle cx="38.5" cy="30.5" r="0.9" fill="#94a3b8"/>' +
+        '<text x="42" y="38.5" text-anchor="middle" font-size="2.6" font-weight="700" fill="#cbd5e1">817</text>' +
+        '<rect x="27" y="57" width="8.5" height="4.8" rx="0.6" fill="#f8fafc" stroke="#64748b" stroke-width="0.4"/><rect x="29" y="58" width="4.5" height="2.8" fill="#ef4444"/>' +
+        '<rect x="39" y="57" width="8.5" height="4.8" rx="0.6" fill="#f8fafc" stroke="#64748b" stroke-width="0.4"/><rect x="41" y="58" width="4.5" height="2.8" fill="#22c55e"/>' +
+        '<rect x="29" y="64" width="9" height="4.2" rx="0.4" fill="#181c22" stroke="#94a3b8" stroke-width="0.35"/><text x="33.5" y="67.1" text-anchor="middle" font-size="2.5" font-weight="700" fill="#e2e8f0">102</text>' +
+        // Dual TO-252 AOD4184A MOSFETs
+        renderDpak(53, 27) + renderDpak(80, 27) +
+        '<text x="78" y="66.5" text-anchor="middle" font-size="5.6" font-weight="800" fill="#ffffff">HW-532</text>' +
+        '<text x="78" y="73.2" text-anchor="middle" font-size="3.9" font-weight="700" fill="#bfdbfe">DUAL MOSFET · 15A</text>' +
+        // Right 2 blue screw terminal blocks
+        renderScrewTerm(118, 10, 'VIN+', 'GND') +
+        renderScrewTerm(118, 44, 'OUT+', 'OUT-');
+      return {
+        kind: 'mosfet_hw532', name: 'MOSFET HW-532', shortName: 'HW-532', category: 'control', badge: 'AOD4184 · 15A',
+        w: 148, h: 84, pins: pins, svg: function () { return svgCache; }
+      };
+    })(),
     hc06: (function () {
       var PITCH = 8.636; // 2.54 mm × 3.4 px/mm (matches all refined parts)
       var CY = 36.2;
@@ -2073,49 +2118,132 @@
         svg: function () { return mqSvgCache; }
       };
     })(),
-    dht11: {
-      kind: 'dht11', name: 'DHT11 온습도', shortName: 'DHT11', category: 'sensor', badge: '5V · 1-Wire',
-      w: 92, h: 82,
-      pins: [
-        { id:'VCC',  label:'VCC',  x:26, y:74, role:'power_5v', voltage:'3.3~5V', protocol:'전원', side:'bottom' },
-        { id:'DATA', label:'DATA', x:46, y:74, role:'digital',  voltage:'5V',     protocol:'1-Wire 데이터', side:'bottom' },
-        { id:'GND',  label:'GND',  x:66, y:74, role:'gnd',      voltage:'0V',     protocol:'접지', side:'bottom' }
-      ],
-      svg: function () {
-        return '<rect x="16" y="8" width="60" height="62" rx="6" fill="#15aabf" stroke="#0c8599" stroke-width="2"/>' +
-          '<rect x="26" y="16" width="40" height="32" rx="3" fill="#0b7285" opacity="0.55"/>' +
-          '<text x="46" y="62" text-anchor="middle" font-size="8.5" font-weight="700" fill="#fff">DHT11</text>';
+    dht11: (function () {
+      var pins = [
+        { id:'VCC',  label:'VCC (+)',    x:134, y:25, role:'power_5v', voltage:'3.3~5V', side:'right', pinStyle:'male_pin', protocol:'DC 3.3V~5V 전원 입력' },
+        { id:'DATA', label:'DATA (OUT)', x:134, y:34, role:'digital',  voltage:'5V',     side:'right', pinStyle:'male_pin', protocol:'단선 디지털 통신 (아두이노 디지털 핀 연결, 내장 10kΩ 풀업 저항 포함, 샘플링 주기 ≥ 1~2초)' },
+        { id:'GND',  label:'GND (-)',    x:134, y:43, role:'gnd',      voltage:'0V',     side:'right', pinStyle:'male_pin', protocol:'0V 공통 접지' }
+      ];
+      var gridSvg = '';
+      for (var r = 0; r < 4; r++) {
+        for (var c = 0; c < 4; c++) {
+          gridSvg += '<rect x="' + (18 + c * 10.5) + '" y="' + (15 + r * 9.5) + '" width="8" height="6.8" rx="0.9" fill="#0d4f7a" stroke="#1c78ad" stroke-width="0.5"/>';
+        }
       }
-    },
-    sht31: {
-      kind: 'sht31', name: 'SHT31 정밀 온습도', shortName: 'SHT31', category: 'sensor', badge: 'I2C 0x44',
-      w: 98, h: 74,
-      pins: [
-        { id:'VIN', label:'VIN', x:22, y:66, role:'power_5v', voltage:'3.3~5V', protocol:'전원', side:'bottom' },
-        { id:'GND', label:'GND', x:40, y:66, role:'gnd',      voltage:'0V',     protocol:'접지', side:'bottom' },
-        { id:'SCL', label:'SCL', x:58, y:66, role:'i2c_scl',  voltage:'3.3/5V', protocol:'I2C SCL', side:'bottom' },
-        { id:'SDA', label:'SDA', x:76, y:66, role:'i2c_sda',  voltage:'3.3/5V', protocol:'I2C SDA', side:'bottom' }
-      ],
-      svg: function () {
-        return '<rect x="12" y="8" width="74" height="56" rx="6" fill="#12b886" stroke="#099268" stroke-width="2"/>' +
-          '<rect x="37" y="20" width="24" height="20" rx="2" fill="#f8f9fa" stroke="#495057"/>' +
-          '<text x="49" y="54" text-anchor="middle" font-size="8.5" font-weight="700" fill="#fff">SHT31</text>';
-      }
-    },
-    ntc10k: {
-      kind: 'ntc10k', name: 'NTC 10k 써미스터', shortName: 'NTC 10k', category: 'sensor', badge: 'A0/A1',
-      w: 90, h: 74,
-      pins: [
-        { id:'LEAD_A', label:'A', x:30, y:66, role:'analog', voltage:'0~5V', protocol:'분압 노드(A0/A1)', side:'bottom' },
-        { id:'LEAD_B', label:'B', x:60, y:66, role:'gnd',    voltage:'0V',   protocol:'GND 측', side:'bottom' }
-      ],
-      svg: function () {
-        return '<rect x="34" y="8" width="22" height="34" rx="11" fill="#f59f00" stroke="#e67700" stroke-width="2"/>' +
-          '<line x1="39" y1="42" x2="30" y2="62" stroke="#495057" stroke-width="2.5"/>' +
-          '<line x1="51" y1="42" x2="60" y2="62" stroke="#495057" stroke-width="2.5"/>' +
-          '<text x="45" y="28" text-anchor="middle" font-size="7" font-weight="700" fill="#fff">NTC</text>';
-      }
-    },
+      var svgCache =
+        '<defs><linearGradient id="dht-pcb" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#174596"/><stop offset="100%" stop-color="#0D2B61"/></linearGradient></defs>' +
+        '<rect x="6" y="10" width="108.8" height="47.6" rx="5" fill="url(#dht-pcb)" stroke="#082452" stroke-width="1.6"/>' +
+        // Center M3 mounting hole
+        '<circle cx="76" cy="34" r="6.4" fill="#cbd5e1" stroke="#64748b" stroke-width="0.6"/>' +
+        '<circle cx="76" cy="34" r="4.1" fill="#ffffff"/>' +
+        // Signature sky-blue DHT11 cage (4x4 grid)
+        '<rect x="12" y="9" width="52.7" height="49.6" rx="2.6" fill="#2FA4E7" stroke="#14699C" stroke-width="1.3"/>' +
+        '<rect x="14.5" y="11.5" width="47.7" height="44.6" rx="1.6" fill="#38B2F5" stroke="#1b80ba" stroke-width="0.6"/>' +
+        gridSvg +
+        // 10k pull-up resistor + red SMD power LED
+        '<rect x="87" y="20" width="10.5" height="5.2" rx="0.6" fill="#181c22" stroke="#cbd5e1" stroke-width="0.45"/><text x="92.25" y="23.7" text-anchor="middle" font-size="2.9" font-weight="700" fill="#f8fafc">103</text>' +
+        '<rect x="87" y="42.5" width="9.5" height="5.2" rx="0.6" fill="#f8fafc" stroke="#64748b" stroke-width="0.45"/><rect x="89.2" y="43.6" width="5.1" height="3.0" fill="#ef4444"/>' +
+        '<text x="76" y="17.5" text-anchor="middle" font-size="4.8" font-weight="800" fill="#ffffff">DHT11</text>' +
+        '<text x="76" y="51.5" text-anchor="middle" font-size="3.4" font-weight="700" fill="#bfdbfe">±2°C · 5%RH</text>' +
+        // Right 3-pin labels + 90° male header
+        '<text x="103.5" y="25" text-anchor="end" dominant-baseline="central" font-size="3.8" font-weight="800" fill="#fde68a">+</text>' +
+        '<text x="103.5" y="34" text-anchor="end" dominant-baseline="central" font-size="3.4" font-weight="800" fill="#f8fafc">OUT</text>' +
+        '<text x="103.5" y="43" text-anchor="end" dominant-baseline="central" font-size="4.2" font-weight="800" fill="#cbd5e1">−</text>' +
+        '<rect x="106.5" y="19.5" width="8.5" height="29" rx="0.8" fill="#1b1f24" stroke="#0b0d11" stroke-width="0.6"/>' +
+        '<rect x="115" y="23.2" width="21" height="3.6" rx="0.4" fill="#d8e0e8" stroke="#475569" stroke-width="0.35"/>' +
+        '<rect x="115" y="32.2" width="21" height="3.6" rx="0.4" fill="#d8e0e8" stroke="#475569" stroke-width="0.35"/>' +
+        '<rect x="115" y="41.2" width="21" height="3.6" rx="0.4" fill="#d8e0e8" stroke="#475569" stroke-width="0.35"/>';
+      return {
+        kind: 'dht11', name: 'DHT11 온습도', shortName: 'DHT11', category: 'sensor', badge: '3.3~5V · 1-Wire',
+        w: 144, h: 68, pins: pins, svg: function () { return svgCache; }
+      };
+    })(),
+    sht31: (function () {
+      var pins = [
+        { id:'VIN', label:'VIN (VCC)', x:26, y:72, role:'power_5v', voltage:'2.4~5.5V', side:'bottom', pinStyle:'male_pin', protocol:'DC 2.4V~5.5V 전원 입력 (3.3V·5V 호환)' },
+        { id:'GND', label:'GND',       x:38, y:72, role:'gnd',      voltage:'0V',       side:'bottom', pinStyle:'male_pin', protocol:'0V 공통 접지' },
+        { id:'SCL', label:'SCL',       x:50, y:72, role:'i2c_scl',  voltage:'3.3/5V',   side:'bottom', pinStyle:'male_pin', protocol:'I2C 클럭 (기본 주소 0x44, ADR=HIGH 시 0x45)' },
+        { id:'SDA', label:'SDA',       x:62, y:72, role:'i2c_sda',  voltage:'3.3/5V',   side:'bottom', pinStyle:'male_pin', protocol:'I2C 데이터 (고정밀 ±0.2°C / ±2% RH)' }
+      ];
+      var svgCache =
+        '<defs><linearGradient id="sht31-pcb" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#6B3499"/><stop offset="100%" stop-color="#4A216E"/></linearGradient></defs>' +
+        '<rect x="13" y="8" width="62" height="54" rx="5.5" fill="url(#sht31-pcb)" stroke="#2F1347" stroke-width="1.6"/>' +
+        // 2 M2.5 gold-ring mounting holes
+        '<circle cx="21" cy="16" r="4.2" fill="#D4AF37" stroke="#8a6f24" stroke-width="0.6"/><circle cx="21" cy="16" r="2.4" fill="#fff"/>' +
+        '<circle cx="67" cy="16" r="4.2" fill="#D4AF37" stroke="#8a6f24" stroke-width="0.6"/><circle cx="67" cy="16" r="2.4" fill="#fff"/>' +
+        '<text x="44" y="16.5" text-anchor="middle" dominant-baseline="central" font-size="6.0" font-weight="800" fill="#ffffff">SHT31-D</text>' +
+        // Pull-up resistors + bypass cap
+        '<rect x="20" y="31" width="9" height="4.8" rx="0.5" fill="#181c22" stroke="#cbd5e1" stroke-width="0.4"/><text x="24.5" y="34.4" text-anchor="middle" font-size="2.5" font-weight="700" fill="#f8fafc">103</text>' +
+        '<rect x="59" y="31" width="9" height="4.8" rx="0.5" fill="#181c22" stroke="#cbd5e1" stroke-width="0.4"/><text x="63.5" y="34.4" text-anchor="middle" font-size="2.5" font-weight="700" fill="#f8fafc">103</text>' +
+        '<rect x="22" y="40" width="7" height="4.2" rx="0.4" fill="#c9a27b" stroke="#6b5239" stroke-width="0.35"/>' +
+        // SHT31-D MEMS chip with white PTFE filter membrane window
+        '<rect x="36.5" y="29.5" width="15" height="15" rx="1.2" fill="#1b1f24" stroke="#64748b" stroke-width="0.6"/>' +
+        '<rect x="39.5" y="32.5" width="9" height="9" rx="1.0" fill="#e9ecef" stroke="#94a3b8" stroke-width="0.5"/>' +
+        '<rect x="41.2" y="34.2" width="5.6" height="5.6" rx="0.5" fill="#f8fafc"/>' +
+        // Aux ADR / ALR pad hints
+        '<circle cx="19" cy="52" r="2.0" fill="#d8e0e8"/><text x="19" y="47.5" text-anchor="middle" font-size="2.6" font-weight="700" fill="#e9d5ff">ADR</text>' +
+        '<circle cx="69" cy="52" r="2.0" fill="#d8e0e8"/><text x="69" y="47.5" text-anchor="middle" font-size="2.6" font-weight="700" fill="#e9d5ff">ALR</text>' +
+        // Bottom 4-pin header labels + protruding pins
+        '<text x="26" y="53" text-anchor="middle" font-size="3.1" font-weight="800" fill="#fde68a">VIN</text>' +
+        '<text x="38" y="53" text-anchor="middle" font-size="3.1" font-weight="800" fill="#f8fafc">GND</text>' +
+        '<text x="50" y="53" text-anchor="middle" font-size="3.1" font-weight="800" fill="#f8fafc">SCL</text>' +
+        '<text x="62" y="53" text-anchor="middle" font-size="3.1" font-weight="800" fill="#f8fafc">SDA</text>' +
+        '<rect x="20" y="56.5" width="48" height="6.8" rx="0.8" fill="#1b1f24" stroke="#0b0d11" stroke-width="0.55"/>' +
+        '<rect x="24.2" y="63.3" width="3.6" height="10.5" rx="0.4" fill="#d8e0e8" stroke="#475569" stroke-width="0.35"/>' +
+        '<rect x="36.2" y="63.3" width="3.6" height="10.5" rx="0.4" fill="#d8e0e8" stroke="#475569" stroke-width="0.35"/>' +
+        '<rect x="48.2" y="63.3" width="3.6" height="10.5" rx="0.4" fill="#d8e0e8" stroke="#475569" stroke-width="0.35"/>' +
+        '<rect x="60.2" y="63.3" width="3.6" height="10.5" rx="0.4" fill="#d8e0e8" stroke="#475569" stroke-width="0.35"/>';
+      return {
+        kind: 'sht31', name: 'SHT31 정밀 온습도', shortName: 'SHT31', category: 'sensor', badge: 'I2C 0x44 · ±0.2°C',
+        w: 88, h: 80, pins: pins, svg: function () { return svgCache; }
+      };
+    })(),
+    ntc10k: (function () {
+      var pins = [
+        { id:'VCC', label:'VCC', x:148, y:19.8, role:'power_5v', voltage:'3.3~5V', side:'right', pinStyle:'male_pin', protocol:'DC 3.3V~5V 전원 입력' },
+        { id:'GND', label:'GND', x:148, y:28.6, role:'gnd',      voltage:'0V',     side:'right', pinStyle:'male_pin', aliases:['LEAD_B'], protocol:'0V 공통 접지' },
+        { id:'DO',  label:'DO',  x:148, y:37.4, role:'digital',  voltage:'3.3~5V', side:'right', pinStyle:'male_pin', optional:true, protocol:'임계 온도 초과 시 디지털 출력 (미연결 가능)' },
+        { id:'AO',  label:'AO',  x:148, y:46.2, role:'analog',   voltage:'0~5V',   side:'right', pinStyle:'male_pin', aliases:['LEAD_A'], protocol:'온도 비례 아날로그 전압 출력 → 아두이노 A0~A15 연결, 스테인하트-하트(Steinhart-Hart) 공식 환산' }
+      ];
+      var svgCache =
+        '<defs><linearGradient id="ntc-pcb" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#154496"/><stop offset="100%" stop-color="#0C2A61"/></linearGradient></defs>' +
+        // Left axial leads + glossy teardrop NTC 10k bead
+        '<line x1="16" y1="27" x2="29" y2="29" stroke="#cbd5e1" stroke-width="1.6"/>' +
+        '<line x1="16" y1="39" x2="29" y2="37" stroke="#cbd5e1" stroke-width="1.6"/>' +
+        '<ellipse cx="12.5" cy="33" rx="6.8" ry="8.4" fill="#1e3a5f" stroke="#0f172a" stroke-width="1.0"/>' +
+        '<ellipse cx="10.2" cy="29.6" rx="2.0" ry="2.8" fill="#60a5fa" opacity="0.55"/>' +
+        // Cobalt blue LM393 PCB (32 × 14 mm)
+        '<rect x="27" y="9" width="104" height="48" rx="4.5" fill="url(#ntc-pcb)" stroke="#082452" stroke-width="1.6"/>' +
+        // Center mounting hole
+        '<circle cx="51" cy="33" r="5.6" fill="#cbd5e1" stroke="#64748b" stroke-width="0.55"/>' +
+        '<circle cx="51" cy="33" r="3.4" fill="#ffffff"/>' +
+        // Blue 3362 square trimmer potentiometer
+        '<rect x="61" y="21" width="23" height="24" rx="1.6" fill="#1875D1" stroke="#0E4D8C" stroke-width="1"/>' +
+        '<circle cx="72.5" cy="33" r="7.2" fill="#e9ecef" stroke="#0E4D8C" stroke-width="0.6"/>' +
+        '<path d="M68.2,33 H76.8 M72.5,28.7 V37.3" stroke="#d97706" stroke-width="2.1" stroke-linecap="round"/>' +
+        // 8-pin black LM393 IC
+        '<g fill="#d5dce3"><rect x="92" y="22" width="2.2" height="2.0"/><rect x="92" y="27" width="2.2" height="2.0"/><rect x="92" y="32" width="2.2" height="2.0"/><rect x="92" y="37" width="2.2" height="2.0"/><rect x="106.8" y="22" width="2.2" height="2.0"/><rect x="106.8" y="27" width="2.2" height="2.0"/><rect x="106.8" y="32" width="2.2" height="2.0"/><rect x="106.8" y="37" width="2.2" height="2.0"/></g>' +
+        '<rect x="94" y="19.5" width="13" height="22" rx="0.8" fill="#1a1e24" stroke="#495057" stroke-width="0.55"/>' +
+        '<text x="100.5" y="30.5" text-anchor="middle" dominant-baseline="central" font-size="3.1" font-weight="700" fill="#cbd5e1" transform="rotate(-90 100.5 30.5)">LM393</text>' +
+        // PWR & DO SMD LEDs
+        '<rect x="90" y="46" width="8" height="4.4" rx="0.5" fill="#f8fafc"/><rect x="91.8" y="46.9" width="4.4" height="2.6" fill="#22c55e"/>' +
+        '<rect x="102" y="46" width="8" height="4.4" rx="0.5" fill="#f8fafc"/><rect x="103.8" y="46.9" width="4.4" height="2.6" fill="#ef4444"/>' +
+        '<text x="72.5" y="15.2" text-anchor="middle" font-size="4.2" font-weight="800" fill="#ffffff">NTC 10k</text>' +
+        // Right 4-pin header labels + pins
+        '<text x="121.5" y="19.8" text-anchor="end" dominant-baseline="central" font-size="3.3" font-weight="800" fill="#fde68a">VCC</text>' +
+        '<text x="121.5" y="28.6" text-anchor="end" dominant-baseline="central" font-size="3.3" font-weight="800" fill="#f8fafc">GND</text>' +
+        '<text x="121.5" y="37.4" text-anchor="end" dominant-baseline="central" font-size="3.3" font-weight="800" fill="#f8fafc">DO</text>' +
+        '<text x="121.5" y="46.2" text-anchor="end" dominant-baseline="central" font-size="3.3" font-weight="800" fill="#e0f2fe">AO</text>' +
+        '<rect x="123.5" y="14.5" width="7.8" height="37" rx="0.8" fill="#1b1f24" stroke="#0b0d11" stroke-width="0.55"/>' +
+        '<rect x="131.3" y="18.1" width="18.7" height="3.4" rx="0.4" fill="#d8e0e8" stroke="#475569" stroke-width="0.35"/>' +
+        '<rect x="131.3" y="26.9" width="18.7" height="3.4" rx="0.4" fill="#d8e0e8" stroke="#475569" stroke-width="0.35"/>' +
+        '<rect x="131.3" y="35.7" width="18.7" height="3.4" rx="0.4" fill="#d8e0e8" stroke="#475569" stroke-width="0.35"/>' +
+        '<rect x="131.3" y="44.5" width="18.7" height="3.4" rx="0.4" fill="#d8e0e8" stroke="#475569" stroke-width="0.35"/>';
+      return {
+        kind: 'ntc10k', name: 'NTC 10k 써미스터', shortName: 'NTC 10k', category: 'sensor', badge: '3.3~5V · AO/DO',
+        w: 156, h: 66, pins: pins, svg: function () { return svgCache; }
+      };
+    })(),
     bh1750: (function () {
       // YUROBOT BH1750 4-pin module (24 × 20 mm, 3.4 px/mm) — right pins top → bottom: SCL · SDA · VCC · GND
       var pins = [
@@ -2333,57 +2461,163 @@
         svg: function () { return bhSvgCache; }
       };
     })(),
-    hcsr04: {
-      kind: 'hcsr04', name: 'HC-SR04 초음파', shortName: 'HC-SR04', category: 'sensor', badge: '5V · D34/35',
-      w: 132, h: 78,
-      pins: [
-        { id:'VCC_5V', label:'VCC',  x:36, y:70, role:'power_5v', voltage:'5V', protocol:'전원 입력', side:'bottom' },
-        { id:'TRIG',   label:'TRIG', x:56, y:70, role:'digital',  voltage:'5V', protocol:'트리거 입력', side:'bottom' },
-        { id:'ECHO',   label:'ECHO', x:76, y:70, role:'digital',  voltage:'5V', protocol:'에코 출력', side:'bottom' },
-        { id:'GND',    label:'GND',  x:96, y:70, role:'gnd',      voltage:'0V', protocol:'접지', side:'bottom' }
-      ],
-      svg: function () {
-        return '<rect x="8" y="10" width="116" height="56" rx="6" fill="#1971c2" stroke="#14528d" stroke-width="2"/>' +
-          '<circle cx="38" cy="36" r="18" fill="#ced4da" stroke="#495057" stroke-width="2"/>' +
-          '<circle cx="38" cy="36" r="10" fill="#343a40"/>' +
-          '<circle cx="94" cy="36" r="18" fill="#ced4da" stroke="#495057" stroke-width="2"/>' +
-          '<circle cx="94" cy="36" r="10" fill="#343a40"/>' +
-          '<text x="66" y="61" text-anchor="middle" font-size="6.5" font-weight="700" fill="#e7f5ff">HC-SR04</text>';
+    hcsr04: (function () {
+      var pins = [
+        { id:'VCC_5V', label:'VCC',  x:70,  y:88, role:'power_5v', voltage:'5V', side:'bottom', pinStyle:'male_pin', protocol:'DC 5V 전원 입력 (3.3V에서 오작동 가능)' },
+        { id:'TRIG',   label:'Trig', x:80,  y:88, role:'digital',  voltage:'5V', side:'bottom', pinStyle:'male_pin', protocol:'초음파 발사 트리거 입력 (10µs HIGH 펄스 → 아두이노 디지털 출력 핀)' },
+        { id:'ECHO',   label:'Echo', x:90,  y:88, role:'digital',  voltage:'5V', side:'bottom', pinStyle:'male_pin', protocol:'반사파 수신 출력 (5V 펄스 폭으로 거리 계산: 2~400 cm — 라즈베리파이 3.3V 직결 시 분압 저항 필수)' },
+        { id:'GND',    label:'GND',  x:100, y:88, role:'gnd',      voltage:'0V', side:'bottom', pinStyle:'male_pin', protocol:'0V 공통 접지' }
+      ];
+      function renderTransducer(cx, cy, tag) {
+        return '<circle cx="' + cx + '" cy="' + cy + '" r="27" fill="url(#hc-rim)" stroke="#495057" stroke-width="1.2"/>' +
+          '<circle cx="' + cx + '" cy="' + cy + '" r="23.2" fill="url(#hc-mesh)" stroke="#64748b" stroke-width="0.7"/>' +
+          '<circle cx="' + cx + '" cy="' + cy + '" r="10.5" fill="#181c22" opacity="0.62"/>' +
+          '<circle cx="' + cx + '" cy="' + cy + '" r="5.5" fill="#2d333b" opacity="0.8"/>' +
+          '<text x="' + (tag === 'T' ? cx - 31 : cx + 31) + '" y="' + (cy + 25) + '" text-anchor="middle" font-size="6.0" font-weight="800" fill="#ffffff">' + tag + '</text>';
       }
-    },
-    rc522: {
-      kind: 'rc522', name: 'RC522 RFID 리더', shortName: 'RC522', category: 'sensor', badge: '3.3V 전용',
-      w: 148, h: 96,
-      pins: [
-        { id:'VCC_3V3', label:'3.3V', x:22,  y:88, role:'power_3v3', voltage:'3.3V', protocol:'3.3V 전용 (5V 금지!)', maxV:3.3, side:'bottom' },
-        { id:'RST',     label:'RST',  x:42,  y:88, role:'digital',   voltage:'3.3V', protocol:'SPI 리셋', maxV:3.3, side:'bottom' },
-        { id:'GND',     label:'GND',  x:60,  y:88, role:'gnd',       voltage:'0V',   protocol:'접지', side:'bottom' },
-        { id:'MISO',    label:'MISO', x:78,  y:88, role:'spi',       voltage:'3.3V', protocol:'SPI MISO', maxV:3.3, side:'bottom' },
-        { id:'MOSI',    label:'MOSI', x:96,  y:88, role:'spi',       voltage:'3.3V', protocol:'SPI MOSI', maxV:3.3, side:'bottom' },
-        { id:'SCK',     label:'SCK',  x:114, y:88, role:'spi',       voltage:'3.3V', protocol:'SPI SCLK', maxV:3.3, side:'bottom' },
-        { id:'SDA_SS',  label:'SDA',  x:130, y:88, role:'spi',       voltage:'3.3V', protocol:'SPI SS/CE0', maxV:3.3, side:'bottom' }
-      ],
-      svg: function () {
-        return '<rect x="8" y="6" width="132" height="80" rx="6" fill="#2b8a3e" stroke="#1b5e28" stroke-width="2"/>' +
-          '<rect x="26" y="16" width="96" height="44" rx="8" fill="none" stroke="#ffd43b" stroke-width="2"/>' +
-          '<rect x="34" y="22" width="80" height="32" rx="6" fill="none" stroke="#ffd43b" stroke-width="1.3"/>' +
-          '<text x="74" y="40" text-anchor="middle" font-size="9" font-weight="700" fill="#fff">RC522</text>' +
-          '<text x="74" y="50" text-anchor="middle" font-size="6.5" fill="#d3f9d8">3.3V 전용 SPI</text>';
+      var svgCache =
+        '<defs>' +
+          '<linearGradient id="hc-pcb" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#174596"/><stop offset="100%" stop-color="#0D2B61"/></linearGradient>' +
+          '<linearGradient id="hc-rim" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#eef2f6"/><stop offset="50%" stop-color="#aeb8c4"/><stop offset="100%" stop-color="#6c757d"/></linearGradient>' +
+          '<pattern id="hc-mesh" width="4" height="4" patternUnits="userSpaceOnUse"><rect width="4" height="4" fill="#9aa4b0"/><circle cx="2" cy="2" r="1.2" fill="#2c323a"/></pattern>' +
+        '</defs>' +
+        '<rect x="8.5" y="7" width="153" height="68" rx="4.5" fill="url(#hc-pcb)" stroke="#082452" stroke-width="1.6"/>' +
+        // 4 corner mounting holes
+        '<circle cx="14.5" cy="13" r="3.4" fill="#cbd5e1"/><circle cx="14.5" cy="13" r="1.9" fill="#fff"/>' +
+        '<circle cx="155.5" cy="13" r="3.4" fill="#cbd5e1"/><circle cx="155.5" cy="13" r="1.9" fill="#fff"/>' +
+        '<circle cx="14.5" cy="69" r="3.4" fill="#cbd5e1"/><circle cx="14.5" cy="69" r="1.9" fill="#fff"/>' +
+        '<circle cx="155.5" cy="69" r="3.4" fill="#cbd5e1"/><circle cx="155.5" cy="69" r="1.9" fill="#fff"/>' +
+        // Two symmetric Ø16 mm ultrasonic transducers
+        renderTransducer(46, 41, 'T') +
+        renderTransducer(124, 41, 'R') +
+        // Center oval 4.000 MHz crystal + HC-SR04 silkscreen
+        '<rect x="77" y="13.5" width="16" height="30" rx="8" fill="url(#hc-rim)" stroke="#495057" stroke-width="0.9"/>' +
+        '<text x="85" y="28.5" text-anchor="middle" dominant-baseline="central" font-size="3.4" font-weight="800" fill="#334155" transform="rotate(-90 85 28.5)">4.000MHz</text>' +
+        '<text x="85" y="54.5" text-anchor="middle" font-size="5.6" font-weight="800" fill="#ffffff">HC-SR04</text>' +
+        // Bottom 4-pin header labels + protruding pins
+        '<text x="70" y="64" text-anchor="middle" font-size="3.0" font-weight="800" fill="#fde68a">Vcc</text>' +
+        '<text x="80" y="64" text-anchor="middle" font-size="3.0" font-weight="800" fill="#f8fafc">Trig</text>' +
+        '<text x="90" y="64" text-anchor="middle" font-size="3.0" font-weight="800" fill="#f8fafc">Echo</text>' +
+        '<text x="100" y="64" text-anchor="middle" font-size="3.0" font-weight="800" fill="#cbd5e1">Gnd</text>' +
+        '<rect x="65" y="68" width="40" height="7" rx="0.8" fill="#1b1f24" stroke="#0b0d11" stroke-width="0.55"/>' +
+        '<rect x="68.3" y="75" width="3.4" height="14.5" rx="0.4" fill="#d8e0e8" stroke="#475569" stroke-width="0.35"/>' +
+        '<rect x="78.3" y="75" width="3.4" height="14.5" rx="0.4" fill="#d8e0e8" stroke="#475569" stroke-width="0.35"/>' +
+        '<rect x="88.3" y="75" width="3.4" height="14.5" rx="0.4" fill="#d8e0e8" stroke="#475569" stroke-width="0.35"/>' +
+        '<rect x="98.3" y="75" width="3.4" height="14.5" rx="0.4" fill="#d8e0e8" stroke="#475569" stroke-width="0.35"/>';
+      return {
+        kind: 'hcsr04', name: 'HC-SR04 초음파', shortName: 'HC-SR04', category: 'sensor', badge: '5V · 2~400cm',
+        w: 170, h: 96, pins: pins, svg: function () { return svgCache; }
+      };
+    })(),
+    rc522: (function () {
+      var pins = [
+        { id:'SDA_SS',  label:'SDA (SS)', x:34,  y:140, role:'spi',       voltage:'3.3V', maxV:3.3, side:'bottom', pinStyle:'male_pin', protocol:'SPI Chip Select (Mega D53 / Uno D10) — 3.3V 로직 전용!' },
+        { id:'SCK',     label:'SCK',      x:56,  y:140, role:'spi',       voltage:'3.3V', maxV:3.3, side:'bottom', pinStyle:'male_pin', protocol:'SPI 클럭 (Mega D52 / Uno D13) — 3.3V 로직 전용!' },
+        { id:'MOSI',    label:'MOSI',     x:78,  y:140, role:'spi',       voltage:'3.3V', maxV:3.3, side:'bottom', pinStyle:'male_pin', protocol:'SPI MOSI (Mega D51 / Uno D11) — 3.3V 로직 전용!' },
+        { id:'MISO',    label:'MISO',     x:100, y:140, role:'spi',       voltage:'3.3V', maxV:3.3, side:'bottom', pinStyle:'male_pin', protocol:'SPI MISO (Mega D50 / Uno D12)' },
+        { id:'IRQ',     label:'IRQ',      x:122, y:140, role:'digital',   voltage:'3.3V', maxV:3.3, optional:true, side:'bottom', pinStyle:'male_pin', protocol:'인터럽트 출력 (일반 사용 시 미연결 가능)' },
+        { id:'GND',     label:'GND',      x:144, y:140, role:'gnd',       voltage:'0V',             side:'bottom', pinStyle:'male_pin', protocol:'0V 공통 접지' },
+        { id:'RST',     label:'RST',      x:166, y:140, role:'digital',   voltage:'3.3V', maxV:3.3, side:'bottom', pinStyle:'male_pin', protocol:'하드웨어 리셋 (아두이노 디지털 핀 연결, 3.3V 로직)' },
+        { id:'VCC_3V3', label:'3.3V',     x:188, y:140, role:'power_3v3', voltage:'3.3V', maxV:3.3, side:'bottom', pinStyle:'male_pin', protocol:'반드시 3.3V 전원만 연결! 5V 연결 시 MFRC522 칩 즉시 파손' }
+      ];
+      var pinLbls = pins.map(function (p) {
+        var txt = p.id === 'SDA_SS' ? 'SDA' : (p.id === 'VCC_3V3' ? '3.3V' : p.id);
+        return '<text x="' + p.x + '" y="121.5" text-anchor="middle" font-size="4.4" font-weight="800" fill="' + (p.id === 'VCC_3V3' ? '#fca5a5' : '#f8fafc') + '">' + txt + '</text>' +
+               '<rect x="' + (p.x - 1.9) + '" y="131.5" width="3.8" height="11" rx="0.4" fill="#d8e0e8" stroke="#475569" stroke-width="0.35"/>';
+      }).join('');
+      var qfnPins = '';
+      for (var qi = 0; qi < 8; qi++) {
+        var off = 3.2 + qi * 3.1;
+        qfnPins += '<rect x="' + (153 + off) + '" y="46.5" width="1.6" height="2.6" fill="#d8e0e8"/>' +
+                   '<rect x="' + (153 + off) + '" y="76.9" width="1.6" height="2.6" fill="#d8e0e8"/>' +
+                   '<rect x="150.5" y="' + (48 + off) + '" width="2.6" height="1.6" fill="#d8e0e8"/>' +
+                   '<rect x="181.9" y="' + (48 + off) + '" width="2.6" height="1.6" fill="#d8e0e8"/>';
       }
-    },
-    reed_sw: {
-      kind: 'reed_sw', name: '도어 리드 스위치', shortName: '리드 스위치', category: 'sensor', badge: '접점 · D32',
-      w: 102, h: 66,
-      pins: [
-        { id:'SW_1', label:'SW1', x:30, y:58, role:'digital', voltage:'0~5V', protocol:'접점 신호', side:'bottom' },
-        { id:'SW_2', label:'SW2', x:72, y:58, role:'gnd',     voltage:'0V',   protocol:'접지 측', side:'bottom' }
-      ],
-      svg: function () {
-        return '<rect x="12" y="10" width="78" height="38" rx="6" fill="#495057" stroke="#212529" stroke-width="2"/>' +
-          '<rect x="22" y="24" width="58" height="10" rx="5" fill="#dee2e6"/>' +
-          '<text x="51" y="20" text-anchor="middle" font-size="7" font-weight="700" fill="#f8f9fa">REED SW</text>';
-      }
-    },
+      var svgCache =
+        '<defs><linearGradient id="rc-pcb" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#154496"/><stop offset="100%" stop-color="#0C2A61"/></linearGradient></defs>' +
+        '<rect x="10" y="6" width="204" height="126" rx="7" fill="url(#rc-pcb)" stroke="#082452" stroke-width="1.8"/>' +
+        // 4 corner mounting holes
+        '<circle cx="20" cy="16" r="5" fill="#cbd5e1"/><circle cx="20" cy="16" r="3.1" fill="#fff"/>' +
+        '<circle cx="204" cy="16" r="5" fill="#cbd5e1"/><circle cx="204" cy="16" r="3.1" fill="#fff"/>' +
+        '<circle cx="20" cy="120" r="5" fill="#cbd5e1"/><circle cx="20" cy="120" r="3.1" fill="#fff"/>' +
+        '<circle cx="204" cy="120" r="5" fill="#cbd5e1"/><circle cx="204" cy="120" r="3.1" fill="#fff"/>' +
+        // 4-turn square spiral 13.56 MHz PCB coil antenna (left ~60%)
+        '<g fill="none" stroke="#60a5fa" stroke-width="2.1" opacity="0.85">' +
+          '<rect x="28" y="20" width="102" height="84" rx="7"/>' +
+          '<rect x="34" y="26" width="90" height="72" rx="5.5"/>' +
+          '<rect x="40" y="32" width="78" height="60" rx="4.5"/>' +
+          '<rect x="46" y="38" width="66" height="48" rx="3.5"/>' +
+        '</g>' +
+        // White RF wave icon + RFID-RC522 silkscreen + 3.3V warning
+        '<g fill="none" stroke="#ffffff" stroke-width="2.0" stroke-linecap="round">' +
+          '<path d="M68,61 A15,15 0 0,1 90,61"/>' +
+          '<path d="M72.5,65.5 A9.5,9.5 0 0,1 85.5,65.5"/>' +
+        '</g>' +
+        '<circle cx="79" cy="69" r="2.2" fill="#ffffff"/>' +
+        '<text x="79" y="51" text-anchor="middle" font-size="8.0" font-weight="800" fill="#ffffff">RFID-RC522</text>' +
+        '<rect x="55" y="75" width="48" height="10" rx="2.5" fill="#7f1d1d" stroke="#fca5a5" stroke-width="0.6"/>' +
+        '<text x="79" y="80" text-anchor="middle" dominant-baseline="central" font-size="4.6" font-weight="800" fill="#fef08a">3.3V ONLY</text>' +
+        // Right circuitry: 32-pin QFN MFRC522 + 27.12 MHz crystal + red LED
+        qfnPins +
+        '<rect x="153" y="49" width="29" height="28" rx="1.6" fill="#181c22" stroke="#475569" stroke-width="0.7"/>' +
+        '<text x="167.5" y="61" text-anchor="middle" font-size="4.2" font-weight="700" fill="#cbd5e1">MFRC522</text>' +
+        '<text x="167.5" y="67.5" text-anchor="middle" font-size="3.2" fill="#94a3b8">13.56MHz</text>' +
+        '<rect x="148" y="22" width="38" height="16" rx="8" fill="#d8e0e8" stroke="#64748b" stroke-width="0.9"/>' +
+        '<text x="167" y="30" text-anchor="middle" dominant-baseline="central" font-size="3.8" font-weight="800" fill="#334155">27.12MHz</text>' +
+        '<rect x="190" y="92" width="11" height="6" rx="0.7" fill="#f8fafc"/><rect x="192.5" y="93.3" width="6" height="3.4" fill="#ef4444"/>' +
+        '<text x="195.5" y="89" text-anchor="middle" font-size="3.3" font-weight="700" fill="#fca5a5">PWR</text>' +
+        // Bottom 8-pin header bar
+        '<rect x="27" y="125" width="168" height="7" rx="0.9" fill="#1b1f24" stroke="#0b0d11" stroke-width="0.6"/>' +
+        pinLbls;
+      return {
+        kind: 'rc522', name: 'RC522 RFID 리더', shortName: 'RC522', category: 'sensor', badge: '3.3V 전용 · SPI',
+        w: 224, h: 150, pins: pins, svg: function () { return svgCache; }
+      };
+    })(),
+    reed_sw: (function () {
+      var pins = [
+        { id:'VCC', label:'VCC', x:146, y:22.5, role:'power_5v', voltage:'3.3~5V', side:'right', pinStyle:'male_pin', protocol:'DC 3.3V~5V 전원 입력' },
+        { id:'GND', label:'GND', x:146, y:32.0, role:'gnd',      voltage:'0V',     side:'right', pinStyle:'male_pin', aliases:['SW_2'], protocol:'0V 공통 접지' },
+        { id:'DO',  label:'DO',  x:146, y:41.5, role:'digital',  voltage:'3.3~5V', side:'right', pinStyle:'male_pin', aliases:['SW_1'], protocol:'자석(출입문 닫힘) 감지 시 LOW 출력 → 아두이노 디지털 입력 핀 (클린룸 도어 개폐 인터록용)' }
+      ];
+      var svgCache =
+        '<defs>' +
+          '<linearGradient id="reed-pcb" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#154496"/><stop offset="100%" stop-color="#0C2A61"/></linearGradient>' +
+          '<linearGradient id="reed-glass" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#e0f2fe" stop-opacity="0.92"/><stop offset="50%" stop-color="#bae6fd" stop-opacity="0.45"/><stop offset="100%" stop-color="#7dd3fc" stop-opacity="0.72"/></linearGradient>' +
+        '</defs>' +
+        // Left protruding glass magnetic reed tube + overlapping silver blades
+        '<line x1="25" y1="32" x2="35" y2="32" stroke="#cbd5e1" stroke-width="1.8"/>' +
+        '<rect x="6" y="25" width="22" height="14" rx="7" fill="url(#reed-glass)" stroke="#64748b" stroke-width="0.9"/>' +
+        '<line x1="6" y1="32" x2="19.5" y2="30.8" stroke="#e2e8f0" stroke-width="1.6"/>' +
+        '<line x1="28" y1="32" x2="14.5" y2="33.2" stroke="#94a3b8" stroke-width="1.6"/>' +
+        '<line x1="10" y1="27.5" x2="22" y2="27.5" stroke="#ffffff" stroke-width="0.8" opacity="0.85"/>' +
+        // Cobalt blue PCB (32 × 14 mm)
+        '<rect x="31" y="9" width="99" height="46" rx="4.5" fill="url(#reed-pcb)" stroke="#082452" stroke-width="1.6"/>' +
+        '<circle cx="52" cy="32" r="5.4" fill="#cbd5e1" stroke="#64748b" stroke-width="0.55"/>' +
+        '<circle cx="52" cy="32" r="3.3" fill="#ffffff"/>' +
+        // Blue 103 trimmer pot + 8-pin LM393 IC
+        '<rect x="62" y="20" width="22" height="24" rx="1.6" fill="#1875D1" stroke="#0E4D8C" stroke-width="1"/>' +
+        '<circle cx="73" cy="32" r="6.8" fill="#e9ecef" stroke="#0E4D8C" stroke-width="0.6"/>' +
+        '<path d="M68.8,32 H77.2 M73,27.8 V36.2" stroke="#d97706" stroke-width="2.0" stroke-linecap="round"/>' +
+        '<g fill="#d5dce3"><rect x="91" y="21.5" width="2.2" height="2"/><rect x="91" y="26.5" width="2.2" height="2"/><rect x="91" y="31.5" width="2.2" height="2"/><rect x="91" y="36.5" width="2.2" height="2"/><rect x="105.8" y="21.5" width="2.2" height="2"/><rect x="105.8" y="26.5" width="2.2" height="2"/><rect x="105.8" y="31.5" width="2.2" height="2"/><rect x="105.8" y="36.5" width="2.2" height="2"/></g>' +
+        '<rect x="93" y="19" width="13" height="22" rx="0.8" fill="#1a1e24" stroke="#495057" stroke-width="0.55"/>' +
+        '<text x="99.5" y="30" text-anchor="middle" dominant-baseline="central" font-size="3.1" font-weight="700" fill="#cbd5e1" transform="rotate(-90 99.5 30)">LM393</text>' +
+        '<rect x="90" y="45" width="7.8" height="4.2" rx="0.5" fill="#f8fafc"/><rect x="91.7" y="45.8" width="4.4" height="2.6" fill="#22c55e"/>' +
+        '<rect x="101.5" y="45" width="7.8" height="4.2" rx="0.5" fill="#f8fafc"/><rect x="103.2" y="45.8" width="4.4" height="2.6" fill="#ef4444"/>' +
+        '<text x="73" y="15.0" text-anchor="middle" font-size="4.3" font-weight="800" fill="#ffffff">REED SW</text>' +
+        // Right 3-pin labels + header
+        '<text x="120.5" y="22.5" text-anchor="end" dominant-baseline="central" font-size="3.3" font-weight="800" fill="#fde68a">VCC</text>' +
+        '<text x="120.5" y="32.0" text-anchor="end" dominant-baseline="central" font-size="3.3" font-weight="800" fill="#f8fafc">GND</text>' +
+        '<text x="120.5" y="41.5" text-anchor="end" dominant-baseline="central" font-size="3.3" font-weight="800" fill="#e0f2fe">DO</text>' +
+        '<rect x="122.5" y="17.5" width="7.8" height="29" rx="0.8" fill="#1b1f24" stroke="#0b0d11" stroke-width="0.55"/>' +
+        '<rect x="130.3" y="20.8" width="17.7" height="3.4" rx="0.4" fill="#d8e0e8" stroke="#475569" stroke-width="0.35"/>' +
+        '<rect x="130.3" y="30.3" width="17.7" height="3.4" rx="0.4" fill="#d8e0e8" stroke="#475569" stroke-width="0.35"/>' +
+        '<rect x="130.3" y="39.8" width="17.7" height="3.4" rx="0.4" fill="#d8e0e8" stroke="#475569" stroke-width="0.35"/>';
+      return {
+        kind: 'reed_sw', name: '도어 리드 스위치', shortName: '리드 스위치', category: 'sensor', badge: '3.3~5V · 인터록',
+        w: 154, h: 64, pins: pins, svg: function () { return svgCache; }
+      };
+    })(),
     ov5647: {
       kind: 'ov5647', name: 'OV5647 카메라', shortName: 'OV5647', category: 'sensor', badge: 'Pi CSI',
       w: 96, h: 86,
@@ -2549,91 +2783,197 @@
         svg: function () { return soundSvgCache; }
       };
     })(),
-    fan_120: {
-      kind: 'fan_120', name: 'ARCTIC P12 Pro 팬', shortName: 'P12 Pro 팬', category: 'actuator', badge: '12V PWM',
-      w: 120, h: 112,
-      pins: [
-        { id:'12V',  label:'12V',  x:24, y:104, role:'power_12v', voltage:'12V', protocol:'12V 전원', side:'bottom' },
-        { id:'GND',  label:'GND',  x:48, y:104, role:'gnd',       voltage:'0V',  protocol:'접지', side:'bottom' },
-        { id:'TACH', label:'TACH', x:72, y:104, role:'digital',   voltage:'5V',  protocol:'회전수(풀업)', side:'bottom' },
-        { id:'PWM',  label:'PWM',  x:96, y:104, role:'pwm',       voltage:'5V',  protocol:'25kHz PWM', side:'bottom' }
-      ],
-      svg: function () {
-        var blades = '';
-        for (var i = 0; i < 7; i++) {
-          blades += '<ellipse cx="60" cy="34" rx="5" ry="15" fill="#339af0" transform="rotate(' + (i * 360 / 7) + ' 60 52)"/>';
+    fan_120: (function () {
+      var pins = [
+        { id:'GND',  label:'GND',           x:38, y:122, role:'gnd',       voltage:'0V',  side:'bottom', pinStyle:'male_pin', protocol:'12V 전원 및 신호 공통 GND (반드시 아두이노 GND와 공통 접지)' },
+        { id:'12V',  label:'+12V',          x:58, y:122, role:'power_12v', voltage:'12V', side:'bottom', pinStyle:'male_pin', protocol:'DC 12V 전용 전원 입력 (아두이노 5V 직결 불가 — 외부 12V 어댑터 연결)' },
+        { id:'TACH', label:'TACH (Sense)',  x:78, y:122, role:'digital',   voltage:'5V',  side:'bottom', pinStyle:'male_pin', protocol:'회전수(RPM) 펄스 출력 (오픈 드레인, 아두이노 INPUT_PULLUP 디지털 핀 연결)' },
+        { id:'PWM',  label:'PWM (Control)', x:98, y:122, role:'pwm',       voltage:'5V',  side:'bottom', pinStyle:'male_pin', protocol:'25kHz PWM 속도 제어 입력 (아두이노 PWM 핀 연결, 3.3V~5V 호환)' }
+      ];
+      var blades = '';
+      for (var i = 0; i < 5; i++) {
+        blades += '<path d="M68,54 C74,34 92,26 102,32 C100,44 86,52 74,56 Z" fill="#2d333b" stroke="#0d1117" stroke-width="0.9" transform="rotate(' + (i * 72) + ' 68 54)"/>';
+      }
+      var svgCache =
+        '<rect x="18" y="4" width="100" height="100" rx="10" fill="#1C1F24" stroke="#0b0d11" stroke-width="1.8"/>' +
+        // 4 corner mounting holes (105 mm spacing ratio)
+        '<circle cx="27" cy="13" r="4.6" fill="#0d1117" stroke="#475569" stroke-width="0.8"/><circle cx="27" cy="13" r="2.7" fill="#fff"/>' +
+        '<circle cx="109" cy="13" r="4.6" fill="#0d1117" stroke="#475569" stroke-width="0.8"/><circle cx="109" cy="13" r="2.7" fill="#fff"/>' +
+        '<circle cx="27" cy="95" r="4.6" fill="#0d1117" stroke="#475569" stroke-width="0.8"/><circle cx="27" cy="95" r="2.7" fill="#fff"/>' +
+        '<circle cx="109" cy="95" r="4.6" fill="#0d1117" stroke="#475569" stroke-width="0.8"/><circle cx="109" cy="95" r="2.7" fill="#fff"/>' +
+        // Dark bore + rear 4 radial struts hint
+        '<circle cx="68" cy="54" r="43" fill="#0f1216" stroke="#343a40" stroke-width="1.4"/>' +
+        '<g stroke="#262b33" stroke-width="3.2"><line x1="68" y1="12" x2="68" y2="96"/><line x1="26" y1="54" x2="110" y2="54"/></g>' +
+        // Outer pressure stabilizer ring + 5 swept matte-black blades
+        blades +
+        '<circle cx="68" cy="54" r="39.5" fill="none" stroke="#373e47" stroke-width="2.6"/>' +
+        // Central hub with ARCTIC logo
+        '<circle cx="68" cy="54" r="15.5" fill="#181c22" stroke="#495057" stroke-width="1.1"/>' +
+        '<text x="68" y="52.5" text-anchor="middle" font-size="6.1" font-weight="800" letter-spacing="0.4" fill="#f8fafc">ARCTIC</text>' +
+        '<text x="68" y="59.2" text-anchor="middle" font-size="4.0" font-weight="700" fill="#94a3b8">P12 Pro</text>' +
+        // 4-wire black cable + 4-pin PWM connector
+        '<path d="M38,104 V116 M58,104 V116 M78,104 V116 M98,104 V116" stroke="#1f242c" stroke-width="2.4"/>' +
+        '<rect x="28" y="115" width="80" height="12" rx="1.6" fill="#212529" stroke="#0b0d11" stroke-width="0.9"/>' +
+        '<text x="38" y="111.5" text-anchor="middle" font-size="4.2" font-weight="800" fill="#334155">GND</text>' +
+        '<text x="58" y="111.5" text-anchor="middle" font-size="4.2" font-weight="800" fill="#1971c2">+12V</text>' +
+        '<text x="78" y="111.5" text-anchor="middle" font-size="4.2" font-weight="800" fill="#2f9e44">TACH</text>' +
+        '<text x="98" y="111.5" text-anchor="middle" font-size="4.2" font-weight="800" fill="#e8590c">PWM</text>';
+      return {
+        kind: 'fan_120', name: 'ARCTIC P12 Pro 팬', shortName: 'P12 Pro 팬', category: 'actuator', badge: '12V 4핀 PWM',
+        w: 136, h: 132, pins: pins, svg: function () { return svgCache; }
+      };
+    })(),
+    fan_80: (function () {
+      var pins = [
+        { id:'VCC_5V', label:'VCC (+)', x:41, y:105, role:'power_5v', voltage:'5V', side:'bottom', pinStyle:'male_pin', protocol:'DC 팬 전원(+) — catalog 기준 5V (외부 5V 전원 또는 MOSFET OUT+ 연결)' },
+        { id:'GND',    label:'GND (-)', x:61, y:105, role:'gnd',      voltage:'0V', side:'bottom', pinStyle:'male_pin', protocol:'DC 팬 전원(-) — MOSFET OUT- 또는 공통 GND 연결' },
+        { id:'PWM',    label:'PWM',     x:81, y:105, role:'pwm',      voltage:'5V', optional:true, side:'bottom', pinStyle:'male_pin', protocol:'선택 제어 신호 (2선 5V 블로워 사용 시 미연결 가능)' }
+      ];
+      var blades = '';
+      for (var i = 0; i < 12; i++) {
+        blades += '<path d="M56,30 Q62,36 58,42" stroke="#94a3b8" stroke-width="1.8" fill="none" transform="rotate(' + (i * 30) + ' 56 50)"/>';
+      }
+      var svgCache =
+        // Snail-scroll blower housing (80×80 mm proportion)
+        '<path d="M22,50 A34,34 0 1,1 56,84 L106,84 L106,52 L90,52 A34,34 0 0,0 56,16 A34,34 0 0,0 22,50 Z" fill="#1E2228" stroke="#0b0d11" stroke-width="1.8" stroke-linejoin="round"/>' +
+        // Exhaust duct lip
+        '<rect x="98" y="52" width="12" height="32" rx="1.5" fill="#2b303a" stroke="#0b0d11" stroke-width="1.2"/>' +
+        '<rect x="103" y="55" width="6" height="26" fill="#0f1216"/>' +
+        // 3 mounting ears
+        '<circle cx="23" cy="24" r="6" fill="#252a32" stroke="#0b0d11" stroke-width="1"/><circle cx="23" cy="24" r="2.7" fill="#fff"/>' +
+        '<circle cx="90" cy="24" r="6" fill="#252a32" stroke="#0b0d11" stroke-width="1"/><circle cx="90" cy="24" r="2.7" fill="#fff"/>' +
+        '<circle cx="32" cy="82" r="6" fill="#252a32" stroke="#0b0d11" stroke-width="1"/><circle cx="32" cy="82" r="2.7" fill="#fff"/>' +
+        // Circular intake + multi-blade sirocco impeller
+        '<circle cx="56" cy="50" r="24" fill="#0f1216" stroke="#3c434d" stroke-width="1.4"/>' +
+        blades +
+        '<circle cx="56" cy="50" r="10.5" fill="#181c22" stroke="#495057" stroke-width="0.9"/>' +
+        '<text x="56" y="49" text-anchor="middle" font-size="3.9" font-weight="800" fill="#63e6be">80mm</text>' +
+        '<text x="56" y="54.2" text-anchor="middle" font-size="3.0" font-weight="700" fill="#cbd5e1">5V BLOW</text>' +
+        // 2+1 wire cable down to bottom connector
+        '<path d="M41,84 V99" stroke="#e03131" stroke-width="2.4"/><path d="M61,84 V99" stroke="#1f242c" stroke-width="2.4"/><path d="M81,84 V99" stroke="#e8590c" stroke-width="1.6" stroke-dasharray="3 2"/>' +
+        '<rect x="33" y="98" width="56" height="11" rx="1.6" fill="#212529" stroke="#0b0d11" stroke-width="0.8"/>' +
+        '<text x="41" y="93.5" text-anchor="middle" font-size="4.2" font-weight="800" fill="#e03131">5V+</text>' +
+        '<text x="61" y="93.5" text-anchor="middle" font-size="4.2" font-weight="800" fill="#334155">GND</text>' +
+        '<text x="81" y="93.5" text-anchor="middle" font-size="4.0" font-weight="700" fill="#e8590c">PWM</text>';
+      return {
+        kind: 'fan_80', name: '80mm 5V 블로워 팬', shortName: '80mm 블로워', category: 'actuator', badge: '5V · 블로워',
+        w: 122, h: 114, pins: pins, svg: function () { return svgCache; }
+      };
+    })(),
+    peltier_kit: (function () {
+      var pins = [
+        { id:'TEC+', label:'12V+ (빨강)', x:50, y:95, role:'load_out', voltage:'12V', side:'bottom', pinStyle:'male_pin', protocol:'DC 12V 고전류 입력 (최대 4~6A) — 반드시 별도 12V 10A 어댑터 및 MOSFET(HW-532) OUT+ 경유 연결' },
+        { id:'TEC-', label:'12V- (검정)', x:92, y:95, role:'gnd',      voltage:'0V',  side:'bottom', pinStyle:'male_pin', protocol:'DC 12V 부하(-) — MOSFET(HW-532) OUT- 연결 (방열판 없이 5초 이상 통전 시 과열 파손 주의)' }
+      ];
+      var fins = '';
+      for (var i = 0; i < 11; i++) fins += '<rect x="' + (15 + i * 10.4) + '" y="9" width="5.2" height="58" rx="0.8" fill="#cbd5e1" stroke="#64748b" stroke-width="0.45"/>';
+      var svgCache =
+        '<defs><linearGradient id="tec-al" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#e2e8f0"/><stop offset="100%" stop-color="#94a3b8"/></linearGradient></defs>' +
+        // Aluminum finned heatsink base
+        '<rect x="10" y="6" width="122" height="64" rx="4" fill="url(#tec-al)" stroke="#475569" stroke-width="1.4"/>' +
+        fins +
+        // Semiconductor pellet sandwich shadow edge + white ceramic TEC1-12706 plate
+        '<rect x="33" y="54" width="76" height="8" rx="0.8" fill="#1e293b" stroke="#0f172a" stroke-width="0.6"/>' +
+        '<rect x="33" y="16" width="76" height="40" rx="2.2" fill="#F2F4F7" stroke="#94a3b8" stroke-width="1.2"/>' +
+        '<text x="71" y="33" text-anchor="middle" font-size="8.2" font-weight="800" fill="#1e293b">TEC1-12706</text>' +
+        '<text x="71" y="45" text-anchor="middle" font-size="4.8" font-weight="700" fill="#dc2626">12V · MAX 6A</text>' +
+        '<text x="71" y="67.5" text-anchor="middle" font-size="4.0" font-weight="700" fill="#0f172a">방열판 필수 (무방열 5초 파손)</text>' +
+        // Thick silicone red/black power leads
+        '<path d="M50,62 V89" stroke="#e03131" stroke-width="4.2" stroke-linecap="round"/>' +
+        '<path d="M92,62 V89" stroke="#1f242c" stroke-width="4.2" stroke-linecap="round"/>' +
+        '<text x="50" y="83" text-anchor="middle" font-size="4.6" font-weight="800" fill="#dc2626" dx="-14">12V+</text>' +
+        '<text x="92" y="83" text-anchor="middle" font-size="4.6" font-weight="800" fill="#1e293b" dx="14">12V−</text>' +
+        '<circle cx="50" cy="95" r="4.2" fill="#e03131" stroke="#7f1d1d" stroke-width="0.8"/>' +
+        '<circle cx="92" cy="95" r="4.2" fill="#1f242c" stroke="#475569" stroke-width="0.8"/>';
+      return {
+        kind: 'peltier_kit', name: '펠티어 키트 (TEC1-12706)', shortName: 'TEC1 펠티어', category: 'actuator', badge: '12V 6A',
+        w: 142, h: 104, pins: pins, svg: function () { return svgCache; }
+      };
+    })(),
+    humidifier: (function () {
+      var pins = [
+        { id:'VCC', label:'5V (VCC)', x:32, y:83, role:'power_5v', voltage:'5V', side:'bottom', pinStyle:'male_pin', protocol:'DC 5V 전원 입력 (약 300mA — 아두이노 핀 직결 금지, MOSFET 또는 릴레이로 외부 5V 제어)' },
+        { id:'GND', label:'GND',      x:58, y:83, role:'gnd',      voltage:'0V', side:'bottom', pinStyle:'male_pin', protocol:'0V 공통 접지' }
+      ];
+      var meshDots = '';
+      for (var r = -1; r <= 1; r++) {
+        for (var c = -1; c <= 1; c++) {
+          meshDots += '<circle cx="' + (122 + c * 3.0) + '" cy="' + (42 + r * 3.0) + '" r="0.7" fill="#334155"/>';
         }
-        return '<rect x="14" y="6" width="92" height="92" rx="10" fill="#212529" stroke="#495057" stroke-width="2"/>' +
-          '<circle cx="60" cy="52" r="38" fill="#343a40" stroke="#1c7ed6" stroke-width="1.5"/>' +
-          blades +
-          '<circle cx="60" cy="52" r="11" fill="#1971c2" stroke="#e7f5ff" stroke-width="1"/>';
       }
-    },
-    fan_80: {
-      kind: 'fan_80', name: '80mm 5V 블로워 팬', shortName: '80mm 팬', category: 'actuator', badge: '5V · D6',
-      w: 100, h: 98,
-      pins: [
-        { id:'VCC_5V', label:'VCC', x:28, y:90, role:'power_5v', voltage:'5V', protocol:'전원 (catalog 기준)', side:'bottom' },
-        { id:'GND',    label:'GND', x:50, y:90, role:'gnd',      voltage:'0V', protocol:'접지', side:'bottom' },
-        { id:'PWM',    label:'PWM', x:72, y:90, role:'pwm',      voltage:'5V', protocol:'MOSFET 제어', side:'bottom' }
-      ],
-      svg: function () {
-        var blades = '';
-        for (var i = 0; i < 7; i++) {
-          blades += '<ellipse cx="50" cy="31" rx="4" ry="11" fill="#63e6be" transform="rotate(' + (i * 360 / 7) + ' 50 45)"/>';
-        }
-        return '<rect x="12" y="8" width="76" height="74" rx="10" fill="#2b303a" stroke="#495057" stroke-width="2"/>' +
-          '<circle cx="50" cy="45" r="29" fill="#343a40"/>' + blades +
-          '<circle cx="50" cy="45" r="9" fill="#0ca678"/>';
-      }
-    },
-    peltier_kit: {
-      kind: 'peltier_kit', name: '펠티어 키트 (TEC1-12706)', shortName: 'TEC1 펠티어', category: 'actuator', badge: '12V 6A',
-      w: 118, h: 90,
-      pins: [
-        { id:'TEC+', label:'TEC+', x:38, y:82, role:'load_out', voltage:'12V', protocol:'12V + (퓨즈 경유)', side:'bottom' },
-        { id:'TEC-', label:'TEC-', x:80, y:82, role:'gnd',      voltage:'0V',  protocol:'MOSFET OUT-', side:'bottom' }
-      ],
-      svg: function () {
-        var fins = '';
-        for (var i = 0; i < 7; i++) fins += '<rect x="' + (18 + i * 12) + '" y="14" width="6" height="44" rx="1" fill="#adb5bd"/>';
-        return '<rect x="10" y="8" width="98" height="70" rx="6" fill="#495057" stroke="#212529" stroke-width="2"/>' +
-          fins +
-          '<rect x="30" y="24" width="58" height="24" rx="3" fill="#4dabf7" stroke="#1864ab" stroke-width="1.5"/>' +
-          '<text x="59" y="39" text-anchor="middle" font-size="8" font-weight="700" fill="#fff">TEC1-12706</text>' +
-          '<text x="59" y="71" text-anchor="middle" font-size="7" fill="#ffd43b">12V 6A</text>';
-      }
-    },
-    humidifier: {
-      kind: 'humidifier', name: '가습실 모듈', shortName: '가습 모듈', category: 'actuator', badge: 'HW-532 #3',
-      w: 108, h: 86,
-      pins: [
-        { id:'VCC', label:'VCC', x:36, y:78, role:'power_5v', voltage:'5V', protocol:'전원', side:'bottom' },
-        { id:'GND', label:'GND', x:72, y:78, role:'gnd',      voltage:'0V', protocol:'접지', side:'bottom' }
-      ],
-      svg: function () {
-        return '<rect x="12" y="8" width="84" height="66" rx="8" fill="#1a9e6e" stroke="#0f6b4a" stroke-width="2"/>' +
-          '<circle cx="54" cy="36" r="18" fill="#e9ecef" stroke="#0b7285" stroke-width="2"/>' +
-          '<circle cx="54" cy="36" r="6" fill="#22b8cf"/>' +
-          '<text x="54" y="66" text-anchor="middle" font-size="7.5" font-weight="700" fill="#fff">가습 모듈</text>';
-      }
-    },
-    servo_sg90: {
-      kind: 'servo_sg90', name: 'SG90 서보모터', shortName: 'SG90 서보', category: 'actuator', badge: '5V · PWM',
-      w: 102, h: 84,
-      pins: [
-        { id:'SIG',    label:'SIG', x:28, y:76, role:'pwm',      voltage:'5V', protocol:'50Hz 서보 PWM', side:'bottom' },
-        { id:'VCC_5V', label:'5V',  x:51, y:76, role:'power_5v', voltage:'5V', protocol:'서보 전원', side:'bottom' },
-        { id:'GND',    label:'GND', x:74, y:76, role:'gnd',      voltage:'0V', protocol:'접지', side:'bottom' }
-      ],
-      svg: function () {
-        return '<rect x="10" y="24" width="82" height="14" rx="2" fill="#1864ab"/>' +
-          '<rect x="20" y="10" width="62" height="60" rx="6" fill="#1c7ed6" stroke="#1864ab" stroke-width="2"/>' +
-          '<circle cx="38" cy="30" r="10" fill="#f8f9fa" stroke="#ced4da"/>' +
-          '<rect x="34" y="26" width="38" height="8" rx="4" fill="#f8f9fa" stroke="#ced4da"/>' +
-          '<text x="51" y="60" text-anchor="middle" font-size="8" font-weight="700" fill="#fff">SG90</text>';
-      }
-    },
+      var svgCache =
+        '<defs><linearGradient id="hum-pcb" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#1E8E57"/><stop offset="100%" stop-color="#13613B"/></linearGradient></defs>' +
+        // Left emerald-green mist driver PCB (35×20 mm)
+        '<rect x="8" y="16" width="76" height="48" rx="4.5" fill="url(#hum-pcb)" stroke="#0d4228" stroke-width="1.5"/>' +
+        // USB-C port on left edge
+        '<rect x="4" y="31" width="9" height="18" rx="1.8" fill="#cbd5e1" stroke="#475569" stroke-width="0.9"/>' +
+        // Round black boost inductor coil + 8-pin IC + tactile button
+        '<circle cx="34" cy="36" r="10.5" fill="#181c22" stroke="#475569" stroke-width="0.9"/>' +
+        '<circle cx="34" cy="36" r="6.4" fill="#2c313a" stroke="#64748b" stroke-width="0.5"/>' +
+        '<rect x="49" y="25" width="12" height="16" rx="0.8" fill="#1a1e24" stroke="#495057" stroke-width="0.5"/>' +
+        '<rect x="20" y="50" width="9" height="8" rx="1" fill="#d8e0e8" stroke="#475569" stroke-width="0.5"/><circle cx="24.5" cy="54" r="2.3" fill="#1f2328"/>' +
+        '<text x="46" y="22" text-anchor="middle" font-size="3.9" font-weight="800" fill="#ffffff">5V MIST</text>' +
+        // White 2-pin PH2.0 socket on right edge of PCB
+        '<rect x="68" y="30" width="14" height="20" rx="1" fill="#f1f5f9" stroke="#94a3b8" stroke-width="0.8"/>' +
+        '<rect x="75" y="34" width="5" height="3" fill="#475569"/><rect x="75" y="43" width="5" height="3" fill="#475569"/>' +
+        // 2-wire cable to Ø20 mm piezo mist disc
+        '<path d="M82,36 C90,36 90,38 98,38" fill="none" stroke="#e03131" stroke-width="2.0"/>' +
+        '<path d="M82,44 C90,44 90,46 98,46" fill="none" stroke="#1f242c" stroke-width="2.0"/>' +
+        // Ultrasonic piezo disc (silicone outer ring + stainless + ceramic + micro mesh)
+        '<circle cx="122" cy="42" r="24" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1.6"/>' +
+        '<circle cx="122" cy="42" r="19" fill="#cbd5e1" stroke="#64748b" stroke-width="0.9"/>' +
+        '<circle cx="122" cy="42" r="14" fill="#f8fafc" stroke="#94a3b8" stroke-width="0.7"/>' +
+        '<circle cx="122" cy="42" r="6.8" fill="#94a3b8" stroke="#475569" stroke-width="0.5"/>' +
+        meshDots +
+        '<text x="122" y="75" text-anchor="middle" font-size="4.0" font-weight="700" fill="#334155">Ø20mm 진동자</text>' +
+        // Bottom 5V / GND power pads
+        '<line x1="32" y1="64" x2="32" y2="79" stroke="#e03131" stroke-width="2.6"/>' +
+        '<line x1="58" y1="64" x2="58" y2="79" stroke="#1f242c" stroke-width="2.6"/>' +
+        '<text x="32" y="74" text-anchor="middle" font-size="4.2" font-weight="800" fill="#dc2626" dx="-10">5V</text>' +
+        '<text x="58" y="74" text-anchor="middle" font-size="4.2" font-weight="800" fill="#1e293b" dx="12">GND</text>';
+      return {
+        kind: 'humidifier', name: '초음파 가습 모듈', shortName: '가습 모듈', category: 'actuator', badge: '5V 300mA',
+        w: 152, h: 92, pins: pins, svg: function () { return svgCache; }
+      };
+    })(),
+    servo_sg90: (function () {
+      var pins = [
+        { id:'SIG',    label:'SIG (주황선)',  x:58, y:102, role:'pwm',      voltage:'5V',   side:'bottom', pinStyle:'male_pin', protocol:'50Hz PWM 제어 신호 (0°~180°, 아두이노 PWM 핀 연결)' },
+        { id:'VCC_5V', label:'VCC (빨강선)',  x:72, y:102, role:'power_5v', voltage:'4.8~6V', side:'bottom', pinStyle:'male_pin', protocol:'DC 4.8V~6V 전원 (기동 시 최대 500~700mA — 센서 실드 외부 5V 터미널 사용 권장)' },
+        { id:'GND',    label:'GND (갈색선)',  x:86, y:102, role:'gnd',      voltage:'0V',   side:'bottom', pinStyle:'male_pin', protocol:'0V 공통 접지' }
+      ];
+      var svgCache =
+        '<defs><linearGradient id="sg90-blue" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#3898EC"/><stop offset="100%" stop-color="#1463B0"/></linearGradient></defs>' +
+        // 3-wire ribbon cable (orange-red-brown) exiting right side to female DuPont connector
+        '<path d="M104,58 C118,58 118,86 58,86 V96" fill="none" stroke="#f97316" stroke-width="2.6"/>' +
+        '<path d="M104,61 C122,61 122,89 72,89 V96" fill="none" stroke="#dc2626" stroke-width="2.6"/>' +
+        '<path d="M104,64 C126,64 126,92 86,92 V96" fill="none" stroke="#78350f" stroke-width="2.6"/>' +
+        // Mounting wings (left & right ears with screw holes)
+        '<rect x="10" y="34" width="124" height="12" rx="2.5" fill="#186ec4" stroke="#0d4a85" stroke-width="1.1"/>' +
+        '<circle cx="19" cy="40" r="3.4" fill="#fff" stroke="#0d4a85" stroke-width="0.7"/>' +
+        '<circle cx="125" cy="40" r="3.4" fill="#fff" stroke="#0d4a85" stroke-width="0.7"/>' +
+        // Translucent blue SG90 body with internal white gear silhouette hint
+        '<rect x="28" y="20" width="88" height="54" rx="5" fill="url(#sg90-blue)" stroke="#0d4a85" stroke-width="1.5" fill-opacity="0.90"/>' +
+        '<circle cx="48" cy="37" r="10.5" fill="#e2e8f0" opacity="0.22"/><circle cx="62" cy="40" r="7.5" fill="#e2e8f0" opacity="0.18"/>' +
+        // Side TowerPro label
+        '<rect x="35" y="49" width="74" height="20" rx="2" fill="#ffffff" fill-opacity="0.15" stroke="#bfdbfe" stroke-width="0.5"/>' +
+        '<text x="72" y="56" text-anchor="middle" font-size="4.4" font-weight="800" fill="#ffffff">TowerPro</text>' +
+        '<text x="72" y="63.5" text-anchor="middle" font-size="4.2" font-weight="700" fill="#e0f2fe">Micro Servo 9g SG90</text>' +
+        // Eccentric gear boss + white single-arm horn
+        '<circle cx="51" cy="24" r="14" fill="#1c7ed6" stroke="#0d4a85" stroke-width="1.1"/>' +
+        '<path d="M43,19 A10,10 0 0,0 43,29 L98,27.5 A5,5 0 0,0 98,20.5 Z" fill="#f8fafc" stroke="#94a3b8" stroke-width="1"/>' +
+        '<circle cx="51" cy="24" r="3.2" fill="#cbd5e1" stroke="#475569" stroke-width="0.6"/>' +
+        '<circle cx="72" cy="24" r="1.4" fill="#64748b"/><circle cx="80" cy="24" r="1.4" fill="#64748b"/><circle cx="88" cy="24" r="1.4" fill="#64748b"/><circle cx="96" cy="24" r="1.4" fill="#64748b"/>' +
+        // Bottom 3-pin black female DuPont connector
+        '<rect x="49" y="95" width="46" height="12" rx="1.4" fill="#1b1f24" stroke="#0b0d11" stroke-width="0.9"/>' +
+        '<text x="58" y="81.5" text-anchor="middle" font-size="3.9" font-weight="800" fill="#c2410c">SIG</text>' +
+        '<text x="72" y="81.5" text-anchor="middle" font-size="3.9" font-weight="800" fill="#dc2626">5V</text>' +
+        '<text x="86" y="81.5" text-anchor="middle" font-size="3.9" font-weight="800" fill="#78350f">GND</text>';
+      return {
+        kind: 'servo_sg90', name: 'SG90 서보모터', shortName: 'SG90 서보', category: 'actuator', badge: '4.8~6V · PWM',
+        w: 144, h: 112, pins: pins, svg: function () { return svgCache; }
+      };
+    })(),
     rgb_led: (function () {
       // YUROBOT LED-RGB Common Anode module (24 × 20 mm, 3.4 px/mm) — right pins top → bottom: V · R · G · B
       var pins = [

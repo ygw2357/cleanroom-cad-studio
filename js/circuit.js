@@ -194,7 +194,8 @@
     if (!def) return null;
     var pin = null;
     for (var i = 0; i < def.pins.length; i++) {
-      if (def.pins[i].id === pinId) { pin = def.pins[i]; break; }
+      var dp = def.pins[i];
+      if (dp.id === pinId || (dp.aliases && dp.aliases.indexOf(pinId) !== -1)) { pin = dp; break; }
     }
     if (!pin) return null;
 
