@@ -592,6 +592,144 @@
     group.add(beadMesh);
   }
 
+  function buildHepaPaper16mm(item, group, clippingPlanes) {
+    // DIY pleated HEPA filter paper (default real-world 300 × 1100 × 16 mm, NO hot-melt glue beads, pure accordion V-pleats)
+    var w = Math.max(1.0, Number(item.sx) || 30);
+    var h = Math.max(0.3, Number(item.sy) || 1.6);
+    var d = Math.max(1.0, Number(item.sz) || 110);
+    var op = item.opacity !== undefined ? Number(item.opacity) : 1;
+    var isTrans = op < 0.999;
+
+    // Preserve real ~9.0 mm peak-to-peak pitch dynamically so cutting/resizing never stretches pleats
+    var pleatCount = Math.max(4, Math.min(180, Math.round(d / 0.90)));
+    var hp = d / (2 * pleatCount); // half-pleat step along Z (~0.45 cm at d=110)
+    var dySheet = Math.min(h * 0.24, Math.max(0.08, h * 0.13)); // ~0.64 mm true perpendicular paper wall at h=1.6 cm
+    var segLen = Math.sqrt(hp * hp + (h - dySheet) * (h - dySheet));
+
+    var pos = [];
+    var uvs = [];
+    var col = [];
+
+    function pushVert(x, y, z, u, v, r, g, b) {
+      pos.push(x, y, z);
+      uvs.push(u, v);
+      col.push(r, g, b);
+    }
+
+    function pushTri(a, b, c) {
+      pushVert(a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7]);
+      pushVert(b[0], b[1], b[2], b[3], b[4], b[5], b[6], b[7]);
+      pushVert(c[0], c[1], c[2], c[3], c[4], c[5], c[6], c[7]);
+    }
+
+    var x0 = -w / 2, x1 = w / 2;
+    var u0 = x0 / 7.5, u1 = x1 / 7.5;
+
+    // Deep 16 mm V-valley Ambient Occlusion keeps horizontal accordion stripes crisp on the light-theme canvas
+    var cPeak   = [1.0,  1.0,   1.0];
+    var cValley = [0.75, 0.785, 0.835];
+    var cEdgePk = [0.95, 0.96,  0.975];
+    var cEdgeVl = [0.78, 0.81,  0.86];
+
+    var totalSteps = 2 * pleatCount;
+    for (var k = 0; k < totalSteps; k++) {
+      var z0 = -d / 2 + k * hp;
+      var z1 = z0 + hp;
+      var isEven0 = (k % 2 === 0);
+      var yt0 = isEven0 ? (-h / 2 + dySheet) : ( h / 2);
+      var yb0 = isEven0 ? (-h / 2)           : ( h / 2 - dySheet);
+      var yt1 = isEven0 ? ( h / 2)           : (-h / 2 + dySheet);
+      var yb1 = isEven0 ? ( h / 2 - dySheet) : (-h / 2);
+
+      var v0 = (k * segLen) / 7.5;
+      var v1 = ((k + 1) * segLen) / 7.5;
+      var ct0 = isEven0 ? cValley : cPeak;
+      var ct1 = isEven0 ? cPeak   : cValley;
+      var cb0 = isEven0 ? cPeak   : cValley;
+      var cb1 = isEven0 ? cValley : cPeak;
+      var ce0 = isEven0 ? cEdgeVl : cEdgePk;
+      var ce1 = isEven0 ? cEdgePk : cEdgeVl;
+
+      // Top face (+Y outward normal)
+      pushTri([x0, yt0, z0, u0, v0, ct0[0], ct0[1], ct0[2]],
+              [x0, yt1, z1, u0, v1, ct1[0], ct1[1], ct1[2]],
+              [x1, yt1, z1, u1, v1, ct1[0], ct1[1], ct1[2]]);
+      pushTri([x0, yt0, z0, u0, v0, ct0[0], ct0[1], ct0[2]],
+              [x1, yt1, z1, u1, v1, ct1[0], ct1[1], ct1[2]],
+              [x1, yt0, z0, u1, v0, ct0[0], ct0[1], ct0[2]]);
+
+      // Bottom face (-Y outward normal)
+      pushTri([x0, yb0, z0, u0, v0, cb0[0], cb0[1], cb0[2]],
+              [x1, yb1, z1, u1, v1, cb1[0], cb1[1], cb1[2]],
+              [x0, yb1, z1, u0, v1, cb1[0], cb1[1], cb1[2]]);
+      pushTri([x0, yb0, z0, u0, v0, cb0[0], cb0[1], cb0[2]],
+              [x1, yb0, z0, u1, v0, cb0[0], cb0[1], cb0[2]],
+              [x1, yb1, z1, u1, v1, cb1[0], cb1[1], cb1[2]]);
+
+      // Left cut-edge V-ribbon (-X outward normal — frameless exposed accordion edge)
+      pushTri([x0, yt0, z0, 0, v0, ce0[0], ce0[1], ce0[2]],
+              [x0, yb0, z0, 0.08, v0, ce0[0], ce0[1], ce0[2]],
+              [x0, yb1, z1, 0.08, v1, ce1[0], ce1[1], ce1[2]]);
+      pushTri([x0, yt0, z0, 0, v0, ce0[0], ce0[1], ce0[2]],
+              [x0, yb1, z1, 0.08, v1, ce1[0], ce1[1], ce1[2]],
+              [x0, yt1, z1, 0, v1, ce1[0], ce1[1], ce1[2]]);
+
+      // Right cut-edge V-ribbon (+X outward normal — frameless exposed accordion edge)
+      pushTri([x1, yt0, z0, 0, v0, ce0[0], ce0[1], ce0[2]],
+              [x1, yt1, z1, 0, v1, ce1[0], ce1[1], ce1[2]],
+              [x1, yb1, z1, 0.08, v1, ce1[0], ce1[1], ce1[2]]);
+      pushTri([x1, yt0, z0, 0, v0, ce0[0], ce0[1], ce0[2]],
+              [x1, yb1, z1, 0.08, v1, ce1[0], ce1[1], ce1[2]],
+              [x1, yb0, z0, 0.08, v0, ce0[0], ce0[1], ce0[2]]);
+
+      // Back end-cap (-Z) at k=0 and Front end-cap (+Z) at k=totalSteps-1
+      if (k === 0) {
+        pushTri([x0, yt0, z0, u0, 0, ce0[0], ce0[1], ce0[2]],
+                [x1, yt0, z0, u1, 0, ce0[0], ce0[1], ce0[2]],
+                [x1, yb0, z0, u1, 0.1, ce0[0], ce0[1], ce0[2]]);
+        pushTri([x0, yt0, z0, u0, 0, ce0[0], ce0[1], ce0[2]],
+                [x1, yb0, z0, u1, 0.1, ce0[0], ce0[1], ce0[2]],
+                [x0, yb0, z0, u0, 0.1, ce0[0], ce0[1], ce0[2]]);
+      }
+      if (k === totalSteps - 1) {
+        pushTri([x0, yt1, z1, u0, 0, ce1[0], ce1[1], ce1[2]],
+                [x1, yb1, z1, u1, 0.1, ce1[0], ce1[1], ce1[2]],
+                [x1, yt1, z1, u1, 0, ce1[0], ce1[1], ce1[2]]);
+        pushTri([x0, yt1, z1, u0, 0, ce1[0], ce1[1], ce1[2]],
+                [x0, yb1, z1, u0, 0.1, ce1[0], ce1[1], ce1[2]],
+                [x1, yb1, z1, u1, 0.1, ce1[0], ce1[1], ce1[2]]);
+      }
+    }
+
+    var pleatGeo = new THREE.BufferGeometry();
+    pleatGeo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    pleatGeo.setAttribute('uv',       new THREE.Float32BufferAttribute(uvs, 2));
+    pleatGeo.setAttribute('color',    new THREE.Float32BufferAttribute(col, 3));
+    pleatGeo.computeVertexNormals();
+
+    var tintHex = (item.color && item.color.toLowerCase() !== '#f7f8fa' && item.color.toLowerCase() !== '#eef0f4' && item.color.toLowerCase() !== '#f2f4f7')
+      ? item.color : '#ffffff';
+    var pleatMat = new THREE.MeshStandardMaterial({
+      color: new THREE.Color(tintHex),
+      map: getHepaFiberTexture(),
+      bumpMap: getHepaFiberBumpTexture(),
+      bumpScale: 0.022,
+      vertexColors: true,
+      roughness: 0.90,
+      metalness: 0.0,
+      transparent: isTrans,
+      opacity: op,
+      clippingPlanes: clippingPlanes || []
+    });
+
+    var pleatMesh = new THREE.Mesh(pleatGeo, pleatMat);
+    pleatMesh.castShadow = !isTrans;
+    pleatMesh.receiveShadow = true;
+    pleatMesh.userData.pleatCount = pleatCount;
+    pleatMesh.userData.hasHotMeltBeads = false;
+    group.add(pleatMesh);
+  }
+
   function buildPeltierKit(item, group, clippingPlanes) {
     var w = item.sx, h = item.sy, d = item.sz;
     // Cold side block (blue aluminum)
@@ -6335,6 +6473,8 @@
       buildFan(item, group, clippingPlanes);
     } else if (item.kind === 'hepa_filter') {
       buildHepaFilter(item, group, clippingPlanes);
+    } else if (item.kind === 'hepa_paper_16mm') {
+      buildHepaPaper16mm(item, group, clippingPlanes);
     } else if (item.kind === 'prefilter') {
       buildFilter(item, group, clippingPlanes);
     } else if (item.kind === 'peltier_kit') {

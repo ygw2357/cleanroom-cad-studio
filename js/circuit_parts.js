@@ -2874,6 +2874,12 @@
     if (kind === 'zone') {
       return '<svg viewBox="0 0 60 44" class="thumb-svg"><rect x="12" y="8" width="36" height="28" rx="2" fill="#7db7e8" fill-opacity="0.28" stroke="#0ea5e9" stroke-width="1.5" stroke-dasharray="3 2"/></svg>';
     }
+    if (kind === 'hepa_paper_16mm') {
+      return '<svg viewBox="0 0 60 44" class="thumb-svg">'
+        + '<polygon points="6,25 13,13 20,25 27,13 34,25 41,13 48,25 54,15 54,23 48,33 41,21 34,33 27,21 20,33 13,21 6,33" fill="#f8fafc" stroke="#475569" stroke-width="1.25" stroke-linejoin="round"/>'
+        + '<polyline points="6,25 13,13 20,25 27,13 34,25 41,13 48,25 54,15" fill="none" stroke="#94a3b8" stroke-width="0.9"/>'
+        + '</svg>';
+    }
     if (kind === 'hepa_filter' || kind === 'prefilter') {
       var lns = '';
       for (var k = 0; k < 7; k++) lns += '<line x1="' + (13 + k * 5.6) + '" y1="12" x2="' + (13 + k * 5.6) + '" y2="32" stroke="#94a3b8" stroke-width="1.3"/>';

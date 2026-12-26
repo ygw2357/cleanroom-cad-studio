@@ -396,12 +396,21 @@
       },
       {
         kind: 'hepa_filter',
-        name: 'HEPA H11 필터 (프레임리스)',
+        name: '프레임리스 HEPA 필터 10mm',
         sx: 30, sy: 1.0, sz: 40,
         color: '#f2f4f7',
-        pin: '패시브',
+        pin: '10mm · 핫멜트 · 300×400',
         category: 'actuator',
         memo: '프레임리스 미니플리트 HEPA 필터 (원본 300×400×10mm, 무테두리 V자 지그재그 주름 + 양면 핫멜트 고정 라인 · 자유 재단 가능)'
+      },
+      {
+        kind: 'hepa_paper_16mm',
+        name: 'DIY 주름 HEPA 필터지 16mm',
+        sx: 30, sy: 1.6, sz: 110,
+        color: '#f7f8fa',
+        pin: '16mm · 무접착 · 300×1100',
+        category: 'actuator',
+        memo: '0.3 µm 입자 99.5% 포집 · 핫멜트선 없는 유연한 DIY 아코디언 필터지 (300×1100×16mm, 필요한 크기로 재단해 사용)'
       },
       {
         kind: 'prefilter',
