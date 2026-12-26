@@ -127,6 +127,12 @@
       renderFloatingBar(editor.mode);
     },
     onCameraUpdate: syncViewCubeFromCamera,
+    onSave: function (items) {
+      if (typeof wsReady !== 'undefined' && wsReady && wsStore) {
+        wsStore.boards[wsStore.activeId] = JSON.parse(JSON.stringify(items || []));
+        saveWorkspaceStore();
+      }
+    },
     onStatus: setStatus
   });
   global.__crEditor = editor;
@@ -1474,6 +1480,8 @@
   $('exp-json').addEventListener('click', function () {
     var payload = {
       format: 'cr_studio_v1',
+      boardId: wsStore.activeId,
+      boardName: getBoardDisplayName(wsStore.activeId),
       exportedAt: new Date().toISOString(),
       items: editor.getItems(),
       circuit: circuit.exportData()
@@ -1482,7 +1490,11 @@
     var url = URL.createObjectURL(blob);
     var a = document.createElement('a');
     a.href = url;
-    a.download = 'cleanroom_cad_' + new Date().toISOString().slice(0, 10) + '.json';
+    var safePrefix = 'cleanroom_cad';
+    if (wsStore.activeId === 'empty_workbench' && wsStore.emptyBoardName) {
+      safePrefix = 'cleanroom_' + wsStore.emptyBoardName.replace(/[\\/:*?"<>|\s]+/g, '_');
+    }
+    a.download = safePrefix + '_' + new Date().toISOString().slice(0, 10) + '.json';
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
@@ -1503,6 +1515,13 @@
         if (json.format === 'cr_studio_v1' && Array.isArray(json.items)) {
           items = json.items;
           if (json.circuit) circuit.importData(json.circuit);
+          if (wsStore.activeId === 'empty_workbench' && json.boardName) {
+            var importedName = String(json.boardName).replace(/^빈 작업판\s*·\s*/, '').trim();
+            if (importedName && importedName !== '빈 작업판') {
+              wsStore.emptyBoardName = importedName;
+              syncBoardSelectorUI();
+            }
+          }
         } else if (Array.isArray(json.objects)) {
           items = CRStudio.Templates.importLegacyV35(json);
         } else if (Array.isArray(json)) {
@@ -1522,19 +1541,197 @@
     reader.readAsText(file, 'utf-8');
   });
 
-  /* ===== Template Switch ===== */
+  /* ===== 4-Board Workspace Store & Template Switch ===== */
+  var WS_STORE_KEY = 'cr_studio_ws_v1';
+  var WS_TPL_VER = '20261226_3';
+  var VALID_BOARD_IDS = ['colleague_sync', 'my_full_model', 'clean_zone', 'empty_workbench'];
+  var wsReady = false;
+  var wsStore = null;
+  var emptyModalMode = 'switch';
+
+  function loadWorkspaceStore() {
+    var colVer = (CRStudio.Templates.getColleagueVersion && CRStudio.Templates.getColleagueVersion()) || 'v4.7';
+    var store = {
+      v: 1,
+      tplVer: WS_TPL_VER,
+      colleagueVer: colVer,
+      activeId: 'colleague_sync',
+      emptyBoardName: '',
+      boards: {}
+    };
+    try {
+      var raw = localStorage.getItem(WS_STORE_KEY);
+      if (raw) {
+        var parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') {
+          if (VALID_BOARD_IDS.indexOf(parsed.activeId) !== -1) store.activeId = parsed.activeId;
+          if (typeof parsed.emptyBoardName === 'string') store.emptyBoardName = parsed.emptyBoardName;
+          if (parsed.boards && typeof parsed.boards === 'object') store.boards = parsed.boards;
+          if (parsed.colleagueVer !== colVer) {
+            delete store.boards.colleague_sync;
+          }
+          if (parsed.tplVer !== WS_TPL_VER) {
+            delete store.boards.colleague_sync;
+            delete store.boards.my_full_model;
+            delete store.boards.clean_zone;
+          }
+        }
+      }
+    } catch (e) { /* storage unavailable */ }
+    store.tplVer = WS_TPL_VER;
+    store.colleagueVer = colVer;
+    return store;
+  }
+
+  function saveWorkspaceStore() {
+    if (!wsStore) return;
+    try {
+      localStorage.setItem(WS_STORE_KEY, JSON.stringify(wsStore));
+    } catch (e) { /* storage quota ignore */ }
+  }
+
+  function getBoardDisplayName(id) {
+    if (id === 'colleague_sync') return '동료분 동기화 모델';
+    if (id === 'my_full_model') return '내 모델 (전체)';
+    if (id === 'clean_zone') return '청정 구역';
+    if (id === 'empty_workbench') {
+      return wsStore && wsStore.emptyBoardName ? ('빈 작업판 · ' + wsStore.emptyBoardName) : '빈 작업판';
+    }
+    return '동료분 동기화 모델';
+  }
+
+  function syncBoardSelectorUI() {
+    var sel = $('sel-template');
+    if (!sel) return;
+    for (var i = 0; i < sel.options.length; i++) {
+      if (sel.options[i].value === 'empty_workbench') {
+        sel.options[i].textContent = getBoardDisplayName('empty_workbench');
+      }
+    }
+    sel.value = wsStore.activeId;
+    var btnManage = $('btn-board-manage');
+    if (btnManage) btnManage.hidden = (wsStore.activeId !== 'empty_workbench');
+  }
+
+  function switchToBoard(id, options) {
+    options = options || {};
+    if (VALID_BOARD_IDS.indexOf(id) === -1) id = 'colleague_sync';
+    if (!options.initial && wsReady) {
+      wsStore.boards[wsStore.activeId] = JSON.parse(JSON.stringify(editor.getItems() || []));
+    }
+    wsStore.activeId = id;
+    if (id === 'empty_workbench' && options.customName !== undefined) {
+      wsStore.emptyBoardName = String(options.customName).trim();
+    }
+    var savedItems = wsStore.boards[id];
+    var items;
+    if (options.forceFresh || !Array.isArray(savedItems) || savedItems.length === 0) {
+      items = CRStudio.Templates.get(id);
+      wsStore.boards[id] = JSON.parse(JSON.stringify(items));
+    } else {
+      items = JSON.parse(JSON.stringify(savedItems));
+    }
+    wsReady = false;
+    editor.setWorkplaneY(0);
+    editor.loadItems(items, false);
+    editor.setView('iso');
+    wsReady = true;
+    saveWorkspaceStore();
+    syncBoardSelectorUI();
+    if (!options.initial) {
+      setStatus('"' + getBoardDisplayName(id) + '" 작업판을 열었습니다.');
+    }
+  }
+
+  function openEmptyBoardModal(mode) {
+    emptyModalMode = mode || 'switch';
+    var inp = $('inp-empty-board-name');
+    var btnCont = $('btn-empty-continue');
+    var btnNew = $('btn-empty-start-new');
+    var titleEl = $('empty-board-modal-title');
+    var descEl = $('empty-board-modal-desc');
+    var hasExisting = Array.isArray(wsStore.boards.empty_workbench) &&
+      (wsStore.boards.empty_workbench.length > 1 || Boolean(wsStore.emptyBoardName));
+
+    inp.value = wsStore.emptyBoardName || '';
+    if (emptyModalMode === 'manage') {
+      titleEl.textContent = '빈 작업판 이름 설정';
+      descEl.textContent = '작업판 이름을 바꾸거나, 현재 작업을 비우고 새 빈 작업판으로 다시 시작할 수 있습니다.';
+      btnCont.hidden = false;
+      btnCont.textContent = '이름 저장';
+      btnNew.textContent = '새로 비우고 시작';
+    } else {
+      titleEl.textContent = '빈 작업판 열기';
+      descEl.textContent = hasExisting
+        ? '이전에 작업하던 빈 작업판이 있습니다. 이어서 열거나, 이름을 정해 새로 시작할 수 있습니다.'
+        : '새로 작업할 빈 작업판의 이름을 입력하세요. (비워 두면 "빈 작업판"으로 표시됩니다)';
+      btnCont.hidden = !hasExisting;
+      btnCont.textContent = '기존 작업 이어서 열기';
+      btnNew.textContent = hasExisting ? '새로 비우고 시작' : '이 이름으로 시작';
+    }
+    $('modal-empty-board').hidden = false;
+    setTimeout(function () { inp.focus(); inp.select(); }, 20);
+  }
+
+  function closeEmptyBoardModal() {
+    $('modal-empty-board').hidden = true;
+    syncBoardSelectorUI();
+  }
+
   $('sel-template').addEventListener('change', function () {
     var id = $('sel-template').value;
-    if (!confirm('현재 배치 대신 "' + $('sel-template').selectedOptions[0].textContent + '" 모델을 불러올까요?')) return;
-    editor.setWorkplaneY(0);
-    editor.loadItems(CRStudio.Templates.get(id), false);
-    editor.setView('iso');
-    editor.saveToLocal();
+    if (id === 'empty_workbench') {
+      openEmptyBoardModal('switch');
+      return;
+    }
+    switchToBoard(id);
+  });
+
+  $('btn-board-manage').addEventListener('click', function () {
+    openEmptyBoardModal('manage');
+  });
+
+  $('close-empty-board').addEventListener('click', closeEmptyBoardModal);
+  $('btn-empty-cancel').addEventListener('click', closeEmptyBoardModal);
+
+  $('btn-empty-continue').addEventListener('click', function () {
+    var name = $('inp-empty-board-name').value.trim();
+    $('modal-empty-board').hidden = true;
+    if (emptyModalMode === 'manage') {
+      wsStore.emptyBoardName = name;
+      saveWorkspaceStore();
+      syncBoardSelectorUI();
+      setStatus('작업판 이름을 "' + getBoardDisplayName('empty_workbench') + '"(으)로 저장했습니다.');
+    } else {
+      switchToBoard('empty_workbench', { forceFresh: false, customName: name });
+    }
+  });
+
+  $('btn-empty-start-new').addEventListener('click', function () {
+    var name = $('inp-empty-board-name').value.trim();
+    $('modal-empty-board').hidden = true;
+    switchToBoard('empty_workbench', { forceFresh: true, customName: name });
+  });
+
+  $('inp-empty-board-name').addEventListener('keydown', function (ev) {
+    if (ev.key === 'Enter') {
+      ev.preventDefault();
+      if (emptyModalMode === 'manage') $('btn-empty-continue').click();
+      else $('btn-empty-start-new').click();
+    } else if (ev.key === 'Escape') {
+      ev.preventDefault();
+      closeEmptyBoardModal();
+    }
   });
 
   /* ===== Modal Backdrop Close & Beginner-Friendly Keyboard Shortcuts ===== */
   document.querySelectorAll('.modal-backdrop').forEach(function (bd) {
-    bd.addEventListener('click', function (ev) { if (ev.target === bd) bd.hidden = true; });
+    bd.addEventListener('click', function (ev) {
+      if (ev.target === bd) {
+        if (bd.id === 'modal-empty-board') closeEmptyBoardModal();
+        else bd.hidden = true;
+      }
+    });
   });
 
   window.addEventListener('keydown', function (ev) {
@@ -1558,6 +1755,7 @@
       return;
     }
     if (k === 'escape') {
+      if (!$('modal-empty-board').hidden) { closeEmptyBoardModal(); return; }
       if (!$('modal-code').hidden) { $('modal-code').hidden = true; return; }
       if (!$('modal-help').hidden) { $('modal-help').hidden = true; return; }
       if (state.ws === 'circuit') { circuit.cancelPendingPin(); }
@@ -1608,13 +1806,8 @@
   /* ===== Initial Load ===== */
   initCategoryDropdown();
   renderCatalog();
-  var saved = editor.loadFromLocal();
-  if (saved && saved.length > 0) {
-    editor.loadItems(saved, false);
-  } else {
-    editor.loadItems(CRStudio.Templates.get('v42_exact'), false);
-  }
-  editor.setView('iso');
+  wsStore = loadWorkspaceStore();
+  switchToBoard(wsStore.activeId, { initial: true });
   syncViewCubeFromCamera(editor.camera);
   updateHintBar(editor.mode, null);
   syncUndoRedo();

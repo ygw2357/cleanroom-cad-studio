@@ -594,9 +594,24 @@
       this.airflowGroup.add(upArr);
     }, this);
 
-    // Airshower jet arrow
-    var asArr = new THREE.ArrowHelper(new THREE.Vector3(0, -1, 0), new THREE.Vector3(33, 32, 0), 22, 0xfbbf24, 2.5, 1.2);
-    this.airflowGroup.add(asArr);
+    // Airshower side-wall horizontal full-body jet arrows (+Z from back wall P12 Pro fan)
+    [10.0, 14.5, 19.0].forEach(function (ay) {
+      [29.5, 35.5].forEach(function (ax) {
+        var asArr = new THREE.ArrowHelper(
+          new THREE.Vector3(0, 0, 1),
+          new THREE.Vector3(ax, ay, -11.2),
+          18,
+          0xfbbf24,
+          2.2,
+          1.0
+        );
+        asArr.line.material.transparent = true;
+        asArr.line.material.opacity = 0.85;
+        asArr.cone.material.transparent = true;
+        asArr.cone.material.opacity = 0.92;
+        this.airflowGroup.add(asArr);
+      }, this);
+    }, this);
 
     this.airflowGroup.visible = this.airflowVisible;
     this.scene.add(this.airflowGroup);
@@ -1497,6 +1512,9 @@
         items: this.items
       }));
     } catch (e) { /* storage quota ignore */ }
+    if (this.cb && typeof this.cb.onSave === 'function') {
+      this.cb.onSave(this.items);
+    }
   };
 
   P.loadFromLocal = function () {

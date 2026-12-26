@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>클린룸 3D 만들기 — 쉬운 클린룸 CAD</title>
-  <link rel="stylesheet" href="css/style.css?v=20261225_2">
+  <link rel="stylesheet" href="css/style.css?v=20261226_3">
 </head>
 <body class="ws-3d">
   <!-- ===== 2-Row Clean Tinkercad-style Top Chrome ===== -->
@@ -18,14 +18,13 @@
           <i style="background:#5c7cfa"></i><i style="background:#9775fa"></i><i style="background:#f06595"></i>
         </span>
         <strong class="tc-brand">클린룸 3D</strong>
-        <select id="sel-template" class="tc-pill-select" title="예제 모델 바꾸기">
-          <option value="v42_exact">v4.2 전체 모델 (434개)</option>
-          <option value="v46_colleague">v4.6 동료 모델 (426개)</option>
-          <option value="v47_colleague">v4.7 동료 최신 모델 (426개)</option>
-          <option value="modular_cleanroom">단순화 3단 (추천)</option>
-          <option value="compact_chamber">컴팩트 24×20×20</option>
+        <select id="sel-template" class="tc-pill-select" title="작업판 바꾸기">
+          <option value="colleague_sync">동료분 동기화 모델</option>
+          <option value="my_full_model">내 모델 (전체)</option>
+          <option value="clean_zone">청정 구역</option>
           <option value="empty_workbench">빈 작업판</option>
         </select>
+        <button id="btn-board-manage" class="tc-btn sm tc-board-rename-btn" title="빈 작업판 이름 바꾸기 / 새로 시작" hidden>✎ 이름 설정</button>
         <span id="status-msg" class="tc-status">준비 완료</span>
       </div>
 
@@ -575,6 +574,27 @@
     </div>
   </div>
 
+  <div id="modal-empty-board" class="modal-backdrop" hidden>
+    <div class="modal-card board-modal">
+      <div class="modal-head">
+        <h2 id="empty-board-modal-title">빈 작업판 설정</h2>
+        <button class="icon-btn" id="close-empty-board">✕</button>
+      </div>
+      <div class="modal-body">
+        <p id="empty-board-modal-desc" class="board-modal-desc">새로 작업할 빈 작업판의 이름을 입력하세요.</p>
+        <div class="fld" style="margin-bottom:14px;">
+          <span>작업판 이름</span>
+          <input id="inp-empty-board-name" type="text" maxlength="32" placeholder="예: 에어샤워 테스트, 센서 시편 판">
+        </div>
+        <div class="board-modal-actions">
+          <button id="btn-empty-cancel" class="tc-btn">취소</button>
+          <button id="btn-empty-continue" class="tc-btn" hidden>기존 작업 이어서 열기</button>
+          <button id="btn-empty-start-new" class="tc-btn primary">새 빈 작업판 시작</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Vendored Three.js r128 (classic scripts for 100% offline file:// compatibility) -->
   <script src="vendor/three.min.js"></script>
   <script src="vendor/OrbitControls.js"></script>
@@ -586,11 +606,11 @@
   <script src="js/seed_v46.js?v=20261226_1"></script>
   <script src="js/seed_v47.js?v=20261226_2"></script>
   <script src="js/geometry.js?v=20261226_2"></script>
-  <script src="js/templates.js?v=20261226_2"></script>
+  <script src="js/templates.js?v=20261226_3"></script>
   <script src="js/cutsheet.js?v=20261225_2"></script>
-  <script src="js/editor.js?v=20261225_2"></script>
+  <script src="js/editor.js?v=20261226_3"></script>
   <script src="js/circuit_parts.js?v=20261226_2"></script>
   <script src="js/circuit.js?v=20261226_1"></script>
-  <script src="js/app.js?v=20261226_1"></script>
+  <script src="js/app.js?v=20261226_3"></script>
 </body>
 </html>
