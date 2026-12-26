@@ -5,11 +5,41 @@
 ---
 
 ## 최신 동기화 상태
-- **Last Synced Commit:** `2597670a5e5394a2f132522ef3aede70c29ebddc` (`2597670`)
-- **Colleague Design Version:** `v4.6` (2026-12-26)
+- **Last Synced Commit:** `3bec2fe44dafca154e383521c540067075f6191d` (`3bec2fe`)
+- **Colleague Design Version:** `v4.7` (2026-12-26)
 - **Last Synced Date:** `2026-12-26`
 - **Colleague Repo (Read-Only):** `https://github.com/Newvvi/2026_27_CLEANROOM-ENV-CONTROL`
-- **Commit Summary:** `Merge pull request #28 from Newvvi/part/integration — feat(integration): 설계 v4.6, 팬 속도 선 330Ω과 키트 팬 2A 퓨즈, 12V 선 굵기 표시`
+- **Commit Summary:** `Merge pull request #29 from Newvvi/part/integration — feat(integration): 설계 v4.7, LCD1602를 RC522 바로 위로, 이상 단어를 ERROR / CALL STAFF로`
+
+---
+
+## [2026-12-26] 증분 동기화 (`2597670` → `3bec2fe` / 설계 v4.7)
+
+### 1. 복사/갱신된 파일 목록 (`colleague_sync/`, 총 30개, `.git` 없음 · 동료 HTML CAD/코드 제외)
+- **루트 (2):** `CHANGELOG.md`, `부품_목록.md`
+- **설계 문서 (2):** `docs/결정_기록.md`, `docs/3d/design_latest.json`
+- **구조 그림 (5):** `구조/그림/리턴플랩_도면.png`, `구조/그림/상자_전체_도면.png`, `구조/그림/센서_자리_도면.png`, `구조/그림/에어샤워실_도면.png`, `구조/그림/전시카메라_배치도.png`
+- **전기 문서 (5):** `전기/5V2A_센서레일.md`, `전기/5V3A_라즈베리파이_메가.md`, `전기/선_길이.md`, `전기/전원과_배선.md`, `전기/전체_핀맵.md`
+- **전기 그림 (11):** `전기/그림/12V10A_제습키트_배선도.png`, `전기/그림/12V10A_재가열키트_배선도.png`, `전기/그림/12V5A_팬보드_배선도.png`, `전기/그림/12V5A_팬보드_납땜배치도.png`, `전기/그림/5V2A_센서레일_배선도.png`, `전기/그림/5V3A_라즈베리파이_메가_배선도.png`, `전기/그림/5V3A_서보보드_배선도.png`, `전기/그림/5V3A_서보보드_납땜배치도.png`, `전기/그림/라즈베리파이_핀맵.png`, `전기/그림/메가쉴드_핀맵.png`, `전기/그림/전기_전체_배선도.png`
+- **인쇄용 PDF (3):** `전기/납땜배치도_모음_인쇄용.pdf`, `전기/배선도_모음_인쇄용.pdf`, `전기/핀맵_모음_인쇄용.pdf`
+- **파트 (2):** `파트/온습도/온습도_제어.md`, `파트/통합관제/에어샤워실.md`
+
+### 2. 내 CAD(`cleanroom_cad_studio`) 반영 항목
+- **신규 3D 템플릿 추가 (`js/seed_v47.js`, `js/templates.js`, `index.html`):**
+  - 기존 `v42_exact`(기본), `v46_colleague` 그대로 보존
+  - `v47_colleague`(426개 · LCD1602 #2 → RC522 #2 위 `(20.5, 6, 11)`, LCD1602 #3 → RC522 #1 위 `(39, 24.6, 6)`, RC522 #2 `(20.5, 2, 10.35)`) 추가
+- **3D 부품 설명/텍스처 갱신 (`js/catalog.js`, `js/geometry.js`):**
+  - `lcd1602_i2c` 카탈로그 메모를 v4.7 배치·문구(`READY/TAP CARD · ENTER · WAIT · ERROR/CALL STAFF`)로 갱신
+  - `getLcd1602ScreenTexture()` 2행 문구 `'CLEANROOM FAB'` → `'TAP CARD'`
+- **2D 회로 (`js/circuit_parts.js` — 기존 정교화 `mega_sensor_shield_v2` 등 미수정):**
+  - `lcd1602_i2c` 핀 툴팁·SVG(`READY` / `TAP CARD`)·`infoRegions`를 v4.7 배치(선 길이 75cm/65cm) 및 문구(`ERROR / CALL STAFF`, 결정 95·96)로 갱신
+  - 기존 프리셋 ID 유지(저장 호환성 100%) + 표시 라벨·LCD/RC522 노드 메모·가이드 설명 v4.7 갱신 (RC522 #1→#2 45cm, 총 ~105cm)
+
+### 3. 충돌 / 보류 항목
+- **v4.7 신규 변경 관련 충돌:** 없음 (`v4.7`은 LCD 위치·문구 변경이며 핀 번호·신규 부품 추가 없음).
+- **기존 정교화 부품 대조 발견 사항 (보호 유지):**
+  - `ntc10k` (S11/S12): 내 정교화 모델(`58661a3`)은 4핀 모듈(`VCC/GND/DO/AO`)로, 동료 v4.7의 2핀 맨 소자(`MF5A-3 10K + 외부 10kΩ`)와 핀 ID가 다름 → 기존 프리셋 내 `LEAD_A`/`LEAD_B` 참조 8건이 미연결 상태(`circuit.js` DRC는 무에러 스킵). 정교화 모델 보호를 위해 임의 수정 보류 (추후 사용자 확인 후 프리셋 배선 매핑 결정).
+- 직전 `263d50b`·`58661a3`에서 정교화된 `mega_sensor_shield_v2` 등 12종 모델과 기존 v4.6 충돌 항목(RGB LED, 가습실 팬, SDP810, HEPA, 제외/교체 부품)은 모두 그대로 보호 유지.
 
 ---
 

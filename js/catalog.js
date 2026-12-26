@@ -510,7 +510,7 @@
         color: '#1e6f50',
         pin: 'D47/48 · D31/32 (5V)',
         category: 'actuator',
-        memo: '동료 v4.5+ 문 위 안내 LCD1602 + PCF8574 I2C 백팩 (80×36mm, #2 안쪽 문 D47/48 · #3 바깥문 D31/32, 센서레일 5V)'
+        memo: '동료 v4.7 출입 안내 LCD1602 + PCF8574 I2C 백팩 (80×36mm, #2 나가기 RC522 #2 바로 위 D47/48 · #3 들어가기 RC522 #1 바로 위 D31/32, 표시: READY/TAP CARD · ENTER · WAIT · ERROR/CALL STAFF)'
       },
       {
         kind: 'servo_sf006c',

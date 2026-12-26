@@ -6959,7 +6959,7 @@
     ctx.fillText('READY', 22, 46);
     ctx.font = 'bold 34px monospace';
     ctx.fillStyle = '#d0ebff';
-    ctx.fillText('CLEANROOM FAB', 22, 114);
+    ctx.fillText('TAP CARD', 22, 114);
     _lcd1602Tex = makeSharedCanvasTex(canvas);
     return _lcd1602Tex;
   }
