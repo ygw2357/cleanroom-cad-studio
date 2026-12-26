@@ -44,60 +44,377 @@
   }
   CP.pinColor = pinColor;
 
-  function megaPins() {
-    var topLabels = [
-      ['D2','digital','5V','GPIO/INT'], ['D3','pwm','5V','PWM (제습)'], ['D5','pwm','5V','PWM (재가열)'],
-      ['D6','pwm','5V','PWM (가습팬)'], ['D11','pwm','5V','PWM (FFU#1)'], ['D12','pwm','5V','PWM (FFU#2)'],
-      ['D17(RX2)','uart_rx','5V','Serial2 RX'], ['D18','digital','5V','TACH1/INT'], ['D19','digital','5V','TACH2/INT'],
-      ['D20(SDA)','i2c_sda','5V','I2C SDA'], ['D21(SCL)','i2c_scl','5V','I2C SCL'],
-      ['D22','digital','5V','GPIO'], ['D23','digital','5V','GPIO'], ['D24','digital','5V','GPIO'], ['D25','digital','5V','GPIO']
-    ];
-    var botLabels = [
-      ['3V3','power_3v3','3.3V','전원 출력'], ['5V_1','power_5v','5V','전원 출력'], ['5V_2','power_5v','5V','전원 출력'],
-      ['GND_1','gnd','0V','접지'], ['GND_2','gnd','0V','접지'], ['GND_3','gnd','0V','접지'], ['VIN','power_12v','7~12V','외부 전원'],
-      ['A0','analog','5V','ADC0'], ['A1','analog','5V','ADC1'], ['A2','analog','5V','ADC2'], ['A3','analog','5V','ADC3'], ['A4','analog','5V','ADC4']
-    ];
-    var rightLabels = [
-      ['D26','digital','5V','서보'], ['D27','digital','5V','서보'], ['D28','digital','5V','서보'],
-      ['D32','digital','5V','리드/LED'], ['D34','digital','5V','초음파 TRIG'], ['D35','digital','5V','초음파 ECHO'],
-      ['D41','pwm','5V','RGB R'], ['D42','pwm','5V','RGB G'], ['D43','pwm','5V','RGB B']
-    ];
-    var pins = [];
-    topLabels.forEach(function (d, i) {
-      pins.push({ id: d[0], label: d[0], x: 32 + i * 16.5, y: 12, role: d[1], voltage: d[2], protocol: d[3], side: 'top' });
-    });
-    botLabels.forEach(function (d, i) {
-      pins.push({ id: d[0], label: d[0], x: 32 + i * 18.5, y: 158, role: d[1], voltage: d[2], protocol: d[3], side: 'bottom' });
-    });
-    rightLabels.forEach(function (d, i) {
-      pins.push({ id: d[0], label: d[0], x: 288, y: 24 + i * 15, role: d[1], voltage: d[2], protocol: d[3], side: 'right' });
-    });
-    return pins;
-  }
-
   CP.DEFS = {
-    arduino_mega: {
-      kind: 'arduino_mega', name: 'Arduino Mega 2560', shortName: 'Mega 2560', category: 'control', badge: '5V · 54 IO',
-      w: 300, h: 170,
-      pins: megaPins(),
-      svg: function () {
-        return '<rect x="8" y="8" width="284" height="154" rx="8" fill="#00878f" stroke="#005b60" stroke-width="2"/>' +
-          '<rect x="-2" y="34" width="28" height="34" rx="3" fill="#cfd6dd" stroke="#7d8894" stroke-width="1.5"/>' +
-          '<rect x="2" y="108" width="32" height="24" rx="3" fill="#2b303a" stroke="#111" stroke-width="1.5"/>' +
-          '<rect x="26" y="7" width="246" height="12" rx="2" fill="#1e242c"/>' +
-          '<rect x="26" y="151" width="222" height="12" rx="2" fill="#1e242c"/>' +
-          '<rect x="281" y="18" width="12" height="134" rx="2" fill="#1e242c"/>' +
-          '<rect x="118" y="64" width="44" height="44" rx="4" fill="#22272f" stroke="#495057" stroke-width="1.5"/>' +
-          '<text x="140" y="90" text-anchor="middle" font-size="8" fill="#b8c2cc" font-family="monospace">ATmega</text>' +
-          '<text x="140" y="100" text-anchor="middle" font-size="7" fill="#8f9aa6" font-family="monospace">2560</text>' +
-          '<text x="72" y="54" font-size="11" font-weight="700" fill="#ffffff">ARDUINO</text>' +
-          '<text x="72" y="67" font-size="9" font-weight="700" fill="#d0f4f7">MEGA 2560</text>' +
-          '<circle cx="222" cy="52" r="5" fill="#e03131" stroke="#fff" stroke-width="1"/>' +
-          '<text x="222" y="65" text-anchor="middle" font-size="6.5" fill="#e3fafc">RST</text>' +
-          '<circle cx="204" cy="116" r="3" fill="#69db7c"/>' +
-          '<circle cx="216" cy="116" r="3" fill="#ffd43b"/>';
+    arduino_mega: (function () {
+      // Arduino Mega 2560 R3 (CH340G compatible) — exact Uno R3 scale S = 34 px/cm (3.4 px/mm)
+      var S = 34;
+      var CX = 198;
+      var CY = 96;
+      var PITCH = 0.254;
+      var PITCH_PX = PITCH * S; // 8.636 px
+      var toX = function (bx) { return +(CX + bx * S).toFixed(2); };
+      var toY = function (bz) { return +(CY + bz * S).toFixed(2); };
+      var f = function (v) { return +v.toFixed(2); };
+
+      var I2C_TIP = '하드웨어 I2C (내부 10kΩ 5V 풀업 저항 탑재 — 3.3V 전용 I2C 센서는 레벨 시프터 확인)';
+      var P5V_TIP = '5V 전원 레일 (USB 공급 시 총 ~500mA 한계 — 다수 센서·모터는 외부 5V 전원 권장)';
+      var UART0_TIP = 'Serial0 (USB 업로드·시리얼 모니터 공유 — 일반 센서 연결 비권장)';
+
+      function makeRowPins(specs, xCenter, bz, side) {
+        var n = specs.length;
+        return specs.map(function (sp, idx) {
+          var bx = xCenter - ((n - 1) * PITCH) / 2 + idx * PITCH;
+          var p = {
+            id: sp[0], label: sp[1], x: toX(bx), y: toY(bz),
+            role: sp[2], voltage: sp[3], protocol: sp[4],
+            side: side, socket: true
+          };
+          if (sp[5]) p.optional = true;
+          return p;
+        });
       }
-    },
+
+      // Top 3 blocks (26 pins total)
+      var top1Pins = makeRowPins([
+        ['SCL_TOP', 'SCL',  'i2c_scl', '5V',   I2C_TIP],
+        ['SDA_TOP', 'SDA',  'i2c_sda', '5V',   I2C_TIP],
+        ['AREF',    'AREF', 'analog',  '0~5V', '아날로그 기준 전압 입력'],
+        ['GND_TOP', 'GND',  'gnd',     '0V',   '접지'],
+        ['D13',     '13',   'pwm',     '5V',   'PWM (~) 출력 지원 · 내장 L LED'],
+        ['D12',     '12',   'pwm',     '5V',   'PWM (~) 출력 지원'],
+        ['D11',     '11',   'pwm',     '5V',   'PWM (~) 출력 지원'],
+        ['D10',     '10',   'pwm',     '5V',   'PWM (~) 출력 지원'],
+        ['D9',      '9',    'pwm',     '5V',   'PWM (~) 출력 지원'],
+        ['D8',      '8',    'pwm',     '5V',   'PWM (~) 출력 지원']
+      ], -2.26, -2.38, 'top');
+
+      var top2Pins = makeRowPins([
+        ['D7', '7',     'pwm',     '5V', 'PWM (~) 출력 지원'],
+        ['D6', '6',     'pwm',     '5V', 'PWM (~) 출력 지원'],
+        ['D5', '5',     'pwm',     '5V', 'PWM (~) 출력 지원'],
+        ['D4', '4',     'pwm',     '5V', 'PWM (~) 출력 지원'],
+        ['D3', '3',     'pwm',     '5V', 'PWM (~) 출력 지원 · INT1'],
+        ['D2', '2',     'pwm',     '5V', 'PWM (~) 출력 지원 · INT0'],
+        ['D1', 'TX0→1', 'uart_tx', '5V', UART0_TIP],
+        ['D0', 'RX0←0', 'uart_rx', '5V', UART0_TIP]
+      ], 0.16, -2.38, 'top');
+
+      var top3Pins = makeRowPins([
+        ['D14',      'TX3 14', 'uart_tx', '5V', 'Serial3 (TX3/RX3) 하드웨어 UART'],
+        ['D15',      'RX3 15', 'uart_rx', '5V', 'Serial3 (TX3/RX3) 하드웨어 UART'],
+        ['D16',      'TX2 16', 'uart_tx', '5V', 'Serial2 (TX2/RX2) 하드웨어 UART'],
+        ['D17(RX2)', 'RX2 17', 'uart_rx', '5V', 'Serial2 (TX2/RX2) 하드웨어 UART'],
+        ['D18',      'TX1 18', 'uart_tx', '5V', 'Serial1 (TX1/RX1) · INT5'],
+        ['D19',      'RX1 19', 'uart_rx', '5V', 'Serial1 (TX1/RX1) · INT4'],
+        ['D20(SDA)', 'SDA 20', 'i2c_sda', '5V', I2C_TIP],
+        ['D21(SCL)', 'SCL 21', 'i2c_scl', '5V', I2C_TIP]
+      ], 2.36, -2.38, 'top');
+
+      // Bottom 3 blocks (24 pins total)
+      var bot1Pins = makeRowPins([
+        ['NC',    'NC',    'digital',   '0V',    'NC (미연결 예비 핀)', true],
+        ['IOREF', '5V',    'power_5v',  '5V',    P5V_TIP + ' (실물 IOREF 자리 5V 인쇄)'],
+        ['RESET', 'RESET', 'digital',   '5V',    '리셋 입력 (Active LOW)'],
+        ['3V3',   '3.3V',  'power_3v3', '3.3V',  '3.3V 출력 (소전류 전용, 최대 ~50mA)'],
+        ['5V_1',  '5V',    'power_5v',  '5V',    P5V_TIP],
+        ['GND_1', 'GND',   'gnd',       '0V',    '접지'],
+        ['GND_2', 'GND',   'gnd',       '0V',    '접지'],
+        ['VIN',   'VIN',   'power_12v', '7~12V', '외부 전원 입력 (권장 7~12V, 내장 AMS1117 5V 레귤레이터 통과)']
+      ], -1.84, 2.38, 'bottom');
+
+      var bot2Pins = makeRowPins(
+        [0,1,2,3,4,5,6,7].map(function (i) {
+          return ['A' + i, 'A' + i, 'analog', '0~5V', '10-bit 아날로그 입력 (0~5V, 디지털 I/O 겸용)'];
+        }), 0.32, 2.38, 'bottom'
+      );
+
+      var bot3Pins = makeRowPins(
+        [8,9,10,11,12,13,14,15].map(function (i) {
+          return ['A' + i, 'A' + i, 'analog', '0~5V', '10-bit 아날로그 입력 (0~5V, 디지털 I/O 겸용)'];
+        }), 2.46, 2.38, 'bottom'
+      );
+
+      // Right 2×18 vertical block (36 pins total: row0 = 5V/5V, rows1..16 = 22..53, row17 = GND/GND)
+      var rightPins = [];
+      var rLeftX = 4.213, rRightX = 4.467;
+      var rTopZ = -8.5 * PITCH; // -2.159
+      function dInfo(n) {
+        if (n === 44 || n === 45 || n === 46) return ['pwm', 'PWM (~) 출력 지원'];
+        if (n === 50) return ['spi', '하드웨어 SPI 핀 MISO (ICSP 헤더와 공유)'];
+        if (n === 51) return ['spi', '하드웨어 SPI 핀 MOSI (ICSP 헤더와 공유)'];
+        if (n === 52) return ['spi', '하드웨어 SPI 핀 SCK (ICSP 헤더와 공유)'];
+        if (n === 53) return ['spi', '하드웨어 SPI 핀 SS (ICSP 헤더와 공유)'];
+        return ['digital', '디지털 I/O (5V 로직)'];
+      }
+      for (var row = 0; row < 18; row++) {
+        var bz = rTopZ + row * PITCH;
+        if (row === 0) {
+          rightPins.push({ id: '5V_2', label: '5V', x: toX(rLeftX),  y: toY(bz), role: 'power_5v', voltage: '5V', protocol: P5V_TIP, side: 'right', socket: true });
+          rightPins.push({ id: '5V_3', label: '5V', x: toX(rRightX), y: toY(bz), role: 'power_5v', voltage: '5V', protocol: P5V_TIP, side: 'right', socket: true });
+        } else if (row === 17) {
+          rightPins.push({ id: 'GND_3', label: 'GND', x: toX(rLeftX),  y: toY(bz), role: 'gnd', voltage: '0V', protocol: '접지', side: 'right', socket: true });
+          rightPins.push({ id: 'GND_4', label: 'GND', x: toX(rRightX), y: toY(bz), role: 'gnd', voltage: '0V', protocol: '접지', side: 'right', socket: true });
+        } else {
+          var even = 20 + row * 2; // 22..52
+          var odd  = even + 1;     // 23..53
+          var eInf = dInfo(even);
+          var oInf = dInfo(odd);
+          rightPins.push({ id: 'D' + even, label: String(even), x: toX(rLeftX),  y: toY(bz), role: eInf[0], voltage: '5V', protocol: eInf[1], side: 'right', socket: true });
+          rightPins.push({ id: 'D' + odd,  label: String(odd),  x: toX(rRightX), y: toY(bz), role: oInf[0], voltage: '5V', protocol: oInf[1], side: 'right', socket: true });
+        }
+      }
+
+      var allPins = top1Pins.concat(top2Pins, top3Pins, bot1Pins, bot2Pins, bot3Pins, rightPins);
+
+      function renderBevelSocket(cx, cy) {
+        var ho = 3.55, hi = 1.62;
+        var ox0 = f(cx - ho), ox1 = f(cx + ho), oy0 = f(cy - ho), oy1 = f(cy + ho);
+        var ix0 = f(cx - hi), ix1 = f(cx + hi), iy0 = f(cy - hi), iy1 = f(cy + hi);
+        return '' +
+          '<polygon points="' + ox0 + ',' + oy0 + ' ' + ox1 + ',' + oy0 + ' ' + ix1 + ',' + iy0 + ' ' + ix0 + ',' + iy0 + '" fill="#1d1f21"/>' +
+          '<polygon points="' + ox0 + ',' + oy0 + ' ' + ix0 + ',' + iy0 + ' ' + ix0 + ',' + iy1 + ' ' + ox0 + ',' + oy1 + '" fill="#34373a"/>' +
+          '<polygon points="' + ox1 + ',' + oy0 + ' ' + ox1 + ',' + oy1 + ' ' + ix1 + ',' + iy1 + ' ' + ix1 + ',' + iy0 + '" fill="#464a4f"/>' +
+          '<polygon points="' + ox0 + ',' + oy1 + ' ' + ix0 + ',' + iy1 + ' ' + ix1 + ',' + iy1 + ' ' + ox1 + ',' + oy1 + '" fill="#686c71"/>' +
+          '<rect x="' + ix0 + '" y="' + iy0 + '" width="' + f(hi * 2) + '" height="' + f(hi * 2) + '" fill="#0b0c0e"/>' +
+          '<rect x="' + ox0 + '" y="' + oy0 + '" width="' + f(ho * 2) + '" height="' + f(ho * 2) + '" fill="none" stroke="#16181a" stroke-width="0.3"/>';
+      }
+
+      function renderRowHeaderSvg(pins, yCenter) {
+        var hx = f(pins[0].x - PITCH_PX / 2 - 0.8);
+        var hw = f(pins[pins.length - 1].x - pins[0].x + PITCH_PX + 1.6);
+        var hh = 10.4;
+        var out = '<rect x="' + hx + '" y="' + f(yCenter - hh / 2) + '" width="' + hw + '" height="' + hh + '" rx="1.4" fill="#2b2e31" stroke="#181a1c" stroke-width="0.7"/>';
+        pins.forEach(function (p) { out += renderBevelSocket(p.x, yCenter); });
+        return out;
+      }
+
+      function renderRight2x18HeaderSvg() {
+        var bx = f(toX(rLeftX) - PITCH_PX / 2 - 0.8);
+        var by = f(toY(rTopZ) - PITCH_PX / 2 - 0.8);
+        var bw = f(PITCH_PX * 2 + 1.6);
+        var bh = f(PITCH_PX * 18 + 1.6);
+        var out = '<rect x="' + bx + '" y="' + by + '" width="' + bw + '" height="' + bh + '" rx="1.4" fill="#2b2e31" stroke="#181a1c" stroke-width="0.7"/>';
+        rightPins.forEach(function (p) { out += renderBevelSocket(p.x, p.y); });
+        return out;
+      }
+
+      function renderVertLabels(pins, texts, yAnchor, anchor, fontSize) {
+        var out = '';
+        pins.forEach(function (p, i) {
+          var t = texts[i];
+          if (!t) return;
+          var fs = t.length >= 5 ? +(fontSize - 0.6).toFixed(2) : fontSize;
+          out += '<text x="' + p.x + '" y="' + yAnchor + '" transform="rotate(-90 ' + p.x + ' ' + yAnchor + ')" ' +
+            'text-anchor="' + anchor + '" dominant-baseline="central" font-size="' + fs + '" font-weight="700" ' +
+            'font-family="monospace, sans-serif" fill="#f1f5f9">' + t + '</text>';
+        });
+        return out;
+      }
+
+      function renderMale2x3(xc, zc) {
+        var bw = f(2 * PITCH_PX), bh = f(3 * PITCH_PX);
+        var bx = f(toX(xc) - bw / 2), by = f(toY(zc) - bh / 2);
+        var out = '<rect x="' + bx + '" y="' + by + '" width="' + bw + '" height="' + bh + '" rx="1.1" fill="#1b1f24" stroke="#0d1014" stroke-width="0.75"/>';
+        for (var ix = 0; ix < 2; ix++) {
+          for (var iz = 0; iz < 3; iz++) {
+            var px = toX(xc + (ix - 0.5) * PITCH);
+            var py = toY(zc + (iz - 1) * PITCH);
+            out += '<rect x="' + f(px - 2.0) + '" y="' + f(py - 2.0) + '" width="4.0" height="4.0" rx="0.35" fill="#adb5bd" stroke="#343a40" stroke-width="0.45"/>' +
+              '<rect x="' + f(px - 1.1) + '" y="' + f(py - 1.1) + '" width="2.2" height="2.2" fill="#f1f5f9"/>';
+          }
+        }
+        return out;
+      }
+
+      // TQFP-100 dense silver gull-wing pins (25 per side)
+      var mcuCx = toX(0.02), mcuCy = toY(-0.10), mcuS = 51.0, mcuH = mcuS / 2;
+      var qfpPins = '';
+      for (var pi = 0; pi < 25; pi++) {
+        var off = -22.2 + pi * 1.85;
+        qfpPins +=
+          '<line x1="' + f(mcuCx + off) + '" y1="' + f(mcuCy - mcuH - 3.6) + '" x2="' + f(mcuCx + off) + '" y2="' + f(mcuCy - mcuH) + '"/>' +
+          '<line x1="' + f(mcuCx + off) + '" y1="' + f(mcuCy + mcuH) + '" x2="' + f(mcuCx + off) + '" y2="' + f(mcuCy + mcuH + 3.6) + '"/>' +
+          '<line x1="' + f(mcuCx - mcuH - 3.6) + '" y1="' + f(mcuCy + off) + '" x2="' + f(mcuCx - mcuH) + '" y2="' + f(mcuCy + off) + '"/>' +
+          '<line x1="' + f(mcuCx + mcuH) + '" y1="' + f(mcuCy + off) + '" x2="' + f(mcuCx + mcuH + 3.6) + '" y2="' + f(mcuCy + off) + '"/>';
+      }
+
+      // CH340G SOIC-16 leads (8 top + 8 bottom)
+      var chCx = toX(-2.65), chCy = toY(-0.35), chPins = '';
+      for (var ci = 0; ci < 8; ci++) {
+        var cxOff = -12.6 + ci * 3.6;
+        chPins +=
+          '<line x1="' + f(chCx + cxOff) + '" y1="' + f(chCy - 11.2) + '" x2="' + f(chCx + cxOff) + '" y2="' + f(chCy - 8.0) + '"/>' +
+          '<line x1="' + f(chCx + cxOff) + '" y1="' + f(chCy + 8.0) + '" x2="' + f(chCx + cxOff) + '" y2="' + f(chCy + 11.2) + '"/>';
+      }
+
+      // LM358 SOIC-8 leads (4 top + 4 bottom)
+      var lmCx = toX(-2.65), lmCy = toY(0.80), lmPins = '';
+      for (var li = 0; li < 4; li++) {
+        var lxOff = -6.0 + li * 4.0;
+        lmPins +=
+          '<line x1="' + f(lmCx + lxOff) + '" y1="' + f(lmCy - 8.8) + '" x2="' + f(lmCx + lxOff) + '" y2="' + f(lmCy - 6.0) + '"/>' +
+          '<line x1="' + f(lmCx + lxOff) + '" y1="' + f(lmCy + 6.0) + '" x2="' + f(lmCx + lxOff) + '" y2="' + f(lmCy + 8.8) + '"/>';
+      }
+
+      // Right 2×18 odd/even labels
+      var rightLabelsSvg =
+        '<text x="' + toX(4.34) + '" y="11.4" text-anchor="middle" dominant-baseline="central" font-size="4.8" font-weight="700" font-family="monospace, sans-serif" fill="#f1f5f9">5V</text>' +
+        '<text x="' + toX(4.34) + '" y="180.6" text-anchor="middle" dominant-baseline="central" font-size="4.8" font-weight="700" font-family="monospace, sans-serif" fill="#f1f5f9">GND</text>';
+      for (var lr = 1; lr <= 16; lr++) {
+        var ry = toY(rTopZ + lr * PITCH);
+        rightLabelsSvg +=
+          '<text x="334.4" y="' + ry + '" text-anchor="end" dominant-baseline="central" font-size="4.3" font-weight="700" font-family="monospace, sans-serif" fill="#f1f5f9">' + (20 + lr * 2) + '</text>' +
+          '<text x="356.0" y="' + ry + '" text-anchor="start" dominant-baseline="central" font-size="4.0" font-weight="700" font-family="monospace, sans-serif" fill="#f1f5f9">' + (21 + lr * 2) + '</text>';
+      }
+
+      var megaSvgCache =
+        /* 1. Stepped-notch cobalt-blue PCB (101.5 × 53.3 mm, matching Uno R3 palette) */
+        '<path d="M' + toX(-5.075) + ' ' + toY(-2.665) +
+          ' H' + toX(4.825) +
+          ' V' + toY(-1.10) +
+          ' L' + toX(5.075) + ' ' + toY(-0.85) +
+          ' V' + toY(2.10) +
+          ' L' + toX(4.825) + ' ' + toY(2.35) +
+          ' V' + toY(2.665) +
+          ' H' + toX(-5.075) + ' Z" fill="#0d4c92" stroke="#083366" stroke-width="2" stroke-linejoin="round"/>' +
+        /* Subtle multi-trace copper bus lines */
+        '<g fill="none" stroke="#1b6bc4" stroke-width="1.05" opacity="0.62">' +
+          '<path d="M' + toX(-1.1) + ' ' + toY(-2.1) + ' V' + toY(-1.0) + ' L' + toX(-0.5) + ' ' + toY(-0.6) + '"/>' +
+          '<path d="M' + toX(-0.4) + ' ' + toY(-2.1) + ' V' + toY(-1.2) + ' H' + toX(0.3) + '"/>' +
+          '<path d="M' + toX(0.8) + ' ' + toY(-0.5) + ' H' + toX(3.8) + ' M' + toX(0.8) + ' ' + toY(-0.3) + ' H' + toX(3.8) + '"/>' +
+          '<path d="M' + toX(0.8) + ' ' + toY(0.5) + ' H' + toX(3.8) + ' M' + toX(0.8) + ' ' + toY(0.7) + ' H' + toX(3.8) + '"/>' +
+          '<path d="M' + toX(-1.6) + ' ' + toY(0.4) + ' H' + toX(-0.7) + ' V' + toY(1.9) + '"/>' +
+          '<path d="M' + toX(0.4) + ' ' + toY(0.8) + ' V' + toY(1.8) + ' H' + toX(2.9) + '"/>' +
+        '</g>' +
+        /* 2. Six mounting holes (4 gold-rimmed + 2 plain center through-holes) */
+        [[-3.96, -2.32], [-3.26, 2.32], [3.74, -2.30], [3.77, 2.30]].map(function (h) {
+          return '<circle cx="' + toX(h[0]) + '" cy="' + toY(h[1]) + '" r="6.2" fill="#d8e0e8" stroke="#b99c4a" stroke-width="1.35"/>' +
+            '<circle cx="' + toX(h[0]) + '" cy="' + toY(h[1]) + '" r="3.9" fill="#f1f5f9"/>';
+        }).join('') +
+        [[1.50, -1.04], [1.08, 1.14]].map(function (h) {
+          return '<circle cx="' + toX(h[0]) + '" cy="' + toY(h[1]) + '" r="4.6" fill="#f1f5f9" stroke="#083366" stroke-width="1.0"/>';
+        }).join('') +
+        /* 3. Top-left silkscreen MADE IN CHINA (NO reset button here on CH340G clone) */
+        '<text x="41.0" y="13.0" text-anchor="middle" dominant-baseline="central" font-size="4.4" font-weight="700" font-family="sans-serif" fill="#f1f5f9">MADE IN</text>' +
+        '<text x="41.0" y="20.5" text-anchor="middle" dominant-baseline="central" font-size="4.4" font-weight="700" font-family="sans-serif" fill="#f1f5f9">CHINA</text>' +
+        /* 4. Protruding silver USB-B port (left upper) & black DC barrel jack (left lower) */
+        '<rect x="' + toX(-5.65) + '" y="' + toY(-1.78) + '" width="' + f(1.60 * S) + '" height="' + f(1.20 * S) + '" rx="2.4" fill="#d5dce2" stroke="#64748b" stroke-width="1.2"/>' +
+        '<line x1="' + toX(-4.45) + '" y1="' + toY(-1.78) + '" x2="' + toX(-4.45) + '" y2="' + toY(-0.58) + '" stroke="#7d8894" stroke-width="1.2"/>' +
+        '<rect x="' + toX(-5.65) + '" y="' + toY(-1.70) + '" width="7.5" height="' + f(1.04 * S) + '" fill="#bcc6d0" opacity="0.7"/>' +
+        '<rect x="' + toX(-5.45) + '" y="' + toY(1.42) + '" width="' + f(1.42 * S) + '" height="' + f(0.90 * S) + '" rx="2" fill="#1b1f24" stroke="#0b0d10" stroke-width="1.2"/>' +
+        '<rect x="' + toX(-5.45) + '" y="' + toY(1.50) + '" width="8.5" height="' + f(0.74 * S) + '" fill="#2c323a"/>' +
+        /* 5. AMS1117 5.0 regulator above DC jack */
+        '<rect x="' + toX(-4.58) + '" y="' + toY(0.28) + '" width="12.5" height="20.5" rx="1.2" fill="#1f242b" stroke="#ced4da" stroke-width="0.9"/>' +
+        '<rect x="' + toX(-4.68) + '" y="' + toY(0.42) + '" width="3.2" height="11" fill="#ced6de"/>' +
+        /* 6. Two silver 47 25V VT electrolytic capacitors */
+        [-3.60, -2.92].map(function (cx) {
+          var px = toX(cx), py = toY(1.54);
+          return '<circle cx="' + px + '" cy="' + py + '" r="9.6" fill="#d6dde5" stroke="#64748b" stroke-width="0.95"/>' +
+            '<path d="M' + f(px - 9.2) + ' ' + py + ' A9.6 9.6 0 0 1 ' + f(px + 9.2) + ' ' + py + ' Z" fill="#212529" opacity="0.86"/>' +
+            '<text x="' + px + '" y="' + f(py + 2.8) + '" text-anchor="middle" dominant-baseline="central" font-size="4.4" font-weight="700" fill="#212529">47</text>' +
+            '<text x="' + px + '" y="' + f(py + 6.4) + '" text-anchor="middle" dominant-baseline="central" font-size="2.6" font-weight="700" fill="#343a40">25V VT</text>';
+        }).join('') +
+        /* 7. CH340G USB-serial cluster: 12 MHz crystal, CH340G SOIC-16, X1 4-pad, LM358 SOIC-8, 4 LEDs */
+        '<rect x="' + f(chCx - 17) + '" y="' + toY(-1.29) + '" width="34" height="13" rx="6.5" fill="#dce3ea" stroke="#64748b" stroke-width="0.9"/>' +
+        '<text x="' + chCx + '" y="' + toY(-1.10) + '" text-anchor="middle" dominant-baseline="central" font-size="2.8" font-weight="700" font-family="monospace" fill="#495057">H12.000K1C</text>' +
+        '<g stroke="#cfd6de" stroke-width="1.3">' + chPins + '</g>' +
+        '<rect x="' + f(chCx - 17) + '" y="' + f(chCy - 8) + '" width="34" height="16" rx="1.2" fill="#1c2026" stroke="#495057" stroke-width="0.8"/>' +
+        '<text x="' + chCx + '" y="' + chCy + '" text-anchor="middle" dominant-baseline="central" font-size="4.6" font-weight="700" font-family="monospace" fill="#adb5bd">CH340G</text>' +
+        /* X1 4-pad white box (1st pad square) */
+        '<rect x="' + f(chCx - 14) + '" y="' + f(toY(0.26) - 4.5) + '" width="28" height="9" rx="1" fill="none" stroke="#f1f5f9" stroke-width="0.7"/>' +
+        '<rect x="' + f(chCx - 11.4) + '" y="' + f(toY(0.26) - 2.3) + '" width="4.6" height="4.6" fill="#d8e0e8"/>' +
+        '<circle cx="' + f(chCx - 2.8) + '" cy="' + toY(0.26) + '" r="2.3" fill="#d8e0e8"/>' +
+        '<circle cx="' + f(chCx + 3.4) + '" cy="' + toY(0.26) + '" r="2.3" fill="#d8e0e8"/>' +
+        '<circle cx="' + f(chCx + 9.6) + '" cy="' + toY(0.26) + '" r="2.3" fill="#d8e0e8"/>' +
+        '<text x="' + f(chCx - 18.2) + '" y="' + toY(0.26) + '" transform="rotate(-90 ' + f(chCx - 18.2) + ' ' + toY(0.26) + ')" text-anchor="middle" dominant-baseline="central" font-size="4.2" font-weight="700" font-family="monospace" fill="#f1f5f9">X1</text>' +
+        /* LM358 SOIC-8 */
+        '<g stroke="#cfd6de" stroke-width="1.3">' + lmPins + '</g>' +
+        '<rect x="' + f(lmCx - 9) + '" y="' + f(lmCy - 6) + '" width="18" height="12" rx="1" fill="#1c2026" stroke="#495057" stroke-width="0.75"/>' +
+        '<text x="' + lmCx + '" y="' + lmCy + '" text-anchor="middle" dominant-baseline="central" font-size="3.2" font-weight="700" font-family="monospace" fill="#adb5bd">LM358</text>' +
+        /* 4 SMD Status LEDs: TX, RX, L, ON */
+        [
+          { y: 66,  c: '#ffd43b', t: 'TX' },
+          { y: 80,  c: '#ffd43b', t: 'RX' },
+          { y: 104, c: '#f8f9fa', t: 'L'  },
+          { y: 118, c: '#51cf66', t: 'ON' }
+        ].map(function (ld) {
+          return '<rect x="137.4" y="' + (ld.y - 2.0) + '" width="6.8" height="4.0" rx="0.6" fill="' + ld.c + '" stroke="#343a40" stroke-width="0.45"/>' +
+            '<rect x="131.6" y="' + (ld.y - 1.5) + '" width="4.2" height="3.0" fill="#181c22" stroke="#adb5bd" stroke-width="0.3"/>' +
+            '<text x="147.0" y="' + ld.y + '" text-anchor="start" dominant-baseline="central" font-size="4.0" font-weight="700" font-family="sans-serif" fill="#f1f5f9">' + ld.t + '</text>';
+        }).join('') +
+        /* 8. Center 100-pin ATMEGA2560 TQFP-100 */
+        '<g stroke="#cfd6de" stroke-width="0.9">' + qfpPins + '</g>' +
+        '<rect x="' + f(mcuCx - mcuH) + '" y="' + f(mcuCy - mcuH) + '" width="' + mcuS + '" height="' + mcuS + '" rx="2.0" fill="#1a1e24" stroke="#495057" stroke-width="0.95"/>' +
+        '<circle cx="' + f(mcuCx - 19.5) + '" cy="' + f(mcuCy - 19.5) + '" r="1.8" fill="#6c757d"/>' +
+        '<text x="' + mcuCx + '" y="' + f(mcuCy - 8.0) + '" text-anchor="middle" dominant-baseline="central" font-size="5.6" font-weight="700" font-family="sans-serif" fill="#9aa4ae">ATMEL</text>' +
+        '<text x="' + mcuCx + '" y="' + mcuCy + '" text-anchor="middle" dominant-baseline="central" font-size="5.6" font-weight="700" font-family="monospace" fill="#b8c2cc">ATMEGA2560</text>' +
+        '<text x="' + mcuCx + '" y="' + f(mcuCy + 8.0) + '" text-anchor="middle" dominant-baseline="central" font-size="4.8" font-weight="700" font-family="monospace" fill="#8f9aa6">16U-TH</text>' +
+        /* 9. Center-right 2×3 ICSP male header + RESET tactile switch */
+        '<text x="' + toX(1.52) + '" y="80.2" text-anchor="middle" dominant-baseline="central" font-size="4.8" font-weight="700" font-family="monospace" fill="#f1f5f9">ICSP</text>' +
+        '<text x="237.6" y="89.4" text-anchor="middle" dominant-baseline="central" font-size="4.2" font-weight="700" font-family="monospace" fill="#f1f5f9">1</text>' +
+        renderMale2x3(1.52, 0.06) +
+        '<text x="268.0" y="' + toY(0.06) + '" transform="rotate(-90 268.0 ' + toY(0.06) + ')" text-anchor="middle" dominant-baseline="central" font-size="4.2" font-weight="700" font-family="sans-serif" fill="#f1f5f9">RESET</text>' +
+        '<rect x="' + f(toX(2.48) - 10.2) + '" y="' + f(toY(0.06) - 10.2) + '" width="20.4" height="20.4" rx="2" fill="#dce3ea" stroke="#64748b" stroke-width="0.95"/>' +
+        '<circle cx="' + toX(2.48) + '" cy="' + toY(0.06) + '" r="5.6" fill="#a84a3b" stroke="#6b291f" stroke-width="0.85"/>' +
+        /* 10. Main silkscreen title MEGA 2560 */
+        '<text x="' + toX(2.38) + '" y="130.0" text-anchor="middle" dominant-baseline="central" font-size="9.4" font-weight="800" font-family="sans-serif" fill="#ffffff" letter-spacing="0.5">MEGA 2560</text>' +
+        /* 11. Top & Bottom vertical pin labels + group lines */
+        renderVertLabels(top1Pins, ['SCL','SDA','AREF','GND','13','12','11','10','9','8'], 23.0, 'end', 5.2) +
+        renderVertLabels(top2Pins, ['7','6','5','4','3','2','TX0→1','RX0←0'], 23.0, 'end', 5.0) +
+        renderVertLabels(top3Pins, ['TX3 14','RX3 15','TX2 16','RX2 17','TX1 18','RX1 19','SDA 20','SCL 21'], 23.0, 'end', 4.8) +
+        '<line x1="' + toX(-1.24) + '" y1="43.2" x2="' + toX(0.68) + '" y2="43.2" stroke="#f1f5f9" stroke-width="1.05"/>' +
+        '<text x="' + toX(-0.28) + '" y="48.2" text-anchor="middle" dominant-baseline="central" font-size="5.2" font-weight="700" font-family="sans-serif" fill="#f1f5f9">PWM</text>' +
+        '<line x1="' + toX(1.36) + '" y1="44.2" x2="' + toX(3.36) + '" y2="44.2" stroke="#f1f5f9" stroke-width="1.05"/>' +
+        '<text x="' + toX(2.36) + '" y="49.4" text-anchor="middle" dominant-baseline="central" font-size="4.6" font-weight="700" font-family="sans-serif" fill="#f1f5f9">COMMUNICATION</text>' +
+        renderVertLabels(bot1Pins, ['','5V','RESET','3.3V','5V','GND','GND','VIN'], 169.0, 'start', 4.9) +
+        renderVertLabels(bot2Pins, ['A0','A1','A2','A3','A4','A5','A6','A7'], 169.0, 'start', 5.0) +
+        renderVertLabels(bot3Pins, ['A8','A9','A10','A11','A12','A13','A14','A15'], 169.0, 'start', 4.8) +
+        '<line x1="' + toX(-2.58) + '" y1="150.2" x2="' + toX(-0.84) + '" y2="150.2" stroke="#f1f5f9" stroke-width="1.05"/>' +
+        '<text x="' + toX(-1.71) + '" y="145.0" text-anchor="middle" dominant-baseline="central" font-size="5.0" font-weight="700" font-family="sans-serif" fill="#f1f5f9">POWER</text>' +
+        '<line x1="' + toX(-0.68) + '" y1="155.2" x2="' + toX(3.46) + '" y2="155.2" stroke="#f1f5f9" stroke-width="1.05"/>' +
+        '<text x="' + toX(1.39) + '" y="149.6" text-anchor="middle" dominant-baseline="central" font-size="5.0" font-weight="700" font-family="sans-serif" fill="#f1f5f9">ANALOG IN</text>' +
+        /* 12. Right 2×18 DIGITAL labels */
+        '<text x="323.0" y="96.0" transform="rotate(-90 323.0 96.0)" text-anchor="middle" dominant-baseline="central" font-size="6.0" font-weight="800" font-family="sans-serif" fill="#f1f5f9" letter-spacing="0.8">DIGITAL</text>' +
+        rightLabelsSvg +
+        /* 13. All 7 realistic beveled female socket headers (86 sockets total) */
+        renderRowHeaderSvg(top1Pins, toY(-2.38)) +
+        renderRowHeaderSvg(top2Pins, toY(-2.38)) +
+        renderRowHeaderSvg(top3Pins, toY(-2.38)) +
+        renderRowHeaderSvg(bot1Pins, toY(2.38)) +
+        renderRowHeaderSvg(bot2Pins, toY(2.38)) +
+        renderRowHeaderSvg(bot3Pins, toY(2.38)) +
+        renderRight2x18HeaderSvg();
+
+      var infoRegions = [
+        {
+          id: 'mega_icsp',
+          label: 'ICSP (ATMEGA2560)',
+          x: f(toX(1.52) - PITCH_PX), y: f(toY(0.06) - PITCH_PX * 1.5),
+          w: f(PITCH_PX * 2), h: f(PITCH_PX * 3),
+          tooltip: 'ATMEGA2560 ICSP 6핀 — 하드웨어 SPI (D50 MISO / D51 MOSI / D52 SCK)와 내부 공유'
+        },
+        {
+          id: 'mega_x1',
+          label: 'X1 보조 패드',
+          x: f(chCx - 14), y: f(toY(0.26) - 4.5), w: 28, h: 9,
+          tooltip: 'CH340G 보조 패드 X1 — 일반 센서 배선 미사용'
+        }
+      ];
+
+      return {
+        kind: 'arduino_mega',
+        name: 'Arduino Mega 2560',
+        shortName: 'Mega 2560',
+        category: 'control',
+        badge: '5V · 86핀 실측',
+        socketStyle: 'female_header',
+        w: 376,
+        h: 192,
+        pins: allPins,
+        infoRegions: infoRegions,
+        svg: function () { return megaSvgCache; }
+      };
+    })(),
     arduino_uno: (function () {
       var S = 34;
       var CX = 141.3;

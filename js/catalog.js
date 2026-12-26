@@ -481,11 +481,11 @@
       {
         kind: 'arduino_mega',
         name: 'Arduino Mega 2560',
-        sx: 10.16, sy: 1.5, sz: 5.33,
-        color: '#00979c',
-        pin: 'USB Serial',
+        sx: 10.15, sy: 1.26, sz: 5.33,
+        color: '#0d4c92',
+        pin: 'USB Serial · 86핀',
         category: 'control',
-        memo: '메인 센서 계측 및 PWM/서보 제어 보드'
+        memo: 'Arduino Mega 2560 R3 (CH340G, 기판 101.5×53.3mm, 암 헤더 높이 8.0mm, 54 디지털 + 16 아날로그 + 4 UART)'
       },
       {
         kind: 'arduino_uno',
