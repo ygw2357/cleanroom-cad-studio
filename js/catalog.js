@@ -452,11 +452,11 @@
       {
         kind: 'rgb_led',
         name: 'RGB 상태 LED',
-        sx: 2, sy: 1.5, sz: 0.8,
-        color: '#ff922b',
-        pin: 'D41~D43',
+        sx: 2.4, sy: 1.26, sz: 2.0,
+        color: '#14161A',
+        pin: 'D41~D43 (V/R/G/B)',
         category: 'actuator',
-        memo: '청정도·양압·인터록 상태 표시등'
+        memo: 'YUROBOT LED-RGB 공통 양극(Common Anode) 확산형 8mm RGB LED 모듈 (24×20mm, 220Ω 내장, 우측 4핀 위→아래 V/R/G/B · Active-LOW)'
       }
     ],
     control: [

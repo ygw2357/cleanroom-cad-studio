@@ -816,7 +816,8 @@
       if (!nodeConnectedPower[nd.id]) {
         issues.push({ severity: 'info', nodeId: nd.id, title: '전원 미연결', detail: (nd.label || def.name) + ' — VCC/전원 핀이 연결되지 않았습니다.' });
       }
-      if (!nodeConnectedGnd[nd.id]) {
+      var hasGndPin = Array.isArray(def.pins) && def.pins.some(function (p) { return p.role === 'gnd'; });
+      if (hasGndPin && !nodeConnectedGnd[nd.id]) {
         issues.push({ severity: 'info', nodeId: nd.id, title: 'GND 미연결', detail: (nd.label || def.name) + ' — GND 핀이 연결되지 않았습니다.' });
       }
     });

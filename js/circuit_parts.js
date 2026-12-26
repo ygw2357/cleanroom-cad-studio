@@ -2214,24 +2214,174 @@
           '<text x="51" y="60" text-anchor="middle" font-size="8" font-weight="700" fill="#fff">SG90</text>';
       }
     },
-    rgb_led: {
-      kind: 'rgb_led', name: 'RGB 상태 LED', shortName: 'RGB LED', category: 'actuator', badge: 'D41~D43',
-      w: 104, h: 78,
-      pins: [
-        { id:'GND', label:'GND', x:22, y:70, role:'gnd', voltage:'0V', protocol:'공통 음극', side:'bottom' },
-        { id:'R',   label:'R',   x:42, y:70, role:'pwm', voltage:'5V', protocol:'Red 채널', side:'bottom' },
-        { id:'G',   label:'G',   x:62, y:70, role:'pwm', voltage:'5V', protocol:'Green 채널', side:'bottom' },
-        { id:'B',   label:'B',   x:82, y:70, role:'pwm', voltage:'5V', protocol:'Blue 채널', side:'bottom' }
-      ],
-      svg: function () {
-        return '<rect x="12" y="10" width="80" height="56" rx="6" fill="#2b303a" stroke="#111" stroke-width="2"/>' +
-          '<circle cx="52" cy="34" r="16" fill="#ffe8cc" stroke="#fd7e14" stroke-width="2"/>' +
-          '<circle cx="46" cy="32" r="4" fill="#ff6b6b"/>' +
-          '<circle cx="58" cy="32" r="4" fill="#51cf66"/>' +
-          '<circle cx="52" cy="40" r="4" fill="#339af0"/>' +
-          '<text x="52" y="61" text-anchor="middle" font-size="7" font-weight="700" fill="#f8f9fa">RGB LED</text>';
+    rgb_led: (function () {
+      // YUROBOT LED-RGB Common Anode module (24 × 20 mm, 3.4 px/mm) — right pins top → bottom: V · R · G · B
+      var pins = [
+        {
+          id: 'V', label: 'V', x: 110.5, y: 25.0,
+          role: 'power_5v', voltage: '3.3~5V', side: 'right', pinStyle: 'male_pin',
+          protocol: 'V (VCC / 공통 양극): DC 5V (또는 3.3V) 전원 연결 — GND가 아니라 VCC에 연결하는 Common Anode 방식'
+        },
+        {
+          id: 'R', label: 'R', x: 110.5, y: 33.7,
+          role: 'pwm', voltage: '5V', side: 'right', pinStyle: 'male_pin',
+          protocol: 'R (Red): 빨강 채널 (220Ω 저항 내장 — 아두이노 PWM 핀 연결, Active-LOW: LOW/0일 때 점등, HIGH/255일 때 소등)'
+        },
+        {
+          id: 'G', label: 'G', x: 110.5, y: 42.3,
+          role: 'pwm', voltage: '5V', side: 'right', pinStyle: 'male_pin',
+          protocol: 'G (Green): 초록 채널 (220Ω 저항 내장 — 아두이노 PWM 핀 연결, Active-LOW: LOW/0일 때 점등)'
+        },
+        {
+          id: 'B', label: 'B', x: 110.5, y: 51.0,
+          role: 'pwm', voltage: '5V', side: 'right', pinStyle: 'male_pin',
+          protocol: 'B (Blue): 파랑 채널 (220Ω 저항 내장 — 아두이노 PWM 핀 연결, Active-LOW: LOW/0일 때 점등)'
+        }
+      ];
+
+      function renderSilverHole(cx, cy) {
+        return '' +
+          '<circle cx="' + cx + '" cy="' + cy + '" r="6.6" fill="#C8CFD8" stroke="#8F99A6" stroke-width="0.6"/>' +
+          '<circle cx="' + cx + '" cy="' + cy + '" r="4.6" fill="#f8fafc" stroke="#64748b" stroke-width="0.35"/>';
       }
-    }
+
+      function renderRes221(cx, cy) {
+        var x = +(cx - 5.3).toFixed(2);
+        var y = +(cy - 2.6).toFixed(2);
+        return '' +
+          '<rect x="' + x + '" y="' + y + '" width="10.6" height="5.2" rx="0.5" fill="#171b21" stroke="#3c434f" stroke-width="0.3"/>' +
+          '<rect x="' + x + '" y="' + y + '" width="1.7" height="5.2" rx="0.25" fill="#d5dce3"/>' +
+          '<rect x="' + (x + 8.9).toFixed(2) + '" y="' + y + '" width="1.7" height="5.2" rx="0.25" fill="#d5dce3"/>' +
+          '<text x="' + cx + '" y="' + cy + '" text-anchor="middle" dominant-baseline="central" font-size="3.1" font-weight="700" font-family="monospace" fill="#eef2f6">221</text>';
+      }
+
+      var headerRows = [
+        { label: 'V', y: 25.0 },
+        { label: 'R', y: 33.7 },
+        { label: 'G', y: 42.3 },
+        { label: 'B', y: 51.0 }
+      ];
+      var pinLabelsSvg = headerRows.map(function (r) {
+        return '' +
+          '<text x="70.8" y="' + r.y + '" text-anchor="end" dominant-baseline="central" font-size="4.6" font-weight="800" font-family="sans-serif" fill="#eef2f6">' + r.label + '</text>' +
+          '<line x1="73.6" y1="' + (r.y - 2.6).toFixed(2) + '" x2="73.6" y2="' + (r.y + 2.6).toFixed(2) + '" stroke="#eef2f6" stroke-width="0.65" stroke-linecap="round"/>';
+      }).join('');
+
+      var malePinsSvg = headerRows.map(function (r) {
+        var py = +(r.y - 1.2).toFixed(2);
+        return '' +
+          '<polygon points="84.6,' + py + ' 113.0,' + py + ' 114.5,' + r.y + ' 113.0,' + (py + 2.4).toFixed(2) + ' 84.6,' + (py + 2.4).toFixed(2) + '" fill="url(#rgbled-gold-pin)" stroke="#8c7538" stroke-width="0.35"/>';
+      }).join('');
+
+      // YUROBOT white vector logo (matching BH1750 family)
+      var yurobotSvg =
+        '<g transform="translate(12.2, 59.0)" fill="none" stroke="#eef2f6" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round">' +
+          '<path d="M0.4,0.4 L2.6,3.7 L4.8,0.4 M2.6,3.7 L2.6,7.0"/>' +
+          '<path d="M6.8,0.4 L6.8,5.6 Q6.8,7.0 8.2,7.0 L9.8,7.0 Q11.2,7.0 11.2,5.6 L11.2,0.4"/>' +
+          '<path d="M13.4,7.0 L13.4,0.4 L16.2,0.4 Q17.6,0.4 17.6,2.1 Q17.6,3.8 16.2,3.8 L13.4,3.8 M15.6,3.8 L17.6,7.0"/>' +
+          '<rect x="19.6" y="0.4" width="5.2" height="6.6" rx="2.3"/>' +
+          '<circle cx="21.3" cy="2.8" r="0.55" fill="#eef2f6" stroke="none"/>' +
+          '<circle cx="23.1" cy="2.8" r="0.55" fill="#eef2f6" stroke="none"/>' +
+          '<path d="M21.0,4.8 Q22.2,5.7 23.4,4.8" stroke-width="0.8"/>' +
+          '<path d="M26.9,7.0 L26.9,0.4 L29.7,0.4 Q31.1,0.4 31.1,2.0 Q31.1,3.5 29.5,3.6 L26.9,3.6 M29.5,3.6 Q31.3,3.7 31.3,5.3 Q31.3,7.0 29.7,7.0 L26.9,7.0"/>' +
+          '<rect x="33.3" y="0.4" width="4.8" height="6.6" rx="2.3"/>' +
+          '<path d="M39.6,0.4 L43.4,0.4 M41.5,0.4 L41.5,7.0"/>' +
+        '</g>';
+
+      var rgbSvgCache =
+        '<defs>' +
+          '<linearGradient id="rgbled-gold-pin" x1="0%" y1="0%" x2="0%" y2="100%">' +
+            '<stop offset="0%" stop-color="#EAD798"/>' +
+            '<stop offset="45%" stop-color="#D4BE7A"/>' +
+            '<stop offset="100%" stop-color="#A89150"/>' +
+          '</linearGradient>' +
+          '<radialGradient id="rgbled-dome-grad" cx="38%" cy="34%" r="68%">' +
+            '<stop offset="0%" stop-color="#FFFFFF"/>' +
+            '<stop offset="42%" stop-color="#EEF2F7"/>' +
+            '<stop offset="76%" stop-color="#DCE3EC"/>' +
+            '<stop offset="100%" stop-color="#B5C0CE"/>' +
+          '</radialGradient>' +
+        '</defs>' +
+        /* 1. Glossy jet-black rounded PCB (24 × 20 mm, r = 2.5 mm) */
+        '<rect x="4" y="4" width="81.6" height="68" rx="8.5" ry="8.5" fill="#14161A" stroke="#060709" stroke-width="1.5"/>' +
+        /* Horizontal dark-gray copper traces (V direct to LED; R/G/B through 221 resistors) */
+        '<g fill="none" stroke="#2c313c" stroke-width="1.3" stroke-linecap="round">' +
+          '<path d="M35.0,28.5 L42.0,25.0 L76.2,25.0"/>' +
+          '<path d="M38.8,33.7 L76.2,33.7"/>' +
+          '<path d="M38.8,42.3 L76.2,42.3"/>' +
+          '<path d="M35.0,47.5 L42.0,51.0 L76.2,51.0"/>' +
+        '</g>' +
+        /* 2. Two smooth silver/tin M3 mounting holes (no gold vias) */
+        renderSilverHole(66.8, 13.4) +
+        renderSilverHole(66.8, 62.6) +
+        /* 3. Left-top white silhouette LED icon (pointing left: 3 rays + dome + flange + 2 legs) */
+        '<g fill="none" stroke="#eef2f6" stroke-width="0.95" stroke-linecap="round" stroke-linejoin="round">' +
+          '<line x1="8.6" y1="14.1" x2="10.8" y2="14.1"/>' +
+          '<line x1="9.6" y1="10.9" x2="11.4" y2="12.1"/>' +
+          '<line x1="9.6" y1="17.3" x2="11.4" y2="16.1"/>' +
+          '<path d="M19.8,11.1 L15.4,11.1 A3.0,3.0 0 0,0 15.4,17.1 L19.8,17.1 Z" fill="#eef2f6" stroke="none"/>' +
+          '<rect x="19.8" y="10.3" width="1.2" height="7.6" rx="0.3" fill="#eef2f6" stroke="none"/>' +
+          '<line x1="21.0" y1="12.7" x2="26.0" y2="12.7" stroke-width="1.05"/>' +
+          '<line x1="21.0" y1="15.5" x2="25.2" y2="15.5" stroke-width="1.05"/>' +
+        '</g>' +
+        /* 4. Top-center title LED-RGB */
+        '<text x="42.5" y="14.2" text-anchor="middle" dominant-baseline="central" font-size="5.8" font-weight="800" font-family="sans-serif" fill="#eef2f6">LED-RGB</text>' +
+        /* 5. Left-mid milky-white diffused 8 mm RGB LED (flange with subtle right D-flat + convex radial dome) */
+        '<path d="M38.5,32.4 A14.8,14.8 0 1,0 38.5,43.6 L38.5,32.4 Z" fill="#C8D1DC" stroke="#8E99A8" stroke-width="0.7" stroke-linejoin="round"/>' +
+        '<circle cx="24.8" cy="38.0" r="13.0" fill="url(#rgbled-dome-grad)" stroke="#aeb9c7" stroke-width="0.45"/>' +
+        /* Faint internal silver lead-frame silhouette inside frosted dome */
+        '<g fill="#7c8796" opacity="0.16">' +
+          '<rect x="19.6" y="34.2" width="3.2" height="7.6" rx="0.6"/>' +
+          '<rect x="23.8" y="32.2" width="2.2" height="11.6" rx="0.5"/>' +
+          '<rect x="27.0" y="34.6" width="2.6" height="6.8" rx="0.5"/>' +
+        '</g>' +
+        /* Soft upper-left diffused specular glint */
+        '<ellipse cx="20.6" cy="33.4" rx="4.0" ry="2.4" fill="#FFFFFF" opacity="0.72" transform="rotate(-28 20.6 33.4)"/>' +
+        /* 6. Three 220 Ω (221) SMD current-limiting resistors on R, G, B lines ONLY (V is direct!) */
+        renderRes221(52.0, 33.7) +
+        renderRes221(52.0, 42.3) +
+        renderRes221(52.0, 51.0) +
+        /* 7. Bottom left~center YUROBOT logo */
+        yurobotSvg +
+        /* 8. Right pin labels (V · R · G · B) & 4 short vertical white divider segments */
+        pinLabelsSvg +
+        /* 9. Right 1×4 black header base & 4 light-gold male pins */
+        '<rect x="76.2" y="20.6" width="8.4" height="34.8" rx="0.8" fill="#1c2026" stroke="#3c434d" stroke-width="0.45"/>' +
+        '<g stroke="#2d333c" stroke-width="0.5">' +
+          '<line x1="76.5" y1="29.35" x2="84.3" y2="29.35"/>' +
+          '<line x1="76.5" y1="38.0"  x2="84.3" y2="38.0"/>' +
+          '<line x1="76.5" y1="46.65" x2="84.3" y2="46.65"/>' +
+        '</g>' +
+        malePinsSvg;
+
+      var infoRegions = [
+        {
+          id: 'rgb_led_dome',
+          label: '확산형 8mm RGB LED (공통 양극)',
+          x: 10.0, y: 23.0, w: 30.0, h: 30.0,
+          tooltip: 'YUROBOT LED-RGB는 공통 양극(Common Anode, V=VCC) 모듈 — R/G/B 핀에 별도 외부 저항 불필요(221=220Ω 내장), 코드 제어 시 digitalWrite(pin, LOW) 또는 analogWrite(pin, 255 - brightness)로 반전 구동'
+        },
+        {
+          id: 'rgb_led_resistors',
+          label: '220Ω(221) 전류 제한 저항 ×3',
+          x: 46.0, y: 30.5, w: 12.0, h: 24.0,
+          tooltip: 'R·G·B 채널 각각에 220Ω(221) SMD 전류 제한 저항 내장 — V(공통 양극) 핀은 LED 양극에 직결'
+        }
+      ];
+
+      return {
+        kind: 'rgb_led',
+        name: 'RGB 상태 LED',
+        shortName: 'LED-RGB',
+        category: 'actuator',
+        badge: 'Common Anode · V/R/G/B',
+        w: 118,
+        h: 76,
+        pins: pins,
+        infoRegions: infoRegions,
+        svg: function () { return rgbSvgCache; }
+      };
+    })()
   };
 
   CP.getList = function () {
