@@ -381,7 +381,7 @@
         color: '#4c2a85',
         pin: 'Pi I2C 3.3V (GPIO2/3)',
         category: 'sensor',
-        memo: '동료 v4.6 메인 센서 S1 (20×16mm, 온도·습도 ±0.3°C/±2% + 기압, 파이 물리 1/3/5/9번 · 3.3V 전용 5V 금지!)'
+        memo: '동료 v5.0 메인 센서 S1 (20×16mm, 온도·습도 ±0.3°C/±2% + 절대기압 hPa 결정 107 관제 표시·기록/차압 S9와 구분, 파이 물리 1/3/5/9번 · 3.3V 전용 5V 금지!)'
       },
       {
         kind: 'leak_copper',
@@ -390,7 +390,16 @@
         color: '#c87533',
         pin: 'A3 (INPUT_PULLUP)',
         category: 'sensor',
-        memo: '동료 v4.6 S13 가습실 밑 물받이 누수 감지선 (맨 구리선 2가닥 1cm 간격, 쉴드 A3 S/G · 1초당 1ms 풀업)'
+        memo: '동료 v4.6+ S13 가습실 밑 물받이 누수 감지선 (맨 구리선 2가닥 1cm 간격, 쉴드 A3 S/G · 1초당 1ms 풀업)'
+      },
+      {
+        kind: 'estop_button',
+        name: '비상 정지 버튼 (YFROBOT A2)',
+        sx: 3.0, sy: 1.5, sz: 2.2,
+        color: '#d92626',
+        pin: 'D33 (V/G/S · LOW=누름)',
+        category: 'sensor',
+        memo: '동료 v5.0(결정 106) YFROBOT Sensor Module A2 빨간 비상 정지 시연 버튼 (30×22mm, 저항 내장, 쉴드 D33 V/G/S 직결 · LOW=누름 · 40cm · 정식 전원 차단은 멀티탭 스위치)'
       },
       {
         kind: 'door_foil_contact',
@@ -510,7 +519,7 @@
         color: '#1e6f50',
         pin: 'D47/48 · D31/32 (5V)',
         category: 'actuator',
-        memo: '동료 v4.7 출입 안내 LCD1602 + PCF8574 I2C 백팩 (80×36mm, #2 나가기 RC522 #2 바로 위 D47/48 · #3 들어가기 RC522 #1 바로 위 D31/32, 표시: READY/TAP CARD · ENTER · WAIT · ERROR/CALL STAFF)'
+        memo: '동료 v5.0 출입 안내 LCD1602 + PCF8574 I2C 백팩 (80×36mm, #2 안쪽 모형 RC522 위·정면 창 뒤 D47/48 · 115cm, #3 들어가기 RC522 #1 위 D31/32 · 65cm, 표시: READY/TAP CARD · ENTER · WAIT · ERROR/CALL STAFF)'
       },
       {
         kind: 'servo_sf006c',
@@ -528,7 +537,7 @@
         color: '#1f5fb0',
         pin: 'D6 MOSFET (12V · 1N4007)',
         category: 'actuator',
-        memo: '동료 v4.6 가습실 12V 80×80×20mm 0.2A 2선 팬 (AOD4184 #3 D6 스위칭 + 1N4007 역기전력 방지 다이오드, 기존 fan_80 5V 별도 유지)'
+        memo: '동료 v5.0 가습실 12V 80×80×20mm 0.2A 2선 팬 (AOD4184 #3 D6 스위칭 + 1N4007 역기전력 방지 다이오드, 결정 100: 가습실 문 열림 시에만 가동 · 140cm, 기존 fan_80 5V 별도 유지)'
       },
       {
         kind: 'humid_wick',

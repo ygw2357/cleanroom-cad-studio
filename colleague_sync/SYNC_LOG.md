@@ -5,11 +5,44 @@
 ---
 
 ## 최신 동기화 상태
-- **Last Synced Commit:** `3bec2fe44dafca154e383521c540067075f6191d` (`3bec2fe`)
-- **Colleague Design Version:** `v4.7` (2026-12-26)
-- **Last Synced Date:** `2026-12-26`
+- **Last Synced Commit:** `fc3d83004f213b30a67be78d44bb155c6d89240b` (`fc3d830`)
+- **Colleague Design Version:** `v5.0` (2026-12-28)
+- **Last Synced Date:** `2026-12-28`
 - **Colleague Repo (Read-Only):** `https://github.com/Newvvi/2026_27_CLEANROOM-ENV-CONTROL`
-- **Commit Summary:** `Merge pull request #29 from Newvvi/part/integration — feat(integration): 설계 v4.7, LCD1602를 RC522 바로 위로, 이상 단어를 ERROR / CALL STAFF로`
+- **Commit Summary:** `Merge pull request #34 from Newvvi/part/integration — feat(integration): 비상 정지 버튼 3개, S1 절대기압, 카메라 영상 칸 (설계 v5.0, 펌웨어 0.3.5)`
+
+---
+
+## [2026-12-28] 증분 동기화 (`3bec2fe` → `fc3d830` / 설계 v4.8 ~ v5.0)
+
+### 1. 복사/갱신된 파일 목록 (`colleague_sync/`, 총 39개, `.git` 없음 · 동료 HTML CAD/펌웨어/파이 코드 제외)
+- **루트 (2):** `CHANGELOG.md`, `부품_목록.md`
+- **설계 문서 (5):** `docs/결정_기록.md`, `docs/관제와_제어_설계.md`, `docs/목표_숫자의_근거.md`, `docs/3d/design_latest.json`, `docs/그림/공기가_도는_길.png`
+- **구조 (7):** `구조/센서_자리와_보정.md`, `구조/재단표.md`, 도면 PNG 5장(`리턴플랩_도면.png`, `상자_전체_도면.png`, `센서_자리_도면.png`, `에어샤워실_도면.png`, `전시카메라_배치도.png`)
+- **전기 문서 (7):** `전기/5V2A_센서레일.md`, `전기/5V3A_라즈베리파이_메가.md`, `전기/5V3A_서보보드.md`, `전기/선_길이.md`, `전기/전기_작업순서.md`, `전기/전원과_배선.md`, `전기/전체_핀맵.md`
+- **전기 그림 (11):** 배선도·납땜배치도·핀맵 PNG 11장
+- **인쇄용 PDF (3):** `전기/납땜배치도_모음_인쇄용.pdf`, `전기/배선도_모음_인쇄용.pdf`, `전기/핀맵_모음_인쇄용.pdf`
+- **파트 (4):** `파트/공기청정/리턴플랩.md`, `파트/온습도/온습도_제어.md`, `파트/통합관제/에어샤워실.md`, `파트/통합관제/카메라_사람감지.md`
+
+### 2. 내 CAD(`cleanroom_cad_studio`) 반영 항목
+- **3D 신규 부품 추가 (`js/catalog.js`, `js/geometry.js`):**
+  - `estop_button` — `비상 정지 버튼 (YFROBOT A2)` (`3.0×1.5×2.2cm`, 빨간 푸시 캡 + 저항 내장 기판 + 3핀 `V/G/S` 헤더, `D33`)
+  - 동료 동기화 부품 메모 갱신: `aht20_bmp280` (절대기압 hPa), `lcd1602_i2c` (`#2` 정면 창 뒤 115cm · `#3` 65cm), `fan_80_12v` (문 열림 시 가동 · 140cm)
+- **3D `colleague_sync` 보드 갱신 (`js/seed_v50.js`, `js/templates.js`, `index.html`):**
+  - 4개 보드 드롭다운 구조(`b668b0b`) 및 `my_full_model`, `clean_zone`, `empty_workbench`, 기존 `v42`/`v46`/`v47` 시드 보존
+  - `convertV35ToItems`에 `isV50` 팬/팬판 ID 매핑(`o196/o197/o199/o357/o168`, 날개 스킵 `o169/o198/o200/o358`) 추가
+  - `getColleagueVersion()` → `v5.0` (461개 원본 파츠 → 457개 렌더링 항목: 정면 창 OHP 필름 `o280`, 비상 정지 버튼 `o282~o287`, RC522 모형 `o273`, LCD #2 `o274`)
+- **2D 회로 (`js/circuit_parts.js` — 기존 정교화 부품·프리셋 ID 미수정):**
+  - 신규 전기 부품 `estop_button` SVG·`V/G/S` 핀·툴팁·`infoRegions` 추가 (메가 쉴드 V2.0 `D33_V/D33_G/D33` 직결, `LOW=누름`)
+  - `aht20_bmp280` (절대기압 hPa 안내), `lcd1602_i2c` (`#2` 안쪽 모형 위·정면 창 뒤 115cm) 갱신
+  - 동료 프리셋 라벨(`v5.0`), `colleague_v46_full` 및 `colleague_v46_pi_mega`에 `estop_button` 배선(`D33` V/G/S) 및 가이드 단계 추가
+
+### 3. 충돌 / 보류 항목
+- **v4.8~v5.0 신규 변경 관련 충돌:** 없음 (신규 `estop_button` `D33` 핀은 기존 쉴드 V2.0 빈 핀으로 충돌 0건).
+- **기존 정교화 부품 보호 유지 (변경 없음):**
+  - `ntc10k` (S11/S12): 내 정교화 모델(`58661a3`)은 4핀 모듈(`VCC/GND/DO/AO`), 동료는 2핀 맨 소자(`MF5A-3 10K + 외부 10kΩ`) → 기존 프리셋 `LEAD_A`/`LEAD_B` 참조 8건 보류 유지.
+  - `RGB LED`, `fan_80`(5V) vs `fan_80_12v`(12V), `SDP810` 핀 번호 방향, `HEPA` 원판 vs 재단 크기, 제외/교체 부품(`BH1750`, `SHT31`, `reed_sw`, `Uno R3`, `Sensor Shield V5.0`, `HC-06`, `DFR0034`), `mega_sensor_shield_v2` 218핀 정교화 허브 모두 그대로 보호 유지.
+- **참고(3D 비전기 기구 변경):** `colleague_sync` 보드(`v5.0` 시드)에 정면 창 OHP 필름(`o280`), 우드락 납작 재순환 관(`14×4cm`), 비상 버튼 모형 2개(`o284~o287`), RC522 모형(`o273`)이 그대로 반영됨. `my_full_model`·`clean_zone`은 미변경.
 
 ---
 

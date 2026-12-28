@@ -7716,6 +7716,45 @@
     });
   }
 
+  function buildEstopButton(item, group, clippingPlanes) {
+    // YFROBOT Sensor Module A2 red push button (30 × 22 mm PCB, tactile switch + Ø13 mm red cap + 3-pin V/G/S)
+    var w = Math.max(1.2, Number(item.sx) || 3.0);
+    var h = Math.max(0.6, Number(item.sy) || 1.5);
+    var d = Math.max(1.0, Number(item.sz) || 2.2);
+    var pcbT = 0.16;
+    var pcb = boxMesh(w, pcbT, d, '#181c24', { roughness: 0.44 }, clippingPlanes);
+    pcb.position.y = -h * 0.36;
+    group.add(pcb);
+    addEdges(group, pcb.geometry, '#0b0e13', 0.45, 25, clippingPlanes);
+    // 4 gold corner mounting holes
+    [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(function (pt) {
+      var ring = cylMesh(0.18, 0.18, pcbT + 0.02, 12, '#d8b44e', { metalness: 0.78, roughness: 0.25 }, clippingPlanes);
+      ring.position.set(pt[0] * (w / 2 - 0.28), -h * 0.36, pt[1] * (d / 2 - 0.28));
+      group.add(ring);
+    });
+    // Tactile switch square housing
+    var base = boxMesh(1.2, 0.45, 1.2, '#343a40', { roughness: 0.5 }, clippingPlanes);
+    base.position.set(w * 0.1, -h * 0.36 + pcbT * 0.5 + 0.225, 0);
+    group.add(base);
+    // Glossy red Ø13mm push button cap
+    var cap = cylMesh(0.65, 0.65, 0.68, 22, item.color || '#d92626', { roughness: 0.24, metalness: 0.08 }, clippingPlanes);
+    cap.position.set(w * 0.1, -h * 0.36 + pcbT * 0.5 + 0.66, 0);
+    group.add(cap);
+    // SMD pull-up resistor
+    var res = boxMesh(0.24, 0.1, 0.48, '#212529', { roughness: 0.5 }, clippingPlanes);
+    res.position.set(-w * 0.2, -h * 0.36 + pcbT * 0.5 + 0.05, 0);
+    group.add(res);
+    // 3-pin V/G/S male header along left edge
+    var hdr = boxMesh(0.28, 0.26, 0.9, '#1c2026', { roughness: 0.5 }, clippingPlanes);
+    hdr.position.set(-w * 0.39, -h * 0.36 + pcbT * 0.5 + 0.13, 0);
+    group.add(hdr);
+    [-0.254, 0, 0.254].forEach(function (pz) {
+      var pin = boxMesh(0.06, 0.52, 0.06, '#e2c15d', { metalness: 0.85, roughness: 0.24 }, clippingPlanes);
+      pin.position.set(-w * 0.39, -h * 0.36 + pcbT * 0.5 + 0.32, pz);
+      group.add(pin);
+    });
+  }
+
   G.buildObject3D = function (item, clippingPlanes) {
     var group = new THREE.Group();
     group.name = item.name || item.id;
@@ -7824,6 +7863,8 @@
       buildAHT20BMP280(item, group, clippingPlanes);
     } else if (item.kind === 'leak_copper') {
       buildLeakCopper(item, group, clippingPlanes);
+    } else if (item.kind === 'estop_button') {
+      buildEstopButton(item, group, clippingPlanes);
     } else if (item.kind === 'door_foil_contact') {
       buildDoorFoilContact(item, group, clippingPlanes);
     } else if (item.kind === 'imx477_hq_cam') {

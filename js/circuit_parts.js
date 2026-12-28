@@ -21,9 +21,9 @@
     // 제어 보드 · 모듈 · 전원분배 (11)
     'arduino_mega', 'mega_sensor_shield_v2', 'arduino_uno', 'sensor_shield_v5', 'rpi4',
     'mosfet_hw532', 'fan_board_12v', 'servo_board_5v', 'sensor_rail_5v', 'fuse_block_12v', 'hc06',
-    // 센서 (17)
+    // 센서 (18)
     'aht20_bmp280', 'pm_g7', 'ppd42ns', 'sdp810', 'mq135', 'dht11', 'sht31',
-    'ntc10k', 'bh1750', 'hcsr04', 'rc522', 'reed_sw', 'door_foil_contact', 'leak_copper',
+    'ntc10k', 'bh1750', 'hcsr04', 'rc522', 'reed_sw', 'door_foil_contact', 'leak_copper', 'estop_button',
     'ov5647', 'imx477_hq_cam', 'sound_dfr0034',
     // 공조 · 구동 (9)
     'fan_120', 'fan_80', 'fan_80_12v', 'peltier_kit', 'humidifier', 'servo_sg90', 'servo_sf006c',
@@ -3517,7 +3517,11 @@
         '<text x="90" y="70" text-anchor="middle" font-size="6" font-weight="700" fill="#fff">SDA</text>';
       return {
         kind: 'aht20_bmp280', name: 'AHT20+BMP280 온습도·기압', shortName: 'AHT20+BMP280',
-        category: 'sensor', badge: '3.3V 전용 · S1 메인', w: w, h: h, pins: pins,
+        category: 'sensor', badge: '3.3V · 온습도+절대기압', w: w, h: h, pins: pins,
+        infoRegions: [
+          { id: 'aht_abs_p', label: '절대기압(hPa) vs 차압(Pa)', x: 22, y: 26, w: 66, h: 28,
+            tooltip: '결정 107(v5.0): 파이 4가 BMP280 절대기압(hPa)을 읽어 기록·표시. 목표 +10~15Pa 양압 제어는 반드시 S9 SDP810 차압 센서를 사용.' }
+        ],
         svg: function () { return svgCache; }
       };
     })(),
@@ -3527,8 +3531,8 @@
       var pins = [
         { id: 'GND', label: 'GND', x: 10, y: 24, role: 'gnd',      voltage: '0V', side: 'left', pinStyle: 'male_pin', protocol: '센서 레일(MB-102) − 연결' },
         { id: 'VCC', label: 'VCC', x: 10, y: 39, role: 'power_5v', voltage: '5V', side: 'left', pinStyle: 'male_pin', protocol: '센서 레일(MB-102) +5V 연결 (약 0.05A)' },
-        { id: 'SDA', label: 'SDA', x: 10, y: 54, role: 'i2c_sda',  voltage: '5V', side: 'left', pinStyle: 'male_pin', protocol: 'v4.7: #2 나가기(RC522 #2 위) D47 S (75cm) / #3 들어가기(RC522 #1 위) D31 S (65cm)' },
-        { id: 'SCL', label: 'SCL', x: 10, y: 69, role: 'i2c_scl',  voltage: '5V', side: 'left', pinStyle: 'male_pin', protocol: 'v4.7: #2 나가기(RC522 #2 위) D48 S (75cm) / #3 들어가기(RC522 #1 위) D32 S (65cm)' }
+        { id: 'SDA', label: 'SDA', x: 10, y: 54, role: 'i2c_sda',  voltage: '5V', side: 'left', pinStyle: 'male_pin', protocol: 'v5.0: #2 안쪽 모형 RC522 위(정면 창 뒤) D47 S (115cm) / #3 들어가기(RC522 #1 위) D31 S (65cm)' },
+        { id: 'SCL', label: 'SCL', x: 10, y: 69, role: 'i2c_scl',  voltage: '5V', side: 'left', pinStyle: 'male_pin', protocol: 'v5.0: #2 안쪽 모형 RC522 위(정면 창 뒤) D48 S (115cm) / #3 들어가기(RC522 #1 위) D32 S (65cm)' }
       ];
       var svgCache =
         '<defs><linearGradient id="lcd1602-scr" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#1971c2"/><stop offset="100%" stop-color="#0b4ea2"/></linearGradient></defs>' +
@@ -3546,8 +3550,8 @@
         kind: 'lcd1602_i2c', name: 'LCD1602 + I2C 백팩', shortName: 'LCD1602 I2C',
         category: 'actuator', badge: '5V · SW-I2C 안내', w: w, h: h, pins: pins,
         infoRegions: [
-          { id: 'lcd_bl', label: 'PCF8574 백팩 / v4.7 안내 문구', x: 36, y: 20, w: 126, h: 48,
-            tooltip: 'v4.7(결정 95·96): #2 나가기 RC522 #2 위 0.2cm(75cm), #3 들어가기 RC522 #1 위 3.8cm(65cm). 문구: READY/TAP CARD · ENTER · WAIT · ERROR/CALL STAFF. 백라이트 미점등 시 LED 점퍼 캡 확인.' }
+          { id: 'lcd_bl', label: 'PCF8574 백팩 / v5.0 안내 문구', x: 36, y: 20, w: 126, h: 48,
+            tooltip: 'v5.0(결정 95·96·97·105): #2 안쪽 모형 RC522 위·정면 투명 창 뒤(D47/48 · 115cm), #3 들어가기 RC522 #1 위(D31/32 · 65cm). 문구: READY/TAP CARD · ENTER · WAIT · ERROR/CALL STAFF. 백라이트 미점등 시 LED 점퍼 캡 확인.' }
         ],
         svg: function () { return svgCache; }
       };
@@ -3613,6 +3617,46 @@
       return {
         kind: 'leak_copper', name: '누수 감지선 (맨 구리선 S13)', shortName: 'S13 누수선',
         category: 'sensor', badge: 'A3 · INPUT_PULLUP', w: w, h: h, pins: pins,
+        svg: function () { return svgCache; }
+      };
+    })(),
+
+    estop_button: (function () {
+      var w = 118, h = 86;
+      var pins = [
+        { id: 'V', label: 'V', x: 10, y: 24, role: 'power_5v', voltage: '5V', side: 'left', pinStyle: 'male_pin', protocol: '쉴드 D33 V (5V) 직결 · 센서 레일에 잇지 않음' },
+        { id: 'G', label: 'G', x: 10, y: 43, role: 'gnd',      voltage: '0V', side: 'left', pinStyle: 'male_pin', protocol: '쉴드 D33 G (GND) 직결' },
+        { id: 'S', label: 'S', x: 10, y: 62, role: 'digital',  voltage: '5V (LOW=누름)', side: 'left', pinStyle: 'male_pin', protocol: '쉴드 D33 S — 누르면 LOW(30ms 디바운스), 관제 리셋 전까지 비상 정지 유지' }
+      ];
+      var svgCache =
+        '<defs>' +
+          '<radialGradient id="estop-cap" cx="38%" cy="32%" r="65%">' +
+            '<stop offset="0%" stop-color="#ff6b6b"/>' +
+            '<stop offset="55%" stop-color="#e03131"/>' +
+            '<stop offset="100%" stop-color="#991b1b"/>' +
+          '</radialGradient>' +
+        '</defs>' +
+        '<rect x="16" y="6" width="96" height="74" rx="7" fill="#181c24" stroke="#0b0e13" stroke-width="1.8"/>' +
+        '<circle cx="24" cy="14" r="3.2" fill="#e5c86b" stroke="#8a6f24"/><circle cx="24" cy="14" r="1.5" fill="#f8fafc"/>' +
+        '<circle cx="104" cy="14" r="3.2" fill="#e5c86b" stroke="#8a6f24"/><circle cx="104" cy="14" r="1.5" fill="#f8fafc"/>' +
+        '<circle cx="24" cy="72" r="3.2" fill="#e5c86b" stroke="#8a6f24"/><circle cx="24" cy="72" r="1.5" fill="#f8fafc"/>' +
+        '<circle cx="104" cy="72" r="3.2" fill="#e5c86b" stroke="#8a6f24"/><circle cx="104" cy="72" r="1.5" fill="#f8fafc"/>' +
+        '<rect x="46" y="21" width="44" height="44" rx="5" fill="#343a40" stroke="#64748b" stroke-width="1.2"/>' +
+        '<circle cx="68" cy="43" r="18" fill="url(#estop-cap)" stroke="#7f1d1d" stroke-width="1.2"/>' +
+        '<ellipse cx="62" cy="36" rx="6" ry="3.4" fill="#fff" opacity="0.38" transform="rotate(-24 62 36)"/>' +
+        '<rect x="33" y="37" width="8" height="12" rx="1" fill="#111418" stroke="#94a3b8" stroke-width="0.6"/>' +
+        '<text x="24" y="26" font-size="6.4" font-weight="800" fill="#ff8787">V</text>' +
+        '<text x="24" y="45" font-size="6.4" font-weight="800" fill="#cbd5e1">G</text>' +
+        '<text x="24" y="64" font-size="6.4" font-weight="800" fill="#69db7c">S</text>' +
+        '<text x="68" y="16" text-anchor="middle" font-size="6.2" font-weight="800" fill="#fde68a">YFROBOT A2 · D33</text>' +
+        '<text x="68" y="76" text-anchor="middle" font-size="5.6" font-weight="700" fill="#fca5a5">비상 정지 (LOW=누름)</text>';
+      return {
+        kind: 'estop_button', name: '비상 정지 버튼 (YFROBOT A2)', shortName: '비상 버튼 A2',
+        category: 'sensor', badge: 'D33 · V/G/S · LOW=누름', w: w, h: h, pins: pins,
+        infoRegions: [
+          { id: 'estop_note', label: '비상 정지 시연 버튼 (결정 106)', x: 46, y: 21, w: 44, h: 44,
+            tooltip: 'v5.0: 총 3개 중 바깥벽 1개만 D33에 실배선(안쪽 2개는 모형). 메가 코드로 읽는 시연용이라 단선 시 안 누름 처리 — 전원 차단은 멀티탭 전체 스위치 사용.' }
+        ],
         svg: function () { return svgCache; }
       };
     })(),
@@ -4057,7 +4101,7 @@
       { id: 's_dht2',   kind: 'dht11',                 x: 60,  y: 40,  rot: 0, flipX: false, label: 'S2 DHT11 (청정예비)', memo: 'D23' },
       { id: 's_sdp',    kind: 'sdp810',                x: 200, y: 40,  rot: 0, flipX: false, label: 'S9 SDP810 차압', memo: 'I2C D20/D21 (핀순서 확인)' },
       { id: 's_pm',     kind: 'pm_g7',                 x: 40,  y: 470, rot: 0, flipX: false, label: 'S7 PM-G7 (RX 금지)', memo: 'TX→D17 RX2' },
-      { id: 's_lcd2',   kind: 'lcd1602_i2c',           x: 340, y: 540, rot: 0, flipX: false, label: 'LCD1602 #2 (나가기 RC522 #2 위)', memo: 'D47/D48 SW-I2C · 선 75cm' },
+      { id: 's_lcd2',   kind: 'lcd1602_i2c',           x: 340, y: 540, rot: 0, flipX: false, label: 'LCD1602 #2 (안쪽 모형 RC522 위)', memo: 'D47/D48 SW-I2C · 정면 창 뒤 · 115cm' },
       { id: 's_lcd3',   kind: 'lcd1602_i2c',           x: 560, y: 540, rot: 0, flipX: false, label: 'LCD1602 #3 (들어가기 RC522 #1 위)', memo: 'D31/D32 SW-I2C · 선 65cm' },
       { id: 's_leak',   kind: 'leak_copper',           x: 280, y: 420, rot: 0, flipX: false, label: 'S13 누수선 (가습실)', memo: 'A3 S/G' },
       { id: 's_f14',    kind: 'door_foil_contact',     x: 740, y: 40,  rot: 0, flipX: false, label: 'S14 바깥문 접점', memo: 'D22 S/G' },
@@ -4118,11 +4162,12 @@
   function buildPresetPiMega() {
     var nodes = [
       { id: 'p_pi',     kind: 'rpi4',                  x: 80,  y: 190, rot: 0, flipX: false, label: 'Raspberry Pi 4 (제어부)', memo: 'W&T 5V 3A · GPIO 3.3V' },
-      { id: 'p_aht',    kind: 'aht20_bmp280',          x: 100, y: 40,  rot: 0, flipX: false, label: 'S1 AHT20+BMP280', memo: '3.3V 전용 (5V 금지)' },
+      { id: 'p_aht',    kind: 'aht20_bmp280',          x: 100, y: 40,  rot: 0, flipX: false, label: 'S1 AHT20+BMP280', memo: '3.3V · 온습도+절대기압' },
       { id: 'p_rfid1',  kind: 'rc522',                 x: 470, y: 40,  rot: 0, flipX: false, label: 'RC522 #1 (입실 CE0)', memo: '3.3V 전용 · SPI 0.0' },
-      { id: 'p_rfid2',  kind: 'rc522',                 x: 690, y: 40,  rot: 0, flipX: false, label: 'RC522 #2 (퇴실 CE1)', memo: '3.3V · #1 데이지체인 45cm' },
+      { id: 'p_rfid2',  kind: 'rc522',                 x: 690, y: 40,  rot: 0, flipX: false, label: 'RC522 #2 (퇴실 CE1)', memo: '3.3V · #1 데이지체인 40cm · 총 ~100cm' },
       { id: 'p_shield', kind: 'mega_sensor_shield_v2', x: 470, y: 240, rot: 0, flipX: false, label: 'Mega 쉴드 V2.0 (USB 연결)', memo: '파이 USB-A ↔ 메가 USB-B' },
-      { id: 'p_rgb',    kind: 'rgb_led',               x: 640, y: 500, rot: 0, flipX: false, label: 'RGB LED #1 (충돌: 공통양극 vs 음극)', memo: '내 모델 V=5V/220Ω · 동료 G=GND/330Ω' }
+      { id: 'p_rgb',    kind: 'rgb_led',               x: 640, y: 500, rot: 0, flipX: false, label: 'RGB LED #1 (충돌: 공통양극 vs 음극)', memo: '내 모델 V=5V/220Ω · 동료 G=GND/330Ω' },
+      { id: 'p_estop',  kind: 'estop_button',          x: 880, y: 310, rot: 0, flipX: false, label: '비상 정지 시연 버튼 (D33)', memo: 'YFROBOT A2 · V/G/S · LOW=누름 · 40cm' }
     ];
     var wires = [
       { id: 'pm_01', from: { node: 'p_pi', pin: '3V3' },          to: { node: 'p_aht', pin: 'VIN' }, color: '#7048e8', style: 'curved', note: '파이 물리 1번(3.3V) → S1' },
@@ -4148,7 +4193,11 @@
       { id: 'pm_19', from: { node: 'p_shield', pin: 'D41' },     to: { node: 'p_rgb', pin: 'R' }, color: '#e03131', style: 'curved', note: 'D41 → R (동료는 외부 330Ω)' },
       { id: 'pm_20', from: { node: 'p_shield', pin: 'D42' },     to: { node: 'p_rgb', pin: 'G' }, color: '#2f9e44', style: 'curved', note: 'D42 → G (동료는 외부 330Ω)' },
       { id: 'pm_21', from: { node: 'p_shield', pin: 'D43' },     to: { node: 'p_rgb', pin: 'B' }, color: '#1971c2', style: 'curved', note: 'D43 → B (동료는 외부 330Ω)' },
-      { id: 'pm_22', from: { node: 'p_shield', pin: 'D41_V' },   to: { node: 'p_rgb', pin: 'V' }, color: '#e03131', style: 'curved', note: '충돌주의: 내 모델 공통양극 V=5V / 동료 공통음극 D41_G' }
+      { id: 'pm_22', from: { node: 'p_shield', pin: 'D41_V' },   to: { node: 'p_rgb', pin: 'V' }, color: '#e03131', style: 'curved', note: '충돌주의: 내 모델 공통양극 V=5V / 동료 공통음극 D41_G' },
+      // Emergency stop demo button (v5.0 decision 106 -> Shield D33 V/G/S)
+      { id: 'pm_23', from: { node: 'p_shield', pin: 'D33_V' },   to: { node: 'p_estop', pin: 'V' }, color: '#e03131', style: 'curved', note: 'D33 V(5V) → 비상 버튼 V' },
+      { id: 'pm_24', from: { node: 'p_shield', pin: 'D33_G' },   to: { node: 'p_estop', pin: 'G' }, color: '#212529', style: 'curved', note: 'D33 G → 비상 버튼 G' },
+      { id: 'pm_25', from: { node: 'p_shield', pin: 'D33' },     to: { node: 'p_estop', pin: 'S' }, color: '#2f9e44', style: 'curved', note: 'D33 S → 비상 버튼 S (LOW=누름)' }
     ];
     return { nodes: nodes, wires: wires };
   }
@@ -4156,7 +4205,7 @@
   function buildPresetV46Full() {
     var nodes = [
       // Center controllers
-      { id: 'f_shield', kind: 'mega_sensor_shield_v2', x: 520, y: 310, rot: 0, flipX: false, label: 'Mega 쉴드 V2.0 (v4.6)', memo: '38핀 신호 · 330Ω×2 · 2A퓨즈' },
+      { id: 'f_shield', kind: 'mega_sensor_shield_v2', x: 520, y: 310, rot: 0, flipX: false, label: 'Mega 쉴드 V2.0 (v5.0)', memo: '39핀 신호 · D33 비상버튼 · 330Ω×2' },
       { id: 'f_pi',     kind: 'rpi4',                  x: 1120,y: 260, rot: 0, flipX: false, label: 'Raspberry Pi 4 (제어부)', memo: 'W&T 5V 3A · USB↔메가' },
       // Top row: 12V 10A #1/#2 & Pi sensors
       { id: 'f_fb1',    kind: 'fuse_block_12v',        x: 40,  y: 40,  rot: 0, flipX: false, label: '12V 10A #1 (7.5A+2A)', memo: '제습 키트 · 공통 GND 분리' },
@@ -4165,9 +4214,9 @@
       { id: 'f_fb2',    kind: 'fuse_block_12v',        x: 540, y: 40,  rot: 0, flipX: false, label: '12V 10A #2 (7.5A+2A)', memo: '재가열 키트 · 최대 30%' },
       { id: 'f_mos2',   kind: 'mosfet_hw532',          x: 720, y: 46,  rot: 0, flipX: false, label: 'AOD4184 #2 (재가열 D5)', memo: '최대 30%' },
       { id: 'f_tec2',   kind: 'peltier_kit',           x: 880, y: 46,  rot: 0, flipX: false, label: '재가열 TEC1-12706', memo: '최대 30%' },
-      { id: 'f_aht',    kind: 'aht20_bmp280',          x: 1080,y: 50,  rot: 0, flipX: false, label: 'S1 AHT20+BMP280', memo: '3.3V 전용' },
+      { id: 'f_aht',    kind: 'aht20_bmp280',          x: 1080,y: 50,  rot: 0, flipX: false, label: 'S1 AHT20+BMP280', memo: '3.3V · 온습도+절대기압' },
       { id: 'f_rfid1',  kind: 'rc522',                 x: 1240,y: 40,  rot: 0, flipX: false, label: 'RC522 #1 (CE0)', memo: '3.3V SPI' },
-      { id: 'f_rfid2',  kind: 'rc522',                 x: 1420,y: 40,  rot: 0, flipX: false, label: 'RC522 #2 (퇴실 CE1)', memo: '3.3V 데이지체인 45cm' },
+      { id: 'f_rfid2',  kind: 'rc522',                 x: 1420,y: 40,  rot: 0, flipX: false, label: 'RC522 #2 (퇴실 CE1)', memo: '3.3V 데이지체인 40cm · 총 ~100cm' },
       // Left side: Sensor rail & sensors
       { id: 'f_rail',   kind: 'sensor_rail_5v',        x: 40,  y: 260, rot: 0, flipX: false, label: '5V 2A 센서 레일', memo: 'SRM05020' },
       { id: 'f_dht2',   kind: 'dht11',                 x: 40,  y: 410, rot: 0, flipX: false, label: 'S2 DHT11 (예비)', memo: 'D23' },
@@ -4175,7 +4224,7 @@
       { id: 'f_pm',     kind: 'pm_g7',                 x: 290, y: 410, rot: 0, flipX: false, label: 'S7 PM-G7', memo: 'TX→D17 RX2' },
       { id: 'f_ntc1',   kind: 'ntc10k',                x: 260, y: 200, rot: 0, flipX: false, label: 'S11 NTC (제습)', memo: 'A0' },
       { id: 'f_ntc2',   kind: 'ntc10k',                x: 370, y: 200, rot: 0, flipX: false, label: 'S12 NTC (재가열)', memo: 'A1' },
-      { id: 'f_lcd2',   kind: 'lcd1602_i2c',           x: 40,  y: 620, rot: 0, flipX: false, label: 'LCD1602 #2 (나가기 RC522 #2 위)', memo: 'D47/48 · 75cm' },
+      { id: 'f_lcd2',   kind: 'lcd1602_i2c',           x: 40,  y: 620, rot: 0, flipX: false, label: 'LCD1602 #2 (안쪽 모형 RC522 위)', memo: 'D47/48 · 정면 창 뒤 · 115cm' },
       { id: 'f_lcd3',   kind: 'lcd1602_i2c',           x: 260, y: 620, rot: 0, flipX: false, label: 'LCD1602 #3 (들어가기 RC522 #1 위)', memo: 'D31/32 · 65cm' },
       { id: 'f_leak',   kind: 'leak_copper',           x: 490, y: 600, rot: 0, flipX: false, label: 'S13 누수선', memo: 'A3 S/G' },
       { id: 'f_f14',    kind: 'door_foil_contact',     x: 630, y: 600, rot: 0, flipX: false, label: 'S14 바깥문 접점', memo: 'D22' },
@@ -4186,11 +4235,12 @@
       { id: 'f_fan2',   kind: 'fan_120',               x: 1330,y: 530, rot: 0, flipX: false, label: 'P12 Pro #2 (F2)', memo: 'D11/D19' },
       { id: 'f_fan3',   kind: 'fan_120',               x: 1470,y: 530, rot: 0, flipX: false, label: 'P12 Pro #3 (F3)', memo: 'D12/D2' },
       { id: 'f_mos3',   kind: 'mosfet_hw532',          x: 960, y: 740, rot: 0, flipX: false, label: 'AOD4184 #3 (D6)', memo: '가습 팬 스위칭' },
-      { id: 'f_hfan',   kind: 'fan_80_12v',            x: 1140,y: 736, rot: 0, flipX: false, label: '가습실 12V 팬', memo: '0.2A · 1N4007' },
+      { id: 'f_hfan',   kind: 'fan_80_12v',            x: 1140,y: 736, rot: 0, flipX: false, label: '가습실 12V 팬', memo: '0.2A · 문 열림 시 가동 · 140cm' },
       { id: 'f_srvbd',  kind: 'servo_board_5v',        x: 1460,y: 230, rot: 0, flipX: false, label: '5V 3A 서보 보드 (#1)', memo: 'COK-2310 · H1~H7' },
       { id: 'f_sf_in',  kind: 'servo_sf006c',          x: 1680,y: 180, rot: 0, flipX: false, label: 'H5 안쪽 문 SF006C', memo: 'D28' },
       { id: 'f_sf_out', kind: 'servo_sf006c',          x: 1680,y: 300, rot: 0, flipX: false, label: 'H6 바깥문 SF006C', memo: 'D29' },
-      { id: 'f_rgb',    kind: 'rgb_led',               x: 520, y: 720, rot: 0, flipX: false, label: 'RGB LED #1 (충돌주의)', memo: '내모델 공통양극 V=5V / 동료 공통음극' }
+      { id: 'f_rgb',    kind: 'rgb_led',               x: 520, y: 720, rot: 0, flipX: false, label: 'RGB LED #1 (충돌주의)', memo: '내모델 공통양극 V=5V / 동료 공통음극' },
+      { id: 'f_estop',  kind: 'estop_button',          x: 700, y: 720, rot: 0, flipX: false, label: '비상 정지 시연 버튼 (D33)', memo: 'YFROBOT A2 · V/G/S · LOW=누름' }
     ];
     var wires = [
       // 12V 10A #1/#2
@@ -4295,7 +4345,11 @@
       { id: 'vf_94', from: { node: 'f_shield', pin: 'D41' },      to: { node: 'f_rgb', pin: 'R' }, color: '#e03131', style: 'curved', note: 'D41→R' },
       { id: 'vf_95', from: { node: 'f_shield', pin: 'D42' },      to: { node: 'f_rgb', pin: 'G' }, color: '#2f9e44', style: 'curved', note: 'D42→G' },
       { id: 'vf_96', from: { node: 'f_shield', pin: 'D43' },      to: { node: 'f_rgb', pin: 'B' }, color: '#1971c2', style: 'curved', note: 'D43→B' },
-      { id: 'vf_97', from: { node: 'f_shield', pin: 'D41_V' },    to: { node: 'f_rgb', pin: 'V' }, color: '#e03131', style: 'curved', note: '충돌주의: 내모델 공통양극' }
+      { id: 'vf_97', from: { node: 'f_shield', pin: 'D41_V' },    to: { node: 'f_rgb', pin: 'V' }, color: '#e03131', style: 'curved', note: '충돌주의: 내모델 공통양극' },
+      // Emergency stop demo button (v5.0 decision 106 -> Shield D33 V/G/S)
+      { id: 'vf_98', from: { node: 'f_shield', pin: 'D33_V' },    to: { node: 'f_estop', pin: 'V' }, color: '#e03131', style: 'curved', note: 'D33 V(5V) → 비상 버튼 V' },
+      { id: 'vf_99', from: { node: 'f_shield', pin: 'D33_G' },    to: { node: 'f_estop', pin: 'G' }, color: '#212529', style: 'curved', note: 'D33 G → 비상 버튼 G' },
+      { id: 'vf_100',from: { node: 'f_shield', pin: 'D33' },      to: { node: 'f_estop', pin: 'S' }, color: '#2f9e44', style: 'curved', note: 'D33 S → 비상 버튼 S (LOW=누름)' }
     ];
     return { nodes: nodes, wires: wires };
   }
@@ -4313,9 +4367,10 @@
     { id: 'v46f1', wireId: 'vf_01', title: '1단계 · 12V 10A #1 키트 팬 2A 퓨즈 (결정 94)', desc: '공통 GND와 분리하고(PC817 절연), AOD4184 #1 ①도 2A 퓨즈 뒤에서 공급하세요.' },
     { id: 'v46f2', wireId: 'vf_17', title: '2단계 · 팬 보드 330Ω PWM 보호 (결정 93)', desc: 'D11 → 330Ω #1 → F1/F2, D12 → 330Ω #2 → F3 순서로 납땜 배선을 확인하세요.' },
     { id: 'v46f3', wireId: 'vf_45', title: '3단계 · 문 서보 SF006C (D28/D29)', desc: 'COK-2310 5V 3.1A 서보 보드 H5(안쪽 문 D28), H6(바깥문 D29)에 SF006C를 연결하세요.' },
-    { id: 'v46f4', wireId: 'vf_64', title: '4단계 · LCD1602 #2/#3 SW-I2C 안내 (v4.7)', desc: '#2 나가기 RC522 #2 위(D47/48 · 75cm), #3 들어가기 RC522 #1 위(D31/32 · 65cm) · 이상 시 ERROR / CALL STAFF.' },
-    { id: 'v46f5', wireId: 'vf_76', title: '5단계 · S1 AHT20+BMP280 (Pi 3.3V 전용)', desc: '파이 물리 1번(3.3V)/9번(GND)/3번(SDA)/5번(SCL) 연결 · 5V 절대 금지!' },
-    { id: 'v46f6', wireId: 'vf_80', title: '6단계 · RC522 #1/#2 SPI 데이지체인', desc: '3.3V 전용, #2는 CE1(GPIO7)만 파이 직결하고 나머지 핀은 #1에서 이어 연결.' }
+    { id: 'v46f4', wireId: 'vf_64', title: '4단계 · LCD1602 #2/#3 SW-I2C 안내 (v5.0)', desc: '#2 안쪽 모형 RC522 위·정면 창 뒤(D47/48 · 115cm), #3 들어가기 RC522 #1 위(D31/32 · 65cm) · 이상 시 ERROR / CALL STAFF.' },
+    { id: 'v46f5', wireId: 'vf_76', title: '5단계 · S1 AHT20+BMP280 (Pi 3.3V 전용)', desc: '파이 물리 1번(3.3V)/9번(GND)/3번(SDA)/5번(SCL) 연결 · 5V 절대 금지! (절대기압 hPa 지원, 차압은 S9)' },
+    { id: 'v46f6', wireId: 'vf_80', title: '6단계 · RC522 #1/#2 SPI 데이지체인', desc: '3.3V 전용, #2는 CE1(GPIO7)만 파이 직결하고 나머지 핀은 #1에서 이어 연결(40cm, 총 ~100cm).' },
+    { id: 'v46f7', wireId: 'vf_100', title: '7단계 · 비상 정지 시연 버튼 (D33 · 결정 106)', desc: 'YFROBOT A2 빨간 버튼을 쉴드 D33의 V/G/S에 직결(40cm, LOW=누름). 시연용으로 정식 전원 차단은 멀티탭 스위치.' }
   ];
 
   var V46_GUIDE_SERVO_SENSOR = [
@@ -4323,24 +4378,25 @@
     { id: 'v46s2', wireId: 'vs_07', title: '2단계 · 바깥문 SF006C (D29→H6)', desc: '서보 보드 H6에 바깥문 SF006C를 연결합니다 (클러치 과부하 보호).' },
     { id: 'v46s3', wireId: 'vs_28', title: '3단계 · S9 SDP810 차압 I2C 단독 버스', desc: 'Mega D20(SDA)/D21(SCL)은 SDP810 전용으로 사용합니다 (LCD와 분리).' },
     { id: 'v46s4', wireId: 'vs_32', title: '4단계 · S7 PM-G7 TX → D17(RX2)', desc: 'PM-G7 RX 핀에는 절대 5V를 넣지 마세요.' },
-    { id: 'v46s5', wireId: 'vs_35', title: '5단계 · LCD1602 #2/#3 SW-I2C (v4.7)', desc: '#2 나가기 RC522 #2 위(D47/48 · 75cm), #3 들어가기 RC522 #1 위(D31/32 · 65cm) · 이상 시 ERROR / CALL STAFF.' },
+    { id: 'v46s5', wireId: 'vs_35', title: '5단계 · LCD1602 #2/#3 SW-I2C (v5.0)', desc: '#2 안쪽 모형 RC522 위·정면 창 뒤(D47/48 · 115cm), #3 들어가기 RC522 #1 위(D31/32 · 65cm) · 이상 시 ERROR / CALL STAFF.' },
     { id: 'v46s6', wireId: 'vs_41', title: '6단계 · S13 누수선 · S14/S15 문 접점', desc: 'S13(A3 S/G), S14(D22 S/G), S15(D24 S/G) 모두 INPUT_PULLUP 사용.' }
   ];
 
   var V46_GUIDE_PI_MEGA = [
-    { id: 'v46m1', wireId: 'pm_01', title: '1단계 · S1 AHT20+BMP280 (3.3V 전용)', desc: '파이 물리 1번(3.3V) → VIN · 5V 연결 절대 금지!' },
+    { id: 'v46m1', wireId: 'pm_01', title: '1단계 · S1 AHT20+BMP280 (3.3V 전용)', desc: '파이 물리 1번(3.3V) → VIN · 5V 연결 절대 금지! (절대기압 hPa 지원, 차압은 S9)' },
     { id: 'v46m2', wireId: 'pm_03', title: '2단계 · S1 I2C (GPIO2 SDA / GPIO3 SCL)', desc: '파이 물리 3번(SDA), 5번(SCL)에 연결합니다.' },
     { id: 'v46m3', wireId: 'pm_05', title: '3단계 · RC522 #1 3.3V 전원', desc: '파이 물리 17번(3.3V) → RC522 #1 3.3V (CE0 입실).' },
-    { id: 'v46m4', wireId: 'pm_12', title: '4단계 · RC522 #2 SPI 데이지체인 (CE1)', desc: 'GPIO7(CE1, 75cm)만 #2에 직결하고 나머지 6핀은 #1에서 이어 연결(45cm, 총 ~105cm).' },
-    { id: 'v46m5', wireId: 'pm_19', title: '5단계 · RGB LED #1 (충돌 확인!)', desc: '동료는 공통음극(G→D41_G, 330Ω×3), 내 모델은 YUROBOT 공통양극(V=5V, 220Ω 내장).' }
+    { id: 'v46m4', wireId: 'pm_12', title: '4단계 · RC522 #2 SPI 데이지체인 (CE1)', desc: 'GPIO7(CE1, 75cm)만 #2에 직결하고 나머지 6핀은 #1에서 이어 연결(40cm, 총 ~100cm).' },
+    { id: 'v46m5', wireId: 'pm_19', title: '5단계 · RGB LED #1 (충돌 확인!)', desc: '동료는 공통음극(G→D41_G, 330Ω×3), 내 모델은 YUROBOT 공통양극(V=5V, 220Ω 내장).' },
+    { id: 'v46m6', wireId: 'pm_25', title: '6단계 · 비상 정지 시연 버튼 (D33 · 결정 106)', desc: 'YFROBOT A2를 쉴드 D33의 V/G/S에 직결(40cm, LOW=누름). 단선 시 안 누름 처리 주의.' }
   ];
 
   CP.CIRCUIT_PRESETS = [
     { id: 'default_starter',            label: '기본 스타터 회로 (내 기존)',                     build: CP.createDefaultCircuit,   guideSteps: CP.GUIDE_STEPS },
-    { id: 'colleague_v46_full',         label: '동료 v4.7 전체 통합 배선도',                      build: buildPresetV46Full,        guideSteps: V46_GUIDE_FULL },
-    { id: 'colleague_v46_power12v',     label: 'v4.7 ①②③ 12V 키트·팬보드 (330Ω·2A퓨즈)',          build: buildPresetPower12V,       guideSteps: V46_GUIDE_POWER },
-    { id: 'colleague_v46_servo_sensor', label: 'v4.7 ④⑤ 서보보드·센서레일·LCD1602',               build: buildPresetServoSensor,    guideSteps: V46_GUIDE_SERVO_SENSOR },
-    { id: 'colleague_v46_pi_mega',      label: 'v4.7 ⑥ 파이4·메가·AHT20·RC522·RGB',               build: buildPresetPiMega,         guideSteps: V46_GUIDE_PI_MEGA }
+    { id: 'colleague_v46_full',         label: '동료 v5.0 전체 통합 배선도',                      build: buildPresetV46Full,        guideSteps: V46_GUIDE_FULL },
+    { id: 'colleague_v46_power12v',     label: 'v5.0 ①②③ 12V 키트·팬보드 (330Ω·2A퓨즈)',          build: buildPresetPower12V,       guideSteps: V46_GUIDE_POWER },
+    { id: 'colleague_v46_servo_sensor', label: 'v5.0 ④⑤ 서보보드·센서레일·LCD1602',               build: buildPresetServoSensor,    guideSteps: V46_GUIDE_SERVO_SENSOR },
+    { id: 'colleague_v46_pi_mega',      label: 'v5.0 ⑥ 파이4·메가·AHT20·RC522·RGB·비상버튼',      build: buildPresetPiMega,         guideSteps: V46_GUIDE_PI_MEGA }
   ];
 
   CP.getCircuitPreset = function (id) {
