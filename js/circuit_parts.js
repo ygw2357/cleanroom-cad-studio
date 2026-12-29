@@ -20,7 +20,7 @@
   CP.ORDER = [
     // 제어 보드 · 모듈 · 전원분배 (11)
     'arduino_mega', 'mega_sensor_shield_v2', 'arduino_uno', 'sensor_shield_v5', 'rpi4',
-    'mosfet_hw532', 'fan_board_12v', 'servo_board_5v', 'sensor_rail_5v', 'fuse_block_12v', 'psu_12v', 'gnd_splitter_3', 'hc06',
+    'mosfet_hw532', 'fan_board_12v', 'fan_board_12v_perf', 'servo_board_5v', 'sensor_rail_5v', 'fuse_block_12v', 'psu_12v', 'gnd_splitter_3', 'hc06',
     // 센서 (18)
     'aht20_bmp280', 'pm_g7', 'ppd42ns', 'sdp810', 'mq135', 'dht11', 'sht31',
     'ntc10k', 'bh1750', 'hcsr04', 'rc522', 'reed_sw', 'door_foil_contact', 'leak_copper', 'estop_button',
@@ -3701,28 +3701,28 @@
     fan_board_12v: (function () {
       var w = 232, h = 152;
       var pins = [
-        { id: 'IN_12V',     label: '+12V',   x: 12,  y: 28,  role: 'power_12v', voltage: '12V (2A퓨즈)', side: 'left',   protocol: '12V 5A 어댑터(DS651205C) → ATO 2A 퓨즈 → +12V 줄' },
-        { id: 'IN_GND',     label: '−12V',   x: 12,  y: 50,  role: 'gnd',       voltage: '0V',          side: 'left',   protocol: '12V 5A 어댑터 − 줄' },
-        { id: 'COMMON_GND', label: '공통GND', x: 12,  y: 72,  role: 'gnd',       voltage: '0V',          side: 'left',   protocol: 'PCT-214 공통 GND (쉴드 D13 G · 서보− · 센서−)' },
-        { id: 'HUMID_12V',  label: '가습12V', x: 12,  y: 122, role: 'power_12v', voltage: '12V (퓨즈뒤)', side: 'left',   protocol: 'PCT-213 → 가습실 12V 팬 + 및 AOD4184 #3 ①' },
-        { id: 'D11_PWM',    label: 'D11',    x: 46,  y: 144, role: 'pwm',       voltage: '5V (330Ω)',   side: 'bottom', protocol: '쉴드 D11 S → 330Ω 보호저항 #1 → F1/F2 4번 PWM' },
-        { id: 'D12_PWM',    label: 'D12',    x: 82,  y: 144, role: 'pwm',       voltage: '5V (330Ω)',   side: 'bottom', protocol: '쉴드 D12 S → 330Ω 보호저항 #2 → F3 4번 PWM' },
-        { id: 'PU_5V',      label: 'PU 5V',  x: 118, y: 144, role: 'power_5v',  voltage: '5V (10kΩ×3)', side: 'bottom', protocol: '쉴드 D18 V → TACH 풀업 10kΩ×3 (12V 금지!)' },
-        { id: 'D18_T1',     label: 'D18',    x: 152, y: 144, role: 'digital',   voltage: '5V',          side: 'bottom', protocol: 'F1 TACH → 10kΩ 직렬 → 쉴드 D18 S' },
-        { id: 'D19_T2',     label: 'D19',    x: 180, y: 144, role: 'digital',   voltage: '5V',          side: 'bottom', protocol: 'F2 TACH → 10kΩ 직렬 → 쉴드 D19 S' },
-        { id: 'D2_T3',      label: 'D2',     x: 208, y: 144, role: 'digital',   voltage: '5V',          side: 'bottom', protocol: 'F3 TACH → 10kΩ 직렬 → 쉴드 D2 S' },
-        { id: 'F1_12V',  label: 'F1+', x: 46,  y: 10, role: 'power_12v', voltage: '12V', side: 'top', protocol: 'F1 챔버 P12 Pro #1 2번 (+12V)' },
-        { id: 'F1_GND',  label: 'F1−', x: 62,  y: 10, role: 'gnd',       voltage: '0V',  side: 'top', protocol: 'F1 챔버 P12 Pro #1 1번 (GND)' },
-        { id: 'F1_TACH', label: 'F1T', x: 78,  y: 10, role: 'digital',   voltage: '5V',  side: 'top', protocol: 'F1 챔버 P12 Pro #1 3번 (TACH)' },
-        { id: 'F1_PWM',  label: 'F1P', x: 94,  y: 10, role: 'pwm',       voltage: '5V',  side: 'top', protocol: 'F1 챔버 P12 Pro #1 4번 (PWM)' },
-        { id: 'F2_12V',  label: 'F2+', x: 118, y: 10, role: 'power_12v', voltage: '12V', side: 'top', protocol: 'F2 챔버 P12 Pro #2 2번 (+12V)' },
-        { id: 'F2_GND',  label: 'F2−', x: 134, y: 10, role: 'gnd',       voltage: '0V',  side: 'top', protocol: 'F2 챔버 P12 Pro #2 1번 (GND)' },
-        { id: 'F2_TACH', label: 'F2T', x: 150, y: 10, role: 'digital',   voltage: '5V',  side: 'top', protocol: 'F2 챔버 P12 Pro #2 3번 (TACH)' },
-        { id: 'F2_PWM',  label: 'F2P', x: 166, y: 10, role: 'pwm',       voltage: '5V',  side: 'top', protocol: 'F2 챔버 P12 Pro #2 4번 (PWM)' },
-        { id: 'F3_12V',  label: 'F3+', x: 186, y: 10, role: 'power_12v', voltage: '12V', side: 'top', protocol: 'F3 에어샤워 P12 Pro #3 2번 (+12V)' },
-        { id: 'F3_GND',  label: 'F3−', x: 199, y: 10, role: 'gnd',       voltage: '0V',  side: 'top', protocol: 'F3 에어샤워 P12 Pro #3 1번 (GND)' },
-        { id: 'F3_TACH', label: 'F3T', x: 212, y: 10, role: 'digital',   voltage: '5V',  side: 'top', protocol: 'F3 에어샤워 P12 Pro #3 3번 (TACH)' },
-        { id: 'F3_PWM',  label: 'F3P', x: 224, y: 10, role: 'pwm',       voltage: '5V',  side: 'top', protocol: 'F3 에어샤워 P12 Pro #3 4번 (PWM)' }
+        { id: 'IN_12V',     label: '+12V',   x: 12,  y: 28,  role: 'power_12v', voltage: '12V (2A퓨즈)', side: 'left',   protocol: '상단 7열 2~5행: 12V 5A 어댑터(DS651205C) → ATO 2A 방수 퓨즈 → +12V 줄 (470µF 35V 긴 다리)' },
+        { id: 'IN_GND',     label: '−12V',   x: 12,  y: 50,  role: 'gnd',       voltage: '0V',          side: 'left',   protocol: '상단 5열 2~5행: 12V 5A 어댑터 − 줄 (470µF 35V 띠 쪽)' },
+        { id: 'COMMON_GND', label: '공통GND', x: 12,  y: 72,  role: 'gnd',       voltage: '0V',          side: 'left',   protocol: '뒷면 2~4열 44행 검정 선: 공통 GND → 메가 D13 G / 우노 D9 [G] (공통 접지 필수)' },
+        { id: 'HUMID_12V',  label: '가습12V', x: 12,  y: 122, role: 'power_12v', voltage: '12V (퓨즈뒤)', side: 'left',   protocol: '하단 54~57행 (7열 파랑·5열 검정): 가습실 12V 팬용 · P12 Pro 테스트 시 미사용(절연 필수)' },
+        { id: 'D11_PWM',    label: 'D11',    x: 46,  y: 144, role: 'pwm',       voltage: '5V (330Ω)',   side: 'bottom', protocol: '16열 13행 · 330Ω 보호 #1 → 메가 D11 S / 우노 D9 [S] (Timer1 OC1A 25kHz · F1/F2 공용)' },
+        { id: 'D12_PWM',    label: 'D12',    x: 82,  y: 144, role: 'pwm',       voltage: '5V (330Ω)',   side: 'bottom', protocol: '15열 33행 · 330Ω 보호 #2 → 메가 D12 S / 우노 D10 [S] (Timer1 OC1B 25kHz · F3 전용)' },
+        { id: 'PU_5V',      label: 'PU 5V',  x: 118, y: 144, role: 'power_5v',  voltage: '5V (10kΩ×3)', side: 'bottom', protocol: '17열 40행 풀업 줄(표기 D18 V) → 메가 D18 V / 우노 D2 [V] (5V 전용 · +12V 절대 금지!)' },
+        { id: 'D18_T1',     label: 'D18',    x: 152, y: 144, role: 'digital',   voltage: '5V',          side: 'bottom', protocol: '15열 16행 · F1 직렬 10kΩ → 메가 D18 S / 우노 D2 [S] (INT0)' },
+        { id: 'D19_T2',     label: 'D19',    x: 180, y: 144, role: 'digital',   voltage: '5V',          side: 'bottom', protocol: '15열 26행 · F2 직렬 10kΩ → 메가 D19 S / 우노 D3 [S] (INT1)' },
+        { id: 'D2_T3',      label: 'D2',     x: 208, y: 144, role: 'digital',   voltage: '5V',          side: 'bottom', protocol: '15열 36행 · F3 직렬 10kΩ → 메가 D2 S / 우노 D4 [S] (PCINT20)' },
+        { id: 'F1_12V',  label: 'F1+', x: 46,  y: 10, role: 'power_12v', voltage: '12V', side: 'top', protocol: '14행 7열: F1 챔버 P12 Pro #1 2번 (+12V)' },
+        { id: 'F1_GND',  label: 'F1−', x: 62,  y: 10, role: 'gnd',       voltage: '0V',  side: 'top', protocol: '14행 6열(검정 점): F1 챔버 P12 Pro #1 1번 (GND)' },
+        { id: 'F1_TACH', label: 'F1T', x: 78,  y: 10, role: 'digital',   voltage: '5V',  side: 'top', protocol: '14행 8열: F1 챔버 P12 Pro #1 3번 (TACH)' },
+        { id: 'F1_PWM',  label: 'F1P', x: 94,  y: 10, role: 'pwm',       voltage: '5V',  side: 'top', protocol: '14행 9열: F1 챔버 P12 Pro #1 4번 (PWM)' },
+        { id: 'F2_12V',  label: 'F2+', x: 118, y: 10, role: 'power_12v', voltage: '12V', side: 'top', protocol: '24행 7열: F2 챔버 P12 Pro #2 2번 (+12V)' },
+        { id: 'F2_GND',  label: 'F2−', x: 134, y: 10, role: 'gnd',       voltage: '0V',  side: 'top', protocol: '24행 6열(검정 점): F2 챔버 P12 Pro #2 1번 (GND)' },
+        { id: 'F2_TACH', label: 'F2T', x: 150, y: 10, role: 'digital',   voltage: '5V',  side: 'top', protocol: '24행 8열: F2 챔버 P12 Pro #2 3번 (TACH)' },
+        { id: 'F2_PWM',  label: 'F2P', x: 166, y: 10, role: 'pwm',       voltage: '5V',  side: 'top', protocol: '24행 9열: F2 챔버 P12 Pro #2 4번 (PWM)' },
+        { id: 'F3_12V',  label: 'F3+', x: 186, y: 10, role: 'power_12v', voltage: '12V', side: 'top', protocol: '34행 7열: F3 에어샤워 P12 Pro #3 2번 (+12V)' },
+        { id: 'F3_GND',  label: 'F3−', x: 199, y: 10, role: 'gnd',       voltage: '0V',  side: 'top', protocol: '34행 6열(검정 점): F3 에어샤워 P12 Pro #3 1번 (GND)' },
+        { id: 'F3_TACH', label: 'F3T', x: 212, y: 10, role: 'digital',   voltage: '5V',  side: 'top', protocol: '34행 8열: F3 에어샤워 P12 Pro #3 3번 (TACH)' },
+        { id: 'F3_PWM',  label: 'F3P', x: 224, y: 10, role: 'pwm',       voltage: '5V',  side: 'top', protocol: '34행 9열: F3 에어샤워 P12 Pro #3 4번 (PWM)' }
       ];
       var svgCache =
         '<rect x="16" y="14" width="212" height="124" rx="8" fill="#2f6f44" stroke="#183f25" stroke-width="2"/>' +
@@ -3742,7 +3742,231 @@
         category: 'control', badge: 'v4.6 · 330Ω×2 · 2A퓨즈', w: w, h: h, pins: pins,
         infoRegions: [
           { id: 'fb_330', label: 'v4.6 PWM 보호 330Ω ×2', x: 86, y: 74, w: 130, h: 22,
-            tooltip: '결정 93: 쉴드 D11↔F1/F2 4번, D12↔F3 4번 사이에 330Ω 직렬 삽입. 12V 오접촉 시에도 메가 핀 전류 ~20~34mA(한계 40mA 이하)로 보호.' }
+            tooltip: '결정 93: 쉴드 D11↔F1/F2 4번, D12↔F3 4번 사이에 330Ω 직렬 삽입. 12V 오접촉 시에도 MCU 핀 전류 ~20~34mA(한계 40mA 이하)로 보호.' },
+          { id: 'fb_humid_warn', label: '하단 54~57행 가습실 팬 선 절연 주의', x: 20, y: 108, w: 62, h: 26,
+            tooltip: 'P12 Pro만 우노로 테스트할 때 7열 파랑 선(+12V)은 PCT-213 구멍에 꽂아 레버를 닫고, 5열 검정 선(−) 끝은 절연 테이프로 감아 단락을 막으세요.' }
+        ],
+        svg: function () { return svgCache; }
+      };
+    })(),
+
+    fan_board_12v_perf: (function () {
+      var P = 11, OX = 32, OY = 36, COLS = 18, ROWS = 58;
+      var BW = COLS * P, BH = ROWS * P; // 198 x 638
+      var w = 390, h = 720;
+      var hx = function (c) { return +(OX + (c - 0.5) * P).toFixed(1); };
+      var hy = function (r) { return +(OY + (r - 0.5) * P).toFixed(1); };
+      var colMap = { P: '#d02b2b', N: '#343a40', S: '#6741d9', T: '#0b7285', V: '#d98200' };
+
+      // Helper: 4-band axial resistor drawn between (c1, r) and (c2, r)
+      function drawResistor(c1, c2, r, bands, lbl) {
+        var x1 = hx(c1), x2 = hx(c2), y = hy(r);
+        var bx = x1 + 6, bw = (x2 - x1) - 12, bh = 8.4;
+        var out = '<line x1="' + x1 + '" y1="' + y + '" x2="' + x2 + '" y2="' + y + '" stroke="#7a7f85" stroke-width="2"/>' +
+          '<rect x="' + bx.toFixed(1) + '" y="' + (y - bh / 2).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + bh + '" rx="3" fill="#e8d3a6" stroke="#8a6a2a" stroke-width="1"/>';
+        bands.forEach(function (bc, idx) {
+          out += '<rect x="' + (bx + 4 + idx * 6.4).toFixed(1) + '" y="' + (y - bh / 2).toFixed(1) + '" width="3.1" height="' + bh + '" fill="' + bc + '"/>';
+        });
+        out += '<circle cx="' + x1 + '" cy="' + y + '" r="2.2" fill="#495057" stroke="#fff" stroke-width="0.6"/>' +
+          '<circle cx="' + x2 + '" cy="' + y + '" r="2.2" fill="#495057" stroke="#fff" stroke-width="0.6"/>';
+        if (lbl) {
+          out += '<text x="' + (x1 - 4).toFixed(1) + '" y="' + (y + 2.4).toFixed(1) + '" text-anchor="end" font-size="6" font-weight="700" fill="#495057">' + lbl + '</text>';
+        }
+        return out;
+      }
+
+      // Helper: 4-pin black fan header at (cols 6..9, row r)
+      function drawHeader(r, tag, sub) {
+        var x0 = hx(6) - P / 2, y0 = hy(r) - P / 2;
+        var pinColors = [colMap.N, colMap.P, colMap.T, colMap.S];
+        var out = '<rect x="' + x0.toFixed(1) + '" y="' + y0.toFixed(1) + '" width="' + (4 * P) + '" height="' + P + '" rx="2" fill="#2b2f33" stroke="#000" stroke-width="0.9"/>' +
+          '<circle cx="' + (x0 - 4.2).toFixed(1) + '" cy="' + hy(r) + '" r="2" fill="#111"/>';
+        pinColors.forEach(function (pc, i) {
+          out += '<circle cx="' + hx(6 + i) + '" cy="' + hy(r) + '" r="3.1" fill="' + pc + '" stroke="#f8f9fa" stroke-width="1.1"/>';
+        });
+        out += '<text x="' + (x0 - 8).toFixed(1) + '" y="' + (hy(r) - 1.5).toFixed(1) + '" text-anchor="end" font-size="6.8" font-weight="800" fill="#1e293b">' + tag + '</text>' +
+          '<text x="' + (x0 - 8).toFixed(1) + '" y="' + (hy(r) + 5.8).toFixed(1) + '" text-anchor="end" font-size="5.2" font-weight="700" fill="#64748b">' + sub + '</text>';
+        return out;
+      }
+
+      // Build hole grid + labels
+      var holesSvg = '';
+      var labelsSvg = '';
+      for (var c = 1; c <= COLS; c++) {
+        var lc = c === 5 ? colMap.N : (c === 7 ? colMap.P : '#868e96');
+        var fw = (c === 5 || c === 7) ? '800' : '600';
+        labelsSvg += '<text x="' + hx(c) + '" y="' + (OY - 6) + '" text-anchor="middle" font-size="6.2" font-weight="' + fw + '" fill="' + lc + '">' + c + '</text>';
+        labelsSvg += '<text x="' + hx(c) + '" y="' + (OY + BH + 9) + '" text-anchor="middle" font-size="6.2" font-weight="' + fw + '" fill="' + lc + '">' + c + '</text>';
+      }
+      var showRows = { 2:1, 5:1, 9:1, 10:1, 13:1, 14:1, 15:1, 16:1, 18:1, 20:1, 24:1, 25:1, 26:1, 28:1, 30:1, 33:1, 34:1, 35:1, 36:1, 38:1, 40:1, 44:1, 45:1, 50:1, 54:1, 55:1, 57:1 };
+      for (var r = 1; r <= ROWS; r++) {
+        if (showRows[r]) {
+          var isKey = (r === 14 || r === 24 || r === 34 || r === 40 || r === 44 || r === 9 || r === 54);
+          labelsSvg += '<text x="' + (OX - 5) + '" y="' + (hy(r) + 2.2).toFixed(1) + '" text-anchor="end" font-size="' + (isKey ? '6.6' : '5.6') + '" font-weight="' + (isKey ? '800' : '600') + '" fill="' + (isKey ? '#1e293b' : '#868e96') + '">' + r + '</text>';
+        }
+        for (var cc = 1; cc <= COLS; cc++) {
+          if ((cc === 1 && r === 1) || (cc === 1 && r === ROWS)) {
+            holesSvg += '<circle cx="' + hx(cc) + '" cy="' + hy(r) + '" r="4.4" fill="#fff" stroke="#334155" stroke-width="1.2"/>';
+          } else {
+            holesSvg += '<circle cx="' + hx(cc) + '" cy="' + hy(r) + '" r="2.9" fill="#fff" stroke="#c3bba6" stroke-width="0.9"/>';
+          }
+        }
+      }
+
+      // Translucent backside solder traces (X-ray overlay matching gen_solder.py)
+      var traceSvg =
+        '<g opacity="0.34" fill="none" stroke-linecap="round" stroke-linejoin="round">' +
+          // 5열 - bus & 7열 +12V bus
+          '<line x1="' + hx(5) + '" y1="' + hy(2) + '" x2="' + hx(5) + '" y2="' + hy(57) + '" stroke="' + colMap.N + '" stroke-width="6.2"/>' +
+          '<line x1="' + hx(7) + '" y1="' + hy(2) + '" x2="' + hx(7) + '" y2="' + hy(57) + '" stroke="' + colMap.P + '" stroke-width="6.2"/>' +
+          // Row 44 GND bus (cols 2..5)
+          '<line x1="' + hx(2) + '" y1="' + hy(44) + '" x2="' + hx(5) + '" y2="' + hy(44) + '" stroke="' + colMap.N + '" stroke-width="6.2"/>' +
+          '<line x1="' + hx(2) + '" y1="' + hy(44) + '" x2="' + hx(4) + '" y2="' + hy(44) + '" stroke="#e8a13a" stroke-width="2.4" opacity="0.9"/>' +
+          // 17열 5V pullup rail (rows 18..40)
+          '<line x1="' + hx(17) + '" y1="' + hy(18) + '" x2="' + hx(17) + '" y2="' + hy(40) + '" stroke="' + colMap.V + '" stroke-width="4.2"/>' +
+          // Per-header traces (F1=14, F2=24, F3=34)
+          [14, 24, 34].map(function (hr) {
+            return '' +
+              '<line x1="' + hx(5) + '" y1="' + hy(hr) + '" x2="' + hx(6) + '" y2="' + hy(hr) + '" stroke="' + colMap.N + '" stroke-width="4.8"/>' +
+              '<polyline points="' + hx(8) + ',' + hy(hr) + ' ' + hx(8) + ',' + hy(hr + 2) + ' ' + hx(10) + ',' + hy(hr + 2) + ' ' + hx(10) + ',' + hy(hr + 4) + '" stroke="' + colMap.T + '" stroke-width="4"/>' +
+              '<line x1="' + hx(14) + '" y1="' + hy(hr + 2) + '" x2="' + hx(15) + '" y2="' + hy(hr + 2) + '" stroke="' + colMap.T + '" stroke-width="4"/>' +
+              '<line x1="' + hx(14) + '" y1="' + hy(hr + 4) + '" x2="' + hx(17) + '" y2="' + hy(hr + 4) + '" stroke="' + colMap.V + '" stroke-width="4"/>' +
+              '<line x1="' + hx(9) + '" y1="' + hy(hr) + '" x2="' + hx(hr < 30 ? 12 : 11) + '" y2="' + hy(hr) + '" stroke="' + colMap.S + '" stroke-width="4"/>';
+          }).join('') +
+          // F1/F2 PWM jumper (12,14) <-> (12,24) and 330R exit stubs
+          '<line x1="' + hx(12) + '" y1="' + hy(14) + '" x2="' + hx(12) + '" y2="' + hy(24) + '" stroke="' + colMap.S + '" stroke-width="3.2" stroke-dasharray="4 3"/>' +
+          '<line x1="' + hx(16) + '" y1="' + hy(14) + '" x2="' + hx(16) + '" y2="' + hy(13) + '" stroke="' + colMap.S + '" stroke-width="4"/>' +
+          '<line x1="' + hx(15) + '" y1="' + hy(34) + '" x2="' + hx(15) + '" y2="' + hy(33) + '" stroke="' + colMap.S + '" stroke-width="4"/>' +
+        '</g>';
+
+      var R10K = ['#6b3f1d', '#111111', '#e07a1f', '#c9a227'];
+      var R330 = ['#e07a1f', '#e07a1f', '#6b3f1d', '#c9a227'];
+
+      // Exiting signal leads from exact perfboard holes -> right pin strip (x=378)
+      function exitLead(col, row, color, line1, line2) {
+        var x0 = hx(col), y0 = hy(row);
+        return '' +
+          '<line x1="' + x0 + '" y1="' + y0 + '" x2="378" y2="' + y0 + '" stroke="' + color + '" stroke-width="2.6" stroke-linecap="round"/>' +
+          '<circle cx="' + x0 + '" cy="' + y0 + '" r="3.2" fill="' + color + '" stroke="#fff" stroke-width="1"/>' +
+          '<rect x="234" y="' + (y0 - 11.5).toFixed(1) + '" width="136" height="21" rx="4" fill="#ffffff" fill-opacity="0.93" stroke="' + color + '" stroke-width="1"/>' +
+          '<text x="239" y="' + (y0 - 2.2).toFixed(1) + '" font-size="6.1" font-weight="800" fill="' + color + '">' + line1 + '</text>' +
+          '<text x="239" y="' + (y0 + 6.3).toFixed(1) + '" font-size="5.6" font-weight="700" fill="#334155">' + line2 + '</text>';
+      }
+
+      var svgCache =
+        // Header Title Bar above perfboard
+        '<rect x="2" y="2" width="386" height="20" rx="5" fill="#1e293b"/>' +
+        '<text x="195" y="15" text-anchor="middle" font-size="8.4" font-weight="800" fill="#f8fafc">12V 5A 팬 보드 타공판 상세 (앞면 · 뒷면 동박 투시 · 1~18열 × 1~58행)</text>' +
+        // Perfboard cream PCB body
+        '<rect x="' + OX + '" y="' + OY + '" width="' + BW + '" height="' + BH + '" fill="#faf7ee" stroke="#334155" stroke-width="1.6"/>' +
+        '<line x1="' + (OX + BW) + '" y1="' + OY + '" x2="' + (OX + BW) + '" y2="' + (OY + BH) + '" stroke="#64748b" stroke-width="1.4" stroke-dasharray="4 4"/>' +
+        // Faint dashed note on omitted right edge
+        '<text x="' + (OX + BW + 4) + '" y="68" font-size="5.4" fill="#64748b" font-weight="700">19~37열 생략</text>' +
+        // Backside solder traces (translucent)
+        traceSvg +
+        // Perfboard holes & row/col labels
+        holesSvg +
+        labelsSvg +
+        // Top 12V & GND leads (cols 7 & 5, rows 2..5)
+        '<line x1="' + hx(7) + '" y1="14" x2="' + hx(7) + '" y2="' + hy(5) + '" stroke="' + colMap.P + '" stroke-width="3.6" stroke-linecap="round"/>' +
+        '<line x1="' + hx(5) + '" y1="14" x2="' + hx(5) + '" y2="' + hy(5) + '" stroke="' + colMap.N + '" stroke-width="3.6" stroke-linecap="round"/>' +
+        '<rect x="' + (hx(10) - 2) + '" y="' + (hy(2) - 2) + '" width="102" height="24" rx="4" fill="#fff8e1" stroke="#f59e0b" stroke-width="0.9"/>' +
+        '<text x="' + (hx(10) + 3) + '" y="' + (hy(2) + 8) + '" font-size="5.9" font-weight="800" fill="#92400e">상단 2~5행 전원 입력</text>' +
+        '<text x="' + (hx(10) + 3) + '" y="' + (hy(2) + 17) + '" font-size="5.3" font-weight="700" fill="#334155">7열 +12V(2A퓨즈) · 5열 −</text>' +
+        // 470uF 35V Electrolytic Capacitor (row 9, col 6, - stripe on col 5, + on col 7)
+        '<circle cx="' + hx(6) + '" cy="' + hy(9) + '" r="20.5" fill="#dfe7f2" stroke="#33506f" stroke-width="1.4"/>' +
+        '<path d="M ' + (hx(6) - 11.5).toFixed(1) + ' ' + (hy(9) - 16.9).toFixed(1) + ' A 20.5 20.5 0 0 0 ' + (hx(6) - 11.5).toFixed(1) + ' ' + (hy(9) + 16.9).toFixed(1) + ' Z" fill="#7d8790"/>' +
+        '<circle cx="' + hx(5) + '" cy="' + hy(9) + '" r="2.7" fill="' + colMap.N + '" stroke="#fff" stroke-width="0.9"/>' +
+        '<circle cx="' + hx(7) + '" cy="' + hy(9) + '" r="2.7" fill="' + colMap.P + '" stroke="#fff" stroke-width="0.9"/>' +
+        '<text x="' + (hx(6) + 25) + '" y="' + (hy(9) - 2) + '" font-size="6.4" font-weight="800" fill="#1e293b">470µF 35V</text>' +
+        '<text x="' + (hx(6) + 25) + '" y="' + (hy(9) + 6.5) + '" font-size="5.3" font-weight="700" fill="#475569">띠 5열(−) · 긴다리 7열(+)</text>' +
+        // Section mini-labels above F1/F2/F3
+        '<text x="234" y="' + (hy(12) + 2) + '" font-size="6.8" font-weight="800" fill="#0f172a">F1 챔버 P12 Pro #1 (14행)</text>' +
+        '<text x="234" y="' + (hy(22) + 2) + '" font-size="6.8" font-weight="800" fill="#0f172a">F2 챔버 P12 Pro #2 (24행)</text>' +
+        '<text x="234" y="' + (hy(24) + 2) + '" font-size="5.6" font-weight="700" fill="' + colMap.S + '">↳ 속도: 12열 점퍼로 F1(D11)과 이음</text>' +
+        '<text x="234" y="' + (hy(31) + 4) + '" font-size="6.8" font-weight="800" fill="#0f172a">F3 에어샤워 P12 Pro #3 (34행)</text>' +
+        // F1, F2, F3 Headers
+        drawHeader(14, 'F1', '14행') +
+        drawHeader(24, 'F2', '24행') +
+        drawHeader(34, 'F3', '34행') +
+        // 330Ω protection resistors (2)
+        drawResistor(12, 16, 14, R330, '330Ω') +
+        drawResistor(11, 15, 34, R330, '330Ω') +
+        // 10kΩ TACH series & pullup resistors (6)
+        drawResistor(10, 14, 16, R10K, '10k') +
+        drawResistor(10, 14, 18, R10K, '10k') +
+        drawResistor(10, 14, 26, R10K, '10k') +
+        drawResistor(10, 14, 28, R10K, '10k') +
+        drawResistor(10, 14, 36, R10K, '10k') +
+        drawResistor(10, 14, 38, R10K, '10k') +
+        // Inline hole callout for pullup column 17
+        '<text x="' + (hx(17) - 3) + '" y="' + (hy(21)) + '" transform="rotate(-90 ' + (hx(17) - 3) + ' ' + hy(21) + ')" text-anchor="middle" font-size="5.2" font-weight="800" fill="#b45309">17열 풀업 5V</text>' +
+        // Row 44 dashed common GND lead from 2~4열 44행 -> right exit pin
+        '<line x1="' + hx(2) + '" y1="' + hy(44) + '" x2="' + hx(4) + '" y2="' + hy(44) + '" stroke="#e8a13a" stroke-width="2.6" stroke-linecap="round"/>' +
+        '<line x1="' + hx(4) + '" y1="' + hy(44) + '" x2="234" y2="' + hy(44) + '" stroke="' + colMap.N + '" stroke-width="2.4" stroke-dasharray="5 3" stroke-linecap="round"/>' +
+        // Right exiting signal leads with exact hole + Mega->Uno label boxes
+        exitLead(16, 13, colMap.S, '16열 13행 · D11(330Ω) → 우노 D9[S]',  'F1·F2 공용 25kHz PWM (OC1A)') +
+        exitLead(15, 16, colMap.T, '15열 16행 · D18(10kΩ) → 우노 D2[S]',  'F1 TACH 회전수 (INT0)') +
+        exitLead(15, 26, colMap.T, '15열 26행 · D19(10kΩ) → 우노 D3[S]',  'F2 TACH 회전수 (INT1)') +
+        exitLead(15, 33, colMap.S, '15열 33행 · D12(330Ω) → 우노 D10[S]', 'F3 에어샤워 25kHz PWM (OC1B)') +
+        exitLead(15, 36, colMap.T, '15열 36행 · D2(10kΩ) → 우노 D4[S]',   'F3 TACH 회전수 (PCINT20)') +
+        exitLead(17, 40, colMap.V, '17열 40행 · D18 V → 우노 D2[V]',      '풀업 5V 전용 (+12V 절대 금지!)') +
+        exitLead(4,  44, colMap.N, '2~4열 44행 · 공통GND → 우노 D9[G]',   '뒷면 5열 연결 · 별도 분기 불필요') +
+        // Bottom 54~57행 Humidifier fan split warning
+        '<line x1="' + hx(7) + '" y1="' + hy(54) + '" x2="' + hx(7) + '" y2="698" stroke="#1971c2" stroke-width="3.6" stroke-linecap="round"/>' +
+        '<line x1="' + hx(5) + '" y1="' + hy(54) + '" x2="' + hx(5) + '" y2="698" stroke="#212529" stroke-width="3.6" stroke-linecap="round"/>' +
+        '<rect x="234" y="' + (hy(55) - 12).toFixed(1) + '" width="144" height="36" rx="5" fill="#fffbeb" stroke="#d97706" stroke-width="1.2"/>' +
+        '<text x="240" y="' + (hy(55) - 1).toFixed(1) + '" font-size="6.1" font-weight="800" fill="#92400e">하단 54~57행 가습실 팬 선</text>' +
+        '<text x="240" y="' + (hy(55) + 9).toFixed(1) + '" font-size="5.5" font-weight="700" fill="#78350f">7열 파랑 → PCT-213 레버 닫음</text>' +
+        '<text x="240" y="' + (hy(55) + 18).toFixed(1) + '" font-size="5.5" font-weight="700" fill="#78350f">5열 검정 → 끝 절연 테이프 마감</text>' +
+        // Legend strip below perfboard
+        '<text x="131" y="712" text-anchor="middle" font-size="5.5" font-weight="700" fill="#475569">● 헤더 왼쪽 검정 점 = 1번 핀(GND) · 반투명 줄 = 뒷면 납땜 동박</text>';
+
+      var pins = [
+        // Top power input
+        { id: 'IN_12V',     label: '+12V (7열 2~5행)',  x: hx(7), y: 14,     role: 'power_12v', voltage: '12V (2A퓨즈)', side: 'top',    protocol: '상단 7열 2~5행: 12V 5A 어댑터 + → ATO 2A 방수 퓨즈 → +12V 줄' },
+        { id: 'IN_GND',     label: '− GND (5열 2~5행)', x: hx(5), y: 14,     role: 'gnd',       voltage: '0V',          side: 'top',    protocol: '상단 5열 2~5행: 12V 5A 어댑터 − 줄 (470µF 35V 띠 쪽)' },
+        // Bottom humidifier output
+        { id: 'HUMID_12V',  label: '가습12V (7열 54~57행)', x: hx(7), y: 698, role: 'power_12v', voltage: '12V (퓨즈뒤)', side: 'bottom', protocol: '하단 54~57행 7열 파랑 선: P12 Pro 테스트 시 PCT-213에 꽂고 레버 닫음' },
+        // Right exiting signal & common GND leads (exact row heights!)
+        { id: 'D11_PWM',    label: 'D11 (16열13행)',    x: 378,   y: hy(13), role: 'pwm',       voltage: '5V (330Ω)',   side: 'right',  protocol: '16열 13행 · 330Ω 보호 #1 → 우노 D9 [S] (Timer1 OC1A 25kHz · F1/F2 공용)' },
+        { id: 'D18_T1',     label: 'D18 (15열16행)',    x: 378,   y: hy(16), role: 'digital',   voltage: '5V',          side: 'right',  protocol: '15열 16행 · F1 직렬 10kΩ → 우노 D2 [S] (INT0 · F1 회전수)' },
+        { id: 'D19_T2',     label: 'D19 (15열26행)',    x: 378,   y: hy(26), role: 'digital',   voltage: '5V',          side: 'right',  protocol: '15열 26행 · F2 직렬 10kΩ → 우노 D3 [S] (INT1 · F2 회전수)' },
+        { id: 'D12_PWM',    label: 'D12 (15열33행)',    x: 378,   y: hy(33), role: 'pwm',       voltage: '5V (330Ω)',   side: 'right',  protocol: '15열 33행 · 330Ω 보호 #2 → 우노 D10 [S] (Timer1 OC1B 25kHz · F3 전용)' },
+        { id: 'D2_T3',      label: 'D2 (15열36행)',     x: 378,   y: hy(36), role: 'digital',   voltage: '5V',          side: 'right',  protocol: '15열 36행 · F3 직렬 10kΩ → 우노 D4 [S] (PCINT20 · F3 회전수)' },
+        { id: 'PU_5V',      label: 'PU 5V (17열40행)',  x: 378,   y: hy(40), role: 'power_5v',  voltage: '5V (10kΩ×3)', side: 'right',  protocol: '17열 40행 풀업 줄(표기 D18 V) → 우노 D2 [V] (5V 전용 · +12V 절대 금지!)' },
+        { id: 'COMMON_GND', label: '공통GND (44행)',    x: 378,   y: hy(44), role: 'gnd',       voltage: '0V',          side: 'right',  protocol: '뒷면 2~4열 44행 검정 공통 GND → 우노 D9 [G] (별도 PCT-213 분기 불필요)' },
+        // F1 4-pin header (row 14, cols 6..9)
+        { id: 'F1_GND',     label: 'F1-1 GND',          x: hx(6), y: hy(14), role: 'gnd',       voltage: '0V',          side: 'left',   pinStyle: 'male_pin', protocol: '14행 6열(검정 점): F1 챔버 P12 Pro #1 1번 (GND)' },
+        { id: 'F1_12V',     label: 'F1-2 +12V',         x: hx(7), y: hy(14), role: 'power_12v', voltage: '12V',         side: 'left',   pinStyle: 'male_pin', protocol: '14행 7열: F1 챔버 P12 Pro #1 2번 (+12V)' },
+        { id: 'F1_TACH',    label: 'F1-3 TACH',         x: hx(8), y: hy(14), role: 'digital',   voltage: '5V',          side: 'left',   pinStyle: 'male_pin', protocol: '14행 8열: F1 챔버 P12 Pro #1 3번 (TACH)' },
+        { id: 'F1_PWM',     label: 'F1-4 PWM',          x: hx(9), y: hy(14), role: 'pwm',       voltage: '5V',          side: 'left',   pinStyle: 'male_pin', protocol: '14행 9열: F1 챔버 P12 Pro #1 4번 (PWM)' },
+        // F2 4-pin header (row 24, cols 6..9)
+        { id: 'F2_GND',     label: 'F2-1 GND',          x: hx(6), y: hy(24), role: 'gnd',       voltage: '0V',          side: 'left',   pinStyle: 'male_pin', protocol: '24행 6열(검정 점): F2 챔버 P12 Pro #2 1번 (GND)' },
+        { id: 'F2_12V',     label: 'F2-2 +12V',         x: hx(7), y: hy(24), role: 'power_12v', voltage: '12V',         side: 'left',   pinStyle: 'male_pin', protocol: '24행 7열: F2 챔버 P12 Pro #2 2번 (+12V)' },
+        { id: 'F2_TACH',    label: 'F2-3 TACH',         x: hx(8), y: hy(24), role: 'digital',   voltage: '5V',          side: 'left',   pinStyle: 'male_pin', protocol: '24행 8열: F2 챔버 P12 Pro #2 3번 (TACH)' },
+        { id: 'F2_PWM',     label: 'F2-4 PWM',          x: hx(9), y: hy(24), role: 'pwm',       voltage: '5V',          side: 'left',   pinStyle: 'male_pin', protocol: '24행 9열: F2 챔버 P12 Pro #2 4번 (PWM)' },
+        // F3 4-pin header (row 34, cols 6..9)
+        { id: 'F3_GND',     label: 'F3-1 GND',          x: hx(6), y: hy(34), role: 'gnd',       voltage: '0V',          side: 'left',   pinStyle: 'male_pin', protocol: '34행 6열(검정 점): F3 에어샤워 P12 Pro #3 1번 (GND)' },
+        { id: 'F3_12V',     label: 'F3-2 +12V',         x: hx(7), y: hy(34), role: 'power_12v', voltage: '12V',         side: 'left',   pinStyle: 'male_pin', protocol: '34행 7열: F3 에어샤워 P12 Pro #3 2번 (+12V)' },
+        { id: 'F3_TACH',    label: 'F3-3 TACH',         x: hx(8), y: hy(34), role: 'digital',   voltage: '5V',          side: 'left',   pinStyle: 'male_pin', protocol: '34행 8열: F3 에어샤워 P12 Pro #3 3번 (TACH)' },
+        { id: 'F3_PWM',     label: 'F3-4 PWM',          x: hx(9), y: hy(34), role: 'pwm',       voltage: '5V',          side: 'left',   pinStyle: 'male_pin', protocol: '34행 9열: F3 에어샤워 P12 Pro #3 4번 (PWM)' }
+      ];
+
+      return {
+        kind: 'fan_board_12v_perf',
+        name: '12V 5A 팬 보드 타공판 (상세)',
+        shortName: '12V 팬보드(타공판)',
+        category: 'control',
+        badge: '18×58 구멍 상세 · 우노 매핑',
+        w: w,
+        h: h,
+        pins: pins,
+        infoRegions: [
+          { id: 'fbp_pullup', label: '17열 5V 풀업 줄 (18~40행)', x: hx(17) - 5, y: hy(18) - 4, w: 10, h: hy(40) - hy(18) + 8,
+            tooltip: 'F1(18행)·F2(28행)·F3(38행) 10kΩ 풀업 저항 오른쪽이 모두 17열 줄로 모이고, 40행에서 쉴드 D2 [V](5V)로 나갑니다. +12V(7열)와 절대 닿으면 안 됩니다.' },
+          { id: 'fbp_humid', label: '하단 54~57행 가습실 팬 선', x: 234, y: hy(55) - 12, w: 144, h: 36,
+            tooltip: 'P12 Pro만 테스트할 때는 7열 파랑(+12V)을 PCT-213 구멍에 꽂아 레버를 닫고, 5열 검정(−) 끝은 절연 테이프로 감아 단락을 방지하세요.' }
         ],
         svg: function () { return svgCache; }
       };
@@ -4512,9 +4736,63 @@
     { id: 'up6', wireId: 'up_06', title: '6단계 · RPM 측정: 쉴드 D2 [S] ← 팬 3번 (TACH)', desc: 'D2 맨 아랫줄 [S](INT0 인터럽트 핀)를 팬 3번(TACH)에 연결합니다. 코드에서 INPUT_PULLUP을 사용하며 10kΩ 직렬 저항을 추가하면 더욱 안전합니다. (D2 가운데 [V] 5V 핀은 비움!)' }
   ];
 
+  function buildPresetUnoFanBoard12V() {
+    var nodes = [
+      { id: 'ufb_psu',    kind: 'psu_12v',            x: 20,  y: 10,  rot: 0, flipX: false, label: '12V 5A 어댑터 (2A 퓨즈 경유)',            memo: '상단 2~5행 연결 · +12V=7열 / −=5열' },
+      { id: 'ufb_fan1',   kind: 'fan_120',            x: 30,  y: 155, rot: 0, flipX: false, label: 'F1 챔버 P12 Pro #1 (14행)',                memo: '4핀 헤더 F1 · PWM=우노 D9 / TACH=D2' },
+      { id: 'ufb_fan2',   kind: 'fan_120',            x: 30,  y: 275, rot: 0, flipX: false, label: 'F2 챔버 P12 Pro #2 (24행)',                memo: '4핀 헤더 F2 · PWM=F1과 공용(D9) / TACH=D3' },
+      { id: 'ufb_fan3',   kind: 'fan_120',            x: 30,  y: 395, rot: 0, flipX: false, label: 'F3 에어샤워 P12 Pro #3 (34행)',            memo: '4핀 헤더 F3 · PWM=우노 D10 / TACH=D4' },
+      { id: 'ufb_board',  kind: 'fan_board_12v_perf', x: 270, y: 20,  rot: 0, flipX: false, label: '12V 5A 팬 보드 타공판 (만능기판 #2)',      memo: '18×58 구멍 상세 · 뒷면 동박 투시' },
+      { id: 'ufb_shield', kind: 'sensor_shield_v5',   x: 750, y: 250, rot: 0, flipX: false, label: 'Arduino Uno R3 + Sensor Shield V5.0',      memo: 'USB 5V 전원 · SEL 점퍼 유지 · EXT_5V 12V 금지' }
+    ];
+    var wires = [
+      // 12V 5A Power input (top rows 2~5)
+      { id: 'ufb_01', from: { node: 'ufb_psu',   pin: 'V12_OUT' },    to: { node: 'ufb_board',  pin: 'IN_12V' },     color: '#1971c2', style: 'curved', note: '12V 5A 어댑터 + → ATO 2A 방수 퓨즈 → 팬보드 7열 2~5행 (+12V 줄)' },
+      { id: 'ufb_02', from: { node: 'ufb_psu',   pin: 'GND_OUT' },    to: { node: 'ufb_board',  pin: 'IN_GND' },     color: '#212529', style: 'curved', note: '12V 5A 어댑터 − → 팬보드 5열 2~5행 (− 줄)' },
+      // Fan board -> Arduino Uno R3 + Sensor Shield V5.0 (7 wires)
+      { id: 'ufb_03', from: { node: 'ufb_board', pin: 'COMMON_GND' }, to: { node: 'ufb_shield', pin: 'D9_G' },       color: '#212529', style: 'curved', note: '뒷면 2~4열 44행 검정 공통 GND → 쉴드 D9 [G] (별도 PCT-213 분기 불필요)' },
+      { id: 'ufb_04', from: { node: 'ufb_board', pin: 'PU_5V' },      to: { node: 'ufb_shield', pin: 'D2_V' },       color: '#d98200', style: 'curved', note: '17열 40행 풀업 줄(표기 D18 V, 노랑) → 쉴드 D2 [V] (5V 전용 · +12V 절대 금지!)' },
+      { id: 'ufb_05', from: { node: 'ufb_board', pin: 'D11_PWM' },    to: { node: 'ufb_shield', pin: 'D9_S' },       color: '#6741d9', style: 'curved', note: '16열 13행(표기 D11, 330Ω 보호, 보라) → 쉴드 D9 [S] (우노 OC1A 25kHz · F1/F2 공용)' },
+      { id: 'ufb_06', from: { node: 'ufb_board', pin: 'D12_PWM' },    to: { node: 'ufb_shield', pin: 'D10_S' },      color: '#6741d9', style: 'curved', note: '15열 33행(표기 D12, 330Ω 보호, 보라) → 쉴드 D10 [S] (우노 OC1B 25kHz · F3 전용)' },
+      { id: 'ufb_07', from: { node: 'ufb_board', pin: 'D18_T1' },     to: { node: 'ufb_shield', pin: 'D2_S' },       color: '#0b7285', style: 'curved', note: '15열 16행(표기 D18, 10kΩ 직렬, 청록) → 쉴드 D2 [S] (우노 INT0 · F1 TACH)' },
+      { id: 'ufb_08', from: { node: 'ufb_board', pin: 'D19_T2' },     to: { node: 'ufb_shield', pin: 'D3_S' },       color: '#0b7285', style: 'curved', note: '15열 26행(표기 D19, 10kΩ 직렬, 청록) → 쉴드 D3 [S] (우노 INT1 · F2 TACH)' },
+      { id: 'ufb_09', from: { node: 'ufb_board', pin: 'D2_T3' },      to: { node: 'ufb_shield', pin: 'D4_S' },       color: '#0b7285', style: 'curved', note: '15열 36행(표기 D2, 10kΩ 직렬, 청록) → 쉴드 D4 [S] (우노 PCINT20 · F3 TACH)' },
+      // F1 header (row 14) -> P12 Pro #1
+      { id: 'ufb_10', from: { node: 'ufb_board', pin: 'F1_12V' },     to: { node: 'ufb_fan1',   pin: '12V' },        color: '#1971c2', style: 'curved', note: 'F1(14행 7열) → P12 Pro #1 2번(+12V)' },
+      { id: 'ufb_11', from: { node: 'ufb_board', pin: 'F1_GND' },     to: { node: 'ufb_fan1',   pin: 'GND' },        color: '#212529', style: 'curved', note: 'F1(14행 6열 검정점) → P12 Pro #1 1번(GND)' },
+      { id: 'ufb_12', from: { node: 'ufb_board', pin: 'F1_TACH' },    to: { node: 'ufb_fan1',   pin: 'TACH' },       color: '#0b7285', style: 'curved', note: 'F1(14행 8열, 청록) → P12 Pro #1 3번(TACH)' },
+      { id: 'ufb_13', from: { node: 'ufb_board', pin: 'F1_PWM' },     to: { node: 'ufb_fan1',   pin: 'PWM' },        color: '#6741d9', style: 'curved', note: 'F1(14행 9열, 보라) → P12 Pro #1 4번(PWM)' },
+      // F2 header (row 24) -> P12 Pro #2
+      { id: 'ufb_14', from: { node: 'ufb_board', pin: 'F2_12V' },     to: { node: 'ufb_fan2',   pin: '12V' },        color: '#1971c2', style: 'curved', note: 'F2(24행 7열) → P12 Pro #2 2번(+12V)' },
+      { id: 'ufb_15', from: { node: 'ufb_board', pin: 'F2_GND' },     to: { node: 'ufb_fan2',   pin: 'GND' },        color: '#212529', style: 'curved', note: 'F2(24행 6열 검정점) → P12 Pro #2 1번(GND)' },
+      { id: 'ufb_16', from: { node: 'ufb_board', pin: 'F2_TACH' },    to: { node: 'ufb_fan2',   pin: 'TACH' },       color: '#0b7285', style: 'curved', note: 'F2(24행 8열, 청록) → P12 Pro #2 3번(TACH)' },
+      { id: 'ufb_17', from: { node: 'ufb_board', pin: 'F2_PWM' },     to: { node: 'ufb_fan2',   pin: 'PWM' },        color: '#6741d9', style: 'curved', note: 'F2(24행 9열, 보라) → P12 Pro #2 4번(PWM)' },
+      // F3 header (row 34) -> P12 Pro #3
+      { id: 'ufb_18', from: { node: 'ufb_board', pin: 'F3_12V' },     to: { node: 'ufb_fan3',   pin: '12V' },        color: '#1971c2', style: 'curved', note: 'F3(34행 7열) → P12 Pro #3 2번(+12V)' },
+      { id: 'ufb_19', from: { node: 'ufb_board', pin: 'F3_GND' },     to: { node: 'ufb_fan3',   pin: 'GND' },        color: '#212529', style: 'curved', note: 'F3(34행 6열 검정점) → P12 Pro #3 1번(GND)' },
+      { id: 'ufb_20', from: { node: 'ufb_board', pin: 'F3_TACH' },    to: { node: 'ufb_fan3',   pin: 'TACH' },       color: '#0b7285', style: 'curved', note: 'F3(34행 8열, 청록) → P12 Pro #3 3번(TACH)' },
+      { id: 'ufb_21', from: { node: 'ufb_board', pin: 'F3_PWM' },     to: { node: 'ufb_fan3',   pin: 'PWM' },        color: '#6741d9', style: 'curved', note: 'F3(34행 9열, 보라) → P12 Pro #3 4번(PWM)' }
+    ];
+    return { nodes: nodes, wires: wires };
+  }
+
+  var GUIDE_UNO_FAN_BOARD_12V = [
+    { id: 'ufb1',  wireId: 'ufb_01', title: '1단계 · 사전 점검 후 +12V 입력 (상단 7열 2~5행)', desc: 'USB와 12V 어댑터를 분리한 뒤 멀티미터로 5열↔7열·7열↔17열이 단락되지 않았는지 먼저 확인하세요. 어댑터 + 선을 2A 방수 퓨즈를 거쳐 팬보드 7열 2~5행(+12V 줄)에 연결합니다.' },
+    { id: 'ufb2',  wireId: 'ufb_02', title: '2단계 · 어댑터 − 입력 (상단 5열 2~5행)', desc: '12V 5A 어댑터 − 선을 팬보드 5열 2~5행(− 줄, 470µF 35V 회색 띠 쪽)에 연결합니다.' },
+    { id: 'ufb3',  wireId: 'ufb_03', title: '3단계 · 공통 GND (44행 검정 선) → 쉴드 D9 [G]', desc: '뒷면 2~4열 44행에서 나온 검정 선을 Sensor Shield V5.0 D9 맨 윗줄 [G]에 꽂습니다. 팬보드 5열에 어댑터−와 F1~F3 GND가 이미 묶여 있어 별도 PCT-213 분기가 필요 없습니다.' },
+    { id: 'ufb4',  wireId: 'ufb_04', title: '4단계 · 풀업 5V 줄 (17열 40행) → 쉴드 D2 [V]', desc: '기판 표기 "D18의 V" 선을 우노 쉴드 D2 가운데 [V](5V)에 꽂습니다. +12V에 꽂으면 우노가 즉시 손상되니 반드시 5V [V] 줄인지 확인하세요.' },
+    { id: 'ufb5',  wireId: 'ufb_05', title: '5단계 · F1/F2 PWM (16열 13행 · "D11") → 쉴드 D9 [S]', desc: '기판의 330Ω 보호저항을 거친 D11 선을 우노 쉴드 D9 맨 아래 [S](Timer1 OC1A 25kHz)에 꽂습니다. F1과 F2가 이 선으로 함께 제어됩니다.' },
+    { id: 'ufb6',  wireId: 'ufb_06', title: '6단계 · F3 PWM (15열 33행 · "D12") → 쉴드 D10 [S]', desc: '에어샤워 팬 F3의 330Ω 보호 D12 선을 우노 쉴드 D10 맨 아래 [S](Timer1 OC1B 25kHz)에 꽂습니다. F3를 아직 시험하지 않으면 비워 둬도 됩니다.' },
+    { id: 'ufb7',  wireId: 'ufb_07', title: '7단계 · F1 TACH (15열 16행 · "D18") → 쉴드 D2 [S]', desc: 'F1 직렬 10kΩ 뒤에서 나온 D18 선을 우노 쉴드 D2 맨 아래 [S](INT0 인터럽트)에 꽂습니다.' },
+    { id: 'ufb8',  wireId: 'ufb_08', title: '8단계 · F2 TACH (15열 26행 · "D19") → 쉴드 D3 [S]', desc: 'F2 직렬 10kΩ 뒤에서 나온 D19 선을 우노 쉴드 D3 맨 아래 [S](INT1 인터럽트)에 꽂습니다.' },
+    { id: 'ufb9',  wireId: 'ufb_09', title: '9단계 · F3 TACH (15열 36행 · "D2") → 쉴드 D4 [S]', desc: '우노는 외부 인터럽트가 D2·D3 두 개뿐이라 F3 회전수(기판 표기 D2)는 우노 쉴드 D4 맨 아래 [S](PCINT20)에 꽂습니다.' },
+    { id: 'ufb10', wireId: 'ufb_10', title: '10단계 · F1~F3 4핀 팬 꽂기 & 54~57행 절연 확인', desc: '14행(F1)·24행(F2)·34행(F3) 헤더의 6열 검정 점에 팬 1번(GND)을 맞춰 꽂습니다. 하단 54~57행 가습실 팬 선 중 파랑(+12V)은 PCT-213에 꽂아 레버를 닫고 검정(−) 끝은 절연 테이프로 감아 두세요. Uno는 USB 5V + SEL 점퍼 유지!' }
+  ];
+
   CP.CIRCUIT_PRESETS = [
     { id: 'default_starter',            label: '기본 스타터 회로 (내 기존)',                     build: CP.createDefaultCircuit,   guideSteps: CP.GUIDE_STEPS },
     { id: 'uno_p12pro_test',            label: '빈 작업판 · Uno+Shield V5.0 ↔ P12 Pro 팬 구동',  build: buildPresetUnoP12Pro,      guideSteps: GUIDE_UNO_P12PRO },
+    { id: 'uno_fan_board_12v',          label: '12V 팬보드(만능기판 #2) ↔ Uno+Shield V5.0',      build: buildPresetUnoFanBoard12V, guideSteps: GUIDE_UNO_FAN_BOARD_12V },
     { id: 'empty_circuit',              label: '빈 회로판 (모두 비우고 직접 배선)',               build: function () { return { nodes: [], wires: [] }; }, guideSteps: [] },
     { id: 'colleague_v46_full',         label: '동료 v5.0 전체 통합 배선도',                      build: buildPresetV46Full,        guideSteps: V46_GUIDE_FULL },
     { id: 'colleague_v46_power12v',     label: 'v5.0 ①②③ 12V 키트·팬보드 (330Ω·2A퓨즈)',          build: buildPresetPower12V,       guideSteps: V46_GUIDE_POWER },

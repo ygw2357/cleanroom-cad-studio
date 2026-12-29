@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>클린룸 3D 만들기 — 쉬운 클린룸 CAD</title>
-  <link rel="stylesheet" href="css/style.css?v=20261226_3">
+  <link rel="stylesheet" href="css/style.css?v=20261229_6">
 </head>
 <body class="ws-3d">
   <!-- ===== 2-Row Clean Tinkercad-style Top Chrome ===== -->
@@ -22,6 +22,7 @@
           <option value="colleague_sync">동료분 동기화 모델</option>
           <option value="my_full_model">내 모델 (전체)</option>
           <option value="clean_zone">청정 구역</option>
+          <option value="uno_fan_board">12V 팬보드 · 우노 연결</option>
           <option value="empty_workbench">빈 작업판</option>
         </select>
         <button id="btn-board-manage" class="tc-btn sm tc-board-rename-btn" title="빈 작업판 이름 바꾸기 / 새로 시작" hidden>✎ 이름 설정</button>
@@ -104,6 +105,7 @@
         <span class="sb-sep"></span>
         <button id="btn-c-guide" class="tc-btn" title="단계별 배선 가이드">배선 가이드</button>
         <button id="btn-c-drc" class="tc-btn" title="회로 안전 검사">배선 검사</button>
+        <button id="btn-c-fan" class="tc-btn primary-soft" title="P12 Pro 팬 강/중/하 실시간 제어">🌀 팬 제어</button>
         <button id="btn-c-code" class="tc-btn" title="핀맵 · 코드 보기">&lt;/&gt; 핀맵/코드</button>
       </div>
 
@@ -404,6 +406,74 @@
         <div id="c-drc-results" class="empty-hint" style="max-height:260px;overflow-y:auto;"></div>
       </div>
     </div>
+
+    <!-- Live Fan Speed Control Popover (Web Serial -> Arduino Uno COM) -->
+    <div id="popover-c-fan" class="tc-popover left-side fan-ctrl-popover" hidden>
+      <div class="pop-head">
+        <strong>🌀 P12 Pro 팬 제어</strong>
+        <button class="icon-btn" id="close-c-fan" title="닫기">✕</button>
+      </div>
+      <div class="pop-body fan-ctrl-body">
+        <div class="fan-conn-row">
+          <span id="fan-conn-badge" class="fan-badge">미연결 · 미리보기</span>
+          <button id="btn-fan-serial" class="tc-btn sm primary-soft" title="USB로 연결된 Arduino Uno와 통신">🔌 아두이노 연결</button>
+        </div>
+        <div id="fan-serial-hint" class="fan-hint">배선 확인 후 12V 어댑터 전원을 켜고 조작하세요. (시작값: 정지 0%)</div>
+
+        <div class="fan-status-card">
+          <div class="fan-rotor-wrap" aria-hidden="true">
+            <svg id="fan-rotor-svg" class="fan-rotor is-off" viewBox="0 0 64 64" width="52" height="52">
+              <circle cx="32" cy="32" r="29" fill="#1e2228" stroke="#495057" stroke-width="2"/>
+              <g class="fan-blades" fill="#74c0fc">
+                <path d="M32,32 C35,19 46,14 52,18 C50,26 42,30 34,32 Z" transform="rotate(0 32 32)"/>
+                <path d="M32,32 C35,19 46,14 52,18 C50,26 42,30 34,32 Z" transform="rotate(72 32 32)"/>
+                <path d="M32,32 C35,19 46,14 52,18 C50,26 42,30 34,32 Z" transform="rotate(144 32 32)"/>
+                <path d="M32,32 C35,19 46,14 52,18 C50,26 42,30 34,32 Z" transform="rotate(216 32 32)"/>
+                <path d="M32,32 C35,19 46,14 52,18 C50,26 42,30 34,32 Z" transform="rotate(288 32 32)"/>
+              </g>
+              <circle cx="32" cy="32" r="9" fill="#0d1117" stroke="#ced4da" stroke-width="1.2"/>
+            </svg>
+          </div>
+          <div class="fan-stat-info">
+            <div class="fan-stat-top">
+              <strong id="fan-mode-lbl">정지 (0%)</strong>
+              <span id="fan-rpm-val" class="fan-rpm">0 RPM</span>
+            </div>
+            <div class="fan-duty-track">
+              <div id="fan-duty-bar" class="fan-duty-fill" style="width:0%"></div>
+            </div>
+            <div class="fan-stat-sub">D9 [S] 25kHz PWM · D2 [S] TACH</div>
+          </div>
+        </div>
+
+        <div id="fan-speed-btns" class="fan-btn-grid">
+          <button type="button" class="fan-spd-btn active" data-fan-cmd="OFF" data-duty="0">
+            <strong>⏹ 정지</strong>
+            <span>0%</span>
+          </button>
+          <button type="button" class="fan-spd-btn" data-fan-cmd="LOW" data-duty="30">
+            <strong>하</strong>
+            <span>30%</span>
+          </button>
+          <button type="button" class="fan-spd-btn" data-fan-cmd="MID" data-duty="65">
+            <strong>중</strong>
+            <span>65%</span>
+          </button>
+          <button type="button" class="fan-spd-btn" data-fan-cmd="HIGH" data-duty="100">
+            <strong>강</strong>
+            <span>100%</span>
+          </button>
+        </div>
+
+        <div class="fan-slider-row">
+          <span>미세 조절</span>
+          <input id="fan-duty-slider" type="range" min="0" max="100" step="5" value="0">
+          <strong id="fan-duty-num">0%</strong>
+        </div>
+
+        <div id="fan-serial-log" class="fan-log" aria-live="polite"></div>
+      </div>
+    </div>
   </section>
 
   <!-- ===== Workspace 3: Pinmap & BOM ===== -->
@@ -607,11 +677,11 @@
   <script src="js/seed_v47.js?v=20261226_2"></script>
   <script src="js/seed_v50.js?v=20261228_1"></script>
   <script src="js/geometry.js?v=20261229_1"></script>
-  <script src="js/templates.js?v=20261229_1"></script>
+  <script src="js/templates.js?v=20261229_2"></script>
   <script src="js/cutsheet.js?v=20261225_2"></script>
   <script src="js/editor.js?v=20261229_4"></script>
-  <script src="js/circuit_parts.js?v=20261229_3"></script>
-  <script src="js/circuit.js?v=20261229_3"></script>
-  <script src="js/app.js?v=20261229_4"></script>
+  <script src="js/circuit_parts.js?v=20261229_6"></script>
+  <script src="js/circuit.js?v=20261229_8"></script>
+  <script src="js/app.js?v=20261229_9"></script>
 </body>
 </html>

@@ -1,0 +1,81 @@
+# Cleanroom_Project — AI 인수인계 노트 (Handoff)
+
+> **⚠️ 사용 규칙 (For All AI Agents):**
+> * 작업 시작 전 [`cleanroom_project_ai.md`](./cleanroom_project_ai.md)와 본 문서(`Handoff.md`)를 **반드시 먼저 읽고** 최신 맥락과 주의사항을 파악하십시오.
+> * 작업 완료 후 **섹션 1(현재 상태 요약)**과 **섹션 4(다음 할 일)**는 최신 상태로 덮어쓰고, **섹션 5(작업 로그)** 최상단에 1줄 추가하십시오(최신 10건만 유지, 오래된 항목은 요약·정리).
+> * Google Drive 동기화 충돌(`Handoff (1).md` 생성) 방지를 위해 여러 AI가 동시에 수정하지 말고 **순차적으로 갱신**하십시오.
+> * **`벤처창업동아리/` 팀 공유 폴더는 절대 수정·이동·업로드하지 마십시오.**
+
+---
+
+## 1. 현재 상태 요약 (Latest Snapshot)
+
+* **최종 갱신일:** `2026-12-29`
+* **프로젝트:** 반도체 클린룸(FAB) 미니어처 환경 모니터링 및 자동 제어 시스템
+* **현재 확인된 작업 축:**
+  * **아두이노·센서 테스트:** `개인폴더/Arduino_Test/` (`UnoBlinkTest`, `RgbLedTest`, `SoundSensorTest`, `PmG7Test`, `P12ProFanTest`), 오프라인 배선 가이드(`개인폴더/pm_g7_wiring_guide.html`)
+  * **CAD / 도면:** `개인폴더/cleanroom_cad_studio/` (`빈 작업판` Uno↔P12 Pro 제어, 신규 `12V 팬보드 · 우노 연결` 작업판 + `uno_fan_board_12v` 프리셋/10단계 가이드/Uno 3팬 코드 추가 — GitHub main 반영), `개인폴더/도면_v4.2_참고/`
+  * **제어 코드 / 저장소:** `개인폴더/2026_27_CLEANROOM-ENV-CONTROL/` (`part/air-clean` 최신화 및 `pm-g7`·`fan-pwm` 메가 시험 스케치 push 완료, 커밋 `a995b40`)
+  * **기획·발표·회의 자료:** `개인폴더/AI_창업_아이디어_도출서_작성완료.docx`, `개인폴더/클린룸_초안.pptx`, `개인폴더/녹음/`
+* **비고:** 각 하위 폴더 내부의 세부 진행 상황 및 검증 여부는 해당 영역을 작업하는 AI가 업데이트해 주세요.
+
+---
+
+## 2. 하드웨어·배선 핵심 주의사항 (Don't Forget)
+
+* **안전 원칙:** 배선 변경 전 반드시 **USB 전원 분리** 및 쉴드의 빨간 `PWR` LED 꺼짐 확인.
+* **파란색 Sensor Shield v5.0 핀 행 순서 (위 → 아래):**
+  * 맨 위 **`G` (GND)** / 가운데 **`V` (5V)** / 맨 아래 **`S` (Signal)**
+* **PM-G7 초록색 변환 보드 P3 4핀 (핀 왼쪽 돌출, 위 → 아래):**
+  * `1. TX` ("P3" 글자 쪽) / `2. RX` / `3. VCC` / `4. GND` (마름모 기호 쪽)
+  * *주의:* 기판 글자가 핀 간격보다 살짝 밀려 인쇄되어 있으므로 **멀티미터 도통 확인 권장**.
+* **Arduino Uno R3 단독 테스트 배선 (암-암 점퍼선 3가닥):**
+  * `P3 1번 (TX)` → `[10]`번 열 맨 아래 `[S]` (초록)
+  * `P3 2번 (RX)` → **연결 안 함** (5V 직결 손상 주의)
+  * `P3 3번 (VCC)` → `[10]`번 열 가운데 `[V]` (빨강)
+  * `P3 4번 (GND)` → `[10]`번 열 맨 위 `[G]` (검정/진회색)
+  * 쉴드 우측 **`COM` (UART) 단자 미사용** (USB 시리얼 충돌 방지).
+* **용어 규칙:**
+  * 클린룸 압력은 '유압'이 아닌 **'양압(Positive Pressure)'** 또는 **'차압'**으로 표기.
+  * 청정도는 숫자가 작을수록 고청정이므로 **'ISO Class 8 이하 유지'**와 같이 정확히 표기.
+
+---
+
+## 3. 주요 작업 파일 및 폴더 현황 (`개인폴더/`)
+
+| 경로 | 역할 / 설명 |
+| :--- | :--- |
+| `개인폴더/pm_g7_wiring_guide.html` | PM-G7 ↔ Sensor Shield v5.0 오프라인 인터랙티브 SVG 배선 가이드 (Uno R3 단독 테스트용) |
+| `개인폴더/Arduino_Test/` | 아두이노 단위 테스트 스케치 (`UnoBlinkTest`, `RgbLedTest`, `SoundSensorTest`, `PmG7Test`, `P12ProFanTest`) |
+| `개인폴더/cleanroom_cad_studio/` | 클린룸 CAD 관련 작업 폴더 |
+| `개인폴더/2026_27_CLEANROOM-ENV-CONTROL/` | 환경 제어 프로젝트 코드 / 저장소 폴더 |
+| `개인폴더/도면_v4.2_참고/` | v4.2 도면 참고 자료 |
+| `개인폴더/AI_창업_아이디어_도출서_작성완료.docx` | 창업 아이디어 도출서 문서 |
+| `개인폴더/클린룸_초안.pptx` | 클린룸 기획/발표 초안 |
+| `개인폴더/녹음/` | 회의·작업 녹음 기록 |
+
+---
+
+## 4. 다음 할 일 (Next Actions)
+
+- [ ] `part/air-clean` (`a995b40`) GitHub Actions(`문서·핀·설계 검사`, `메가·파이 코드 검사`) 통과 확인 및 필요 시 `part/air-clean` → `main` PR 생성
+- [ ] Mega 2560 실물 연결 후 `pm-g7`·`fan-pwm` 측정 결과(`data/air-clean/`) 및 `PmG7Test` 단독 테스트 결과 기록
+- [ ] ARCTIC P12 Pro + Uno R3 + Sensor Shield V5.0 실물 구동 테스트(외부 12V, 공통 GND, D9 25kHz PWM, D2 TACH RPM 확인)
+- [ ] 센서 통합(Mega 2560 / Uno R3 / Raspberry Pi 4) 및 양압·항온·항습 제어 검증 계획 갱신
+
+---
+
+## 5. 작업 로그 (Work Log — 최신순, 최대 10건 유지)
+
+| 날짜 | AI 도구 | 작업 내용 | 변경 파일 | 검증 여부 | 비고 / 남은 이슈 |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| 2026-12-29 | Antigravity | CAD 팬 제어 패널(`정지/하/중/강`·Web Serial), `12V 팬보드 · 우노 연결` 18×58 타공판·3팬 프리셋 및 `Handoff.md`를 GitHub `ygw2357/cleanroom-cad-studio` (`main`)에 커밋·push | `css/style.css`, `index.html`, `js/app.js`, `js/circuit.js`, `js/circuit_parts.js`, `js/templates.js`, `Handoff.md` | `node --check` 4파일 통과 · push 대기 | 팀 저장소(`2026_27_CLEANROOM-ENV-CONTROL`)·공유 폴더 미변경 |
+| 2026-12-29 | Antigravity | F3 0% 회전 해결용 3팬 통합 스케치 `FanBoard12vUnoTest.ino`(부팅 시 D9·D10 0% LOW, `OFF/LOW/MID/HIGH/DUTY` 3팬 동시 제어 + `F12:`/`F3:` 개별 제어) 신규 작성·`COM6` 업로드 및 CAD 스니펫·RPM1/2/3 표시 동기화 | `개인폴더/Arduino_Test/FanBoard12vUnoTest/FanBoard12vUnoTest.ino`, `개인폴더/cleanroom_cad_studio/js/circuit.js`, `js/app.js`, `index.html`, `Handoff.md` | 컴파일(Uno 5,986B)·`COM6` 업로드·시리얼(`READY`/`STAT`, `DUTY=0,F3=0`)·`node --check` 완료 | 로컬만(미푸시) · 탄 커패시터 교체 후 실기 확인 권장 |
+| 2026-12-29 | Antigravity | CAD `12V 팬보드 · 우노 연결`에 18×58 구멍 타공판 상세 부품(`fan_board_12v_perf`, 뒷면 동박 투시·콘덴서·저항·헤더·구멍별 우노 매핑 라벨) 및 사진 동일 선 색상(보라 PWM·청록 TACH·노랑 5V 풀업) 적용 | `개인폴더/cleanroom_cad_studio/js/circuit_parts.js`, `js/circuit.js`, `js/app.js`, `index.html`, `Handoff.md` | `node --check`·SVG라벨·21배선·DRC(0건) 통과 | 로컬만(미푸시) · `Ctrl+F5` 확인 |
+| 2026-12-29 | Antigravity | CAD에 `12V 팬보드 · 우노 연결` 신규 작업판 및 `uno_fan_board_12v` 프리셋(6부품·21배선·10단계 가이드·Uno 3팬 OC1A/OC1B/INT0/INT1/PCINT20 코드) 추가(로컬만, 미푸시) | `개인폴더/cleanroom_cad_studio/index.html`, `js/templates.js`, `js/circuit_parts.js`, `js/circuit.js`, `js/app.js`, `Handoff.md` | `node --check`·핀참조·DRC(0건) 통과 | GitHub 미푸시 · 실물 배선 테스트 대기 |
+| 2026-12-29 | Antigravity | `part/air-clean` 최신화(`origin/main` `25bfd4a` 병합) 후 PM-G7·ARCTIC P12 Pro 메가 시험 스케치 2건 및 기록 커밋·push (`a995b40`) | `firmware/air-clean/pm-g7/pm-g7.ino`, `firmware/air-clean/fan-pwm/fan-pwm.ino`, `파트/공기청정/README.md`, `파트/공기청정/작업기록.md`, `Handoff.md` | 로컬 `arduino-cli`(Mega) 통과 | 원본 `Arduino_Test/` 미변경 · Actions 진행 확인 및 PR 대기 |
+| 2026-12-29 | Antigravity | CAD `회로 연결`에 `정지/하/중/강` 팬 제어 패널(Web Serial 연동·미세 슬라이더·RPM·로그) 추가(로컬만, GitHub 미푸시) 및 `P12ProFanTest.ino` Arduino Uno(`COM6`) 업로드 | `개인폴더/Arduino_Test/P12ProFanTest/P12ProFanTest.ino`, `개인폴더/cleanroom_cad_studio/index.html`, `css/style.css`, `js/circuit.js`, `js/app.js`, `Handoff.md` | 컴파일·업로드·COM6 시리얼·브라우저 UI 검증 완료 (로컬 서버 `127.0.0.1:8789` 가동) | 사용자 요청으로 GitHub 푸시 보류 |
+| 2026-12-29 | Antigravity | CAD `빈 작업판` 12V 어댑터(`psu_12v`)를 실물 2가닥(+/−, 십자 나사 그림 제거)으로 수정하고 `gnd_splitter_3`(PCT-213 3구 / 브레드보드 −줄) 공통 GND 분기 부품 추가 및 4부품·6배선·6단계 가이드 반영 | `개인폴더/cleanroom_cad_studio/js/circuit_parts.js`, `js/circuit.js`, `js/app.js`, `index.html`, `Handoff.md` | 구문·핀·DRC(0건)·브라우저 UI 검증 완료 | `ef72898`로 GitHub 반영 |
+| 2026-12-29 | Antigravity | CAD `회로 연결` 빈 작업판에 Uno R3 + Sensor Shield V5.0 ↔ ARCTIC P12 Pro 팬 배선(`psu_12v`, `uno_p12pro_test`, `empty_circuit` 프리셋, 작업판별 회로 저장, 25kHz PWM/RPM 테스트 코드) 추가 | `개인폴더/cleanroom_cad_studio/js/circuit_parts.js`, `js/circuit.js`, `js/app.js`, `index.html`, `Handoff.md` | 구문·핀·DRC(0건)·브라우저 UI 검증 완료 | `a535adf`로 GitHub 반영 |
+| 2026-12-29 | Antigravity | AI 인수인계용 `Handoff.md` 신설 및 공통 지침에 읽기/갱신 규칙 추가 | `Handoff.md`, `cleanroom_project_ai.md` | 완료 | 이후 모든 AI 작업 전후 갱신 |
+| 2026-12-21 | Antigravity | PM-G7 ↔ Sensor Shield v5.0 오프라인 SVG 배선 가이드 제작 | `개인폴더/pm_g7_wiring_guide.html` | 구문·오프라인 검증 완료 | Uno R3 단독 테스트용 |

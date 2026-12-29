@@ -779,6 +779,7 @@
       { id: 'colleague_sync',  label: '동료분 동기화 모델' },
       { id: 'my_full_model',   label: '내 모델 (전체)' },
       { id: 'clean_zone',      label: '청정 구역' },
+      { id: 'uno_fan_board',   label: '12V 팬보드 · 우노 연결' },
       { id: 'empty_workbench', label: '빈 작업판' }
     ],
     getColleagueVersion: function () {
@@ -788,7 +789,7 @@
       if (id === 'colleague_sync' || id === 'v50_colleague') return buildV50Colleague();
       if (id === 'my_full_model' || id === 'modular_cleanroom') return buildModularCleanroom();
       if (id === 'clean_zone' || id === 'compact_chamber') return buildCompactChamber();
-      if (id === 'empty_workbench') return buildEmptyWorkbench();
+      if (id === 'uno_fan_board' || id === 'empty_workbench') return buildEmptyWorkbench();
       if (id === 'v47_colleague') return buildV47Colleague();
       if (id === 'v46_colleague') return buildV46Colleague();
       if (id === 'v42_exact') return buildV42Exact();

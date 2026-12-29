@@ -205,6 +205,10 @@
     if (ws === '3d') {
       setTimeout(function () { editor.resize(); }, 20);
     } else if (ws === 'circuit') {
+      if ($('popover-c-fan') && $('popover-c-guide').hidden && $('popover-c-drc').hidden) {
+        $('popover-c-fan').hidden = false;
+        $('btn-c-fan').classList.add('active');
+      }
       setTimeout(function () { circuit.fitView(); }, 20);
     } else if (ws === 'bom') {
       renderBOMPage();
@@ -1342,8 +1346,10 @@
     var open = pop.hidden;
     pop.hidden = !open;
     $('popover-c-drc').hidden = true;
+    if ($('popover-c-fan')) $('popover-c-fan').hidden = true;
     $('btn-c-guide').classList.toggle('active', open);
     $('btn-c-drc').classList.remove('active');
+    if ($('btn-c-fan')) $('btn-c-fan').classList.remove('active');
     circuit.setGuideState(open, circuit.guideMode, circuit.guideIdx);
     if (open) renderGuideContent();
   });
@@ -1376,8 +1382,10 @@
     var open = pop.hidden;
     pop.hidden = !open;
     $('popover-c-guide').hidden = true;
+    if ($('popover-c-fan')) $('popover-c-fan').hidden = true;
     $('btn-c-drc').classList.toggle('active', open);
     $('btn-c-guide').classList.remove('active');
+    if ($('btn-c-fan')) $('btn-c-fan').classList.remove('active');
     if (open) runCircuitDRCUI(); else circuit.clearIssues();
   });
   $('close-c-drc').addEventListener('click', function () {
@@ -1386,6 +1394,240 @@
     circuit.clearIssues();
   });
   $('btn-c-drc-rerun').addEventListener('click', runCircuitDRCUI);
+
+  /* ===== Live P12 Pro Fan Control Panel (Web Serial -> Arduino Uno) ===== */
+  (function initFanControl() {
+    var pop = $('popover-c-fan');
+    var btnToggle = $('btn-c-fan');
+    var btnClose = $('close-c-fan');
+    var btnSerial = $('btn-fan-serial');
+    var badge = $('fan-conn-badge');
+    var hint = $('fan-serial-hint');
+    var rotor = $('fan-rotor-svg');
+    var modeLbl = $('fan-mode-lbl');
+    var rpmVal = $('fan-rpm-val');
+    var dutyBar = $('fan-duty-bar');
+    var slider = $('fan-duty-slider');
+    var dutyNum = $('fan-duty-num');
+    var logBox = $('fan-serial-log');
+    var spdBtns = Array.prototype.slice.call(document.querySelectorAll('#fan-speed-btns [data-fan-cmd]'));
+    if (!pop || !btnToggle) return;
+
+    var MODE_KR = { OFF: '정지', LOW: '하', MID: '중', HIGH: '강' };
+    var fanState = { mode: 'OFF', duty: 0, rpm: 0, port: null, writer: null, reader: null, readDone: null, writeDone: null, connected: false };
+
+    function appendLog(kind, text) {
+      if (!logBox) return;
+      var line = document.createElement('div');
+      line.className = kind;
+      line.textContent = text;
+      logBox.appendChild(line);
+      while (logBox.childNodes.length > 30) logBox.removeChild(logBox.firstChild);
+      logBox.scrollTop = logBox.scrollHeight;
+    }
+
+    function updateFanUI(mode, duty, rpm) {
+      var m = MODE_KR[mode] ? mode : (duty <= 0 ? 'OFF' : (duty < 45 ? 'LOW' : (duty < 80 ? 'MID' : 'HIGH')));
+      var d = Math.max(0, Math.min(100, Math.round(Number(duty) || 0)));
+      fanState.mode = m;
+      fanState.duty = d;
+      if (rpm !== undefined && rpm !== null) fanState.rpm = Math.max(0, Math.round(Number(rpm) || 0));
+
+      modeLbl.textContent = (MODE_KR[m] || m) + ' (' + d + '%)';
+      rpmVal.textContent = fanState.rpm + ' RPM';
+      dutyBar.style.width = d + '%';
+      slider.value = String(d);
+      dutyNum.textContent = d + '%';
+
+      spdBtns.forEach(function (b) {
+        b.classList.toggle('active', b.dataset.fanCmd === m);
+      });
+
+      if (d <= 0) {
+        rotor.classList.remove('is-spinning');
+        rotor.classList.add('is-off');
+      } else {
+        var dur = Math.max(0.32, 1.9 - (d / 100) * 1.55).toFixed(2);
+        rotor.style.setProperty('--fan-dur', dur + 's');
+        rotor.classList.remove('is-off');
+        rotor.classList.add('is-spinning');
+      }
+    }
+
+    function setConnBadge(text, cls) {
+      badge.textContent = text;
+      badge.className = 'fan-badge' + (cls ? ' ' + cls : '');
+    }
+
+    async function sendRawLine(line) {
+      if (!fanState.writer) return false;
+      try {
+        await fanState.writer.write(line + '\n');
+        appendLog('tx', 'TX> ' + line);
+        return true;
+      } catch (err) {
+        appendLog('sys', 'ERR 전송 실패: ' + (err && err.message ? err.message : err));
+        return false;
+      }
+    }
+
+    function sendFanCommand(cmd, previewDuty) {
+      var mode = cmd === 'OFF' ? 'OFF' : (cmd === 'LOW' ? 'LOW' : (cmd === 'MID' ? 'MID' : (cmd === 'HIGH' ? 'HIGH' : null)));
+      var estRpm = previewDuty <= 0 ? 0 : Math.round((previewDuty / 100) * 3000);
+      if (fanState.connected) {
+        updateFanUI(mode || fanState.mode, previewDuty, fanState.rpm);
+        sendRawLine(cmd);
+      } else {
+        updateFanUI(mode || fanState.mode, previewDuty, estRpm);
+        appendLog('sys', '[미리보기] ' + (MODE_KR[mode] || cmd) + ' ' + previewDuty + '% (아두이노 미연결)');
+      }
+    }
+
+    function parseSerialLine(line) {
+      var s = String(line || '').trim();
+      if (!s) return;
+      if (s.indexOf('READY,') === 0) {
+        setConnBadge('연결됨 · Uno 9600', 'connected');
+        appendLog('rx', 'RX< ' + s);
+        updateFanUI('OFF', 0, 0);
+        return;
+      }
+      if (s.indexOf('ACK,') === 0 || s.indexOf('STAT,') === 0) {
+        var mm = s.match(/MODE=([A-Z]+)/);
+        var dm = s.match(/DUTY=(\d+)/);
+        var rm = s.match(/RPM=(\d+)/);
+        var r1 = s.match(/RPM1=(\d+)/);
+        var r2 = s.match(/RPM2=(\d+)/);
+        var r3 = s.match(/RPM3=(\d+)/);
+        var subEl = pop.querySelector('.fan-stat-sub');
+        if (subEl && r1 && r2 && r3) {
+          subEl.textContent = 'F1: ' + r1[1] + ' · F2: ' + r2[1] + ' · F3: ' + r3[1] + ' RPM';
+        }
+        if (s.indexOf('ACK,') === 0) appendLog('rx', 'RX< ' + s);
+        updateFanUI(mm ? mm[1] : fanState.mode, dm ? Number(dm[1]) : fanState.duty, rm ? Number(rm[1]) : fanState.rpm);
+        return;
+      }
+      appendLog('rx', 'RX< ' + s);
+    }
+
+    async function readLoop() {
+      var buf = '';
+      try {
+        while (fanState.reader) {
+          var res = await fanState.reader.read();
+          if (res.done) break;
+          buf += res.value;
+          var parts = buf.split(/\r?\n/);
+          buf = parts.pop();
+          for (var i = 0; i < parts.length; i++) {
+            parseSerialLine(parts[i]);
+          }
+        }
+      } catch (err) {
+        if (fanState.connected) appendLog('sys', '연결 종료: ' + (err && err.message ? err.message : err));
+      }
+    }
+
+    async function disconnectFanSerial() {
+      fanState.connected = false;
+      try { if (fanState.reader) await fanState.reader.cancel(); } catch (e) {}
+      try { if (fanState.readDone) await fanState.readDone; } catch (e) {}
+      try {
+        if (fanState.writer) {
+          fanState.writer.releaseLock();
+        }
+      } catch (e) {}
+      try { if (fanState.port) await fanState.port.close(); } catch (e) {}
+      fanState.reader = null;
+      fanState.writer = null;
+      fanState.readDone = null;
+      fanState.port = null;
+      btnSerial.textContent = '🔌 아두이노 연결';
+      setConnBadge('미연결 · 미리보기', '');
+      updateFanUI(fanState.mode, fanState.duty, 0);
+      appendLog('sys', '시리얼 연결이 해제되었습니다.');
+    }
+
+    async function connectFanSerial() {
+      if (!('serial' in navigator)) {
+        hint.textContent = '이 브라우저는 Web Serial을 지원하지 않습니다. Chrome 또는 Edge에서 http://127.0.0.1:8789/ 로 열어 주세요.';
+        appendLog('sys', 'ERR Web Serial 미지원 브라우저');
+        return;
+      }
+      try {
+        setConnBadge('포트 선택 중...', 'busy');
+        var port = await navigator.serial.requestPort();
+        await port.open({ baudRate: 9600 });
+        fanState.port = port;
+        fanState.connected = true;
+
+        var dec = new TextDecoderStream();
+        fanState.readDone = port.readable.pipeTo(dec.writable).catch(function () {});
+        fanState.reader = dec.readable.getReader();
+
+        var enc = new TextEncoderStream();
+        fanState.writeDone = enc.readable.pipeTo(port.writable).catch(function () {});
+        fanState.writer = enc.writable.getWriter();
+
+        btnSerial.textContent = '연결 해제';
+        setConnBadge('부팅 대기 중...', 'busy');
+        appendLog('sys', 'COM 포트 연결 성공 (9600 bps) — 아두이노 부팅 대기 중...');
+        readLoop();
+        setTimeout(function () {
+          if (fanState.connected && badge.textContent === '부팅 대기 중...') {
+            setConnBadge('연결됨 · Uno 9600', 'connected');
+            sendRawLine('STATUS');
+          }
+        }, 2500);
+      } catch (err) {
+        if (err && err.name === 'NotFoundError') {
+          setConnBadge('미연결 · 미리보기', '');
+          return;
+        }
+        setConnBadge('연결 실패', '');
+        appendLog('sys', 'ERR 포트 열기 실패: ' + (err && err.message ? err.message : err));
+      }
+    }
+
+    btnToggle.addEventListener('click', function () {
+      var open = pop.hidden;
+      pop.hidden = !open;
+      $('popover-c-guide').hidden = true;
+      $('popover-c-drc').hidden = true;
+      btnToggle.classList.toggle('active', open);
+      $('btn-c-guide').classList.remove('active');
+      $('btn-c-drc').classList.remove('active');
+      if (open) circuit.clearIssues();
+    });
+    btnClose.addEventListener('click', function () {
+      pop.hidden = true;
+      btnToggle.classList.remove('active');
+    });
+    btnSerial.addEventListener('click', function () {
+      if (fanState.connected) disconnectFanSerial();
+      else connectFanSerial();
+    });
+    spdBtns.forEach(function (b) {
+      b.addEventListener('click', function () {
+        sendFanCommand(b.dataset.fanCmd, Number(b.dataset.duty) || 0);
+      });
+    });
+    slider.addEventListener('input', function () {
+      var pct = Number(slider.value) || 0;
+      var estRpm = pct <= 0 ? 0 : Math.round((pct / 100) * 3000);
+      updateFanUI(pct <= 0 ? 'OFF' : (pct < 45 ? 'LOW' : (pct < 80 ? 'MID' : 'HIGH')), pct, fanState.connected ? fanState.rpm : estRpm);
+    });
+    slider.addEventListener('change', function () {
+      var pct = Number(slider.value) || 0;
+      sendFanCommand('DUTY:' + pct, pct);
+    });
+
+    if (!('serial' in navigator)) {
+      hint.textContent = 'Web Serial 제어는 Chrome/Edge에서 지원됩니다. (현재 미리보기 모드로 동작)';
+    }
+    updateFanUI('OFF', 0, 0);
+    appendLog('sys', '준비 완료 — [🔌 아두이노 연결]로 COM6 (Arduino Uno)을 선택하세요.');
+  })();
 
   // Pinmap / Code Modal
   function renderCodeModal() {
@@ -1560,7 +1802,8 @@
   var WS_TPL_VER = '20261229_3';
   var PMG7_HOLE_FIX_VER = '20261229_1';
   var P12PRO_EMPTY_CIRCUIT_VER = '20261229_3';
-  var VALID_BOARD_IDS = ['colleague_sync', 'my_full_model', 'clean_zone', 'empty_workbench'];
+  var FAN_BOARD_UNO_VER = '20261229_3';
+  var VALID_BOARD_IDS = ['colleague_sync', 'my_full_model', 'clean_zone', 'uno_fan_board', 'empty_workbench'];
   var wsReady = false;
   var wsStore = null;
   var emptyModalMode = 'switch';
@@ -1601,6 +1844,15 @@
   }
 
   function getDefaultCircuitForBoard(boardId) {
+    if (boardId === 'uno_fan_board') {
+      var prFb = CP.getCircuitPreset && CP.getCircuitPreset('uno_fan_board_12v');
+      var builtFb = prFb ? prFb.build() : CP.createDefaultCircuit();
+      return {
+        presetId: 'uno_fan_board_12v',
+        nodes: JSON.parse(JSON.stringify(builtFb.nodes || [])),
+        wires: JSON.parse(JSON.stringify(builtFb.wires || []))
+      };
+    }
     if (boardId === 'empty_workbench') {
       var pr = CP.getCircuitPreset && CP.getCircuitPreset('uno_p12pro_test');
       var built = pr ? pr.build() : CP.createDefaultCircuit();
@@ -1611,7 +1863,7 @@
       };
     }
     var local = circuit.loadFromLocal && circuit.loadFromLocal();
-    if (local && Array.isArray(local.nodes) && local.nodes.length && local.presetId !== 'uno_p12pro_test') {
+    if (local && Array.isArray(local.nodes) && local.nodes.length && local.presetId !== 'uno_p12pro_test' && local.presetId !== 'uno_fan_board_12v') {
       return {
         presetId: local.presetId || 'default_starter',
         nodes: JSON.parse(JSON.stringify(local.nodes)),
@@ -1633,6 +1885,7 @@
       tplVer: WS_TPL_VER,
       pmg7HoleFixVer: PMG7_HOLE_FIX_VER,
       p12ProEmptyCircuitVer: P12PRO_EMPTY_CIRCUIT_VER,
+      fanBoardUnoVer: FAN_BOARD_UNO_VER,
       colleagueVer: colVer,
       activeId: 'colleague_sync',
       emptyBoardName: '',
@@ -1662,15 +1915,22 @@
           if (parsed.p12ProEmptyCircuitVer !== P12PRO_EMPTY_CIRCUIT_VER) {
             store.circuits.empty_workbench = getDefaultCircuitForBoard('empty_workbench');
           }
+          if (parsed.fanBoardUnoVer !== FAN_BOARD_UNO_VER) {
+            store.circuits.uno_fan_board = getDefaultCircuitForBoard('uno_fan_board');
+          }
         }
       }
     } catch (e) { /* storage unavailable */ }
+    if (!store.circuits.uno_fan_board) {
+      store.circuits.uno_fan_board = getDefaultCircuitForBoard('uno_fan_board');
+    }
     if (!store.circuits.empty_workbench) {
       store.circuits.empty_workbench = getDefaultCircuitForBoard('empty_workbench');
     }
     store.tplVer = WS_TPL_VER;
     store.pmg7HoleFixVer = PMG7_HOLE_FIX_VER;
     store.p12ProEmptyCircuitVer = P12PRO_EMPTY_CIRCUIT_VER;
+    store.fanBoardUnoVer = FAN_BOARD_UNO_VER;
     store.colleagueVer = colVer;
     return store;
   }
@@ -1686,6 +1946,7 @@
     if (id === 'colleague_sync') return '동료분 동기화 모델';
     if (id === 'my_full_model') return '내 모델 (전체)';
     if (id === 'clean_zone') return '청정 구역';
+    if (id === 'uno_fan_board') return '12V 팬보드 · 우노 연결';
     if (id === 'empty_workbench') {
       return wsStore && wsStore.emptyBoardName ? ('빈 작업판 · ' + wsStore.emptyBoardName) : '빈 작업판';
     }
@@ -1748,9 +2009,29 @@
     wsReady = true;
     saveWorkspaceStore();
     syncBoardSelectorUI();
+    if (!options.initial && id === 'uno_fan_board' && state.ws !== 'circuit') {
+      setWorkspace('circuit');
+    }
     if (state.ws === '3d') {
       editor.resize();
     } else if (state.ws === 'circuit') {
+      if (id === 'uno_fan_board' && $('popover-c-guide')) {
+        if ($('popover-c-fan')) {
+          $('popover-c-fan').hidden = true;
+          $('btn-c-fan').classList.remove('active');
+        }
+        if ($('popover-c-drc')) {
+          $('popover-c-drc').hidden = true;
+          $('btn-c-drc').classList.remove('active');
+        }
+        $('popover-c-guide').hidden = false;
+        $('btn-c-guide').classList.add('active');
+        circuit.setGuideState(true, 'all', 0);
+        renderGuideContent();
+      } else if (id === 'empty_workbench' && $('popover-c-fan') && $('popover-c-guide').hidden && $('popover-c-drc').hidden) {
+        $('popover-c-fan').hidden = false;
+        $('btn-c-fan').classList.add('active');
+      }
       setTimeout(function () { circuit.fitView(); }, 20);
     }
     if ($('popover-c-guide') && !$('popover-c-guide').hidden) {
