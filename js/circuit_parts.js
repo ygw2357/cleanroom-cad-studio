@@ -20,7 +20,7 @@
   CP.ORDER = [
     // 제어 보드 · 모듈 · 전원분배 (11)
     'arduino_mega', 'mega_sensor_shield_v2', 'arduino_uno', 'sensor_shield_v5', 'rpi4',
-    'mosfet_hw532', 'fan_board_12v', 'servo_board_5v', 'sensor_rail_5v', 'fuse_block_12v', 'hc06',
+    'mosfet_hw532', 'fan_board_12v', 'servo_board_5v', 'sensor_rail_5v', 'fuse_block_12v', 'psu_12v', 'hc06',
     // 센서 (18)
     'aht20_bmp280', 'pm_g7', 'ppd42ns', 'sdp810', 'mq135', 'dht11', 'sht31',
     'ntc10k', 'bh1750', 'hcsr04', 'rc522', 'reed_sw', 'door_foil_contact', 'leak_copper', 'estop_button',
@@ -3843,6 +3843,60 @@
         ],
         svg: function () { return svgCache; }
       };
+    })(),
+
+    psu_12v: (function () {
+      var w = 204, h = 124;
+      var pins = [
+        { id: 'GND_OUT', label: '− (팬 GND)', x: 68, y: 10, role: 'gnd', voltage: '0V', side: 'top',
+          protocol: '12V 어댑터 − 단자 → ARCTIC P12 Pro 1번 핀(GND) 연결' },
+        { id: 'V12_OUT', label: '+12V (팬 전원)', x: 136, y: 10, role: 'power_12v', voltage: '12V', side: 'top',
+          protocol: '12V 어댑터 + 단자 → ARCTIC P12 Pro 2번 핀(+12V) 전용 (아두이노 5V·쉴드 V·EXT_5V 단자 연결 절대 금지!)' },
+        { id: 'COMMON_GND', label: '공통 GND (−)', x: 194, y: 66, role: 'gnd', voltage: '0V', side: 'right',
+          protocol: '12V 어댑터 − 와 Sensor Shield V5.0 G 핀을 함께 묶는 공통 접지 (PWM·TACH 기준 전위 필수)' }
+      ];
+      var svgCache =
+        '<rect x="10" y="16" width="178" height="98" rx="9" fill="#212529" stroke="#0d0f12" stroke-width="2"/>' +
+        '<rect x="16" y="22" width="166" height="86" rx="6" fill="#2b303a" stroke="#495057" stroke-width="0.9"/>' +
+        /* Top output screw terminals */
+        '<rect x="48" y="8" width="40" height="18" rx="3" fill="#343a40" stroke="#868e96" stroke-width="1"/>' +
+        '<circle cx="68" cy="17" r="4.8" fill="#ced4da" stroke="#495057" stroke-width="0.7"/>' +
+        '<path d="M65 17 H71 M68 14 V20" stroke="#343a40" stroke-width="1.2" stroke-linecap="round"/>' +
+        '<text x="68" y="34" text-anchor="middle" font-size="6.4" font-weight="800" fill="#e9ecef">− GND</text>' +
+        '<rect x="116" y="8" width="40" height="18" rx="3" fill="#1971c2" stroke="#74c0fc" stroke-width="1"/>' +
+        '<circle cx="136" cy="17" r="4.8" fill="#e7f5ff" stroke="#1864ab" stroke-width="0.7"/>' +
+        '<path d="M133 17 H139 M136 14 V20" stroke="#1864ab" stroke-width="1.2" stroke-linecap="round"/>' +
+        '<text x="136" y="34" text-anchor="middle" font-size="6.4" font-weight="800" fill="#74c0fc">+12V</text>' +
+        /* Right common GND terminal tab */
+        '<rect x="180" y="54" width="18" height="24" rx="3" fill="#343a40" stroke="#868e96" stroke-width="1"/>' +
+        '<circle cx="189" cy="66" r="4.6" fill="#ced4da" stroke="#495057" stroke-width="0.7"/>' +
+        '<path d="M186 66 H192 M189 63 V69" stroke="#343a40" stroke-width="1.1" stroke-linecap="round"/>' +
+        '<text x="189" y="49" text-anchor="middle" font-size="5.5" font-weight="800" fill="#212529">공통 −</text>' +
+        /* Body silkscreen */
+        '<text x="99" y="54" text-anchor="middle" font-size="11" font-weight="800" fill="#f8fafc">12V DC 어댑터</text>' +
+        '<text x="99" y="68" text-anchor="middle" font-size="6.6" font-weight="600" fill="#adb5bd">DC 12V (2A~5A) · 팬 전원 전용</text>' +
+        /* Warning pill */
+        '<rect x="20" y="76" width="158" height="24" rx="4" fill="#5c1d1d" stroke="#f03e3e" stroke-width="0.9"/>' +
+        '<text x="99" y="91" text-anchor="middle" font-size="6.3" font-weight="800" fill="#ffc9c9">⚠ 쉴드 V(5V) · EXT_5V 연결 금지!</text>';
+      return {
+        kind: 'psu_12v',
+        name: '12V DC 어댑터 전원 (외부 12V)',
+        shortName: '12V DC 어댑터',
+        category: 'control',
+        badge: 'DC 12V 2~5A · 공통GND',
+        w: w,
+        h: h,
+        pins: pins,
+        infoRegions: [
+          {
+            id: 'psu_warn',
+            label: '12V 극성 및 절연 주의',
+            x: 20, y: 76, w: 158, h: 32,
+            tooltip: 'DS651205C 암-탈피선 기준 점선 무늬가 +, 글씨 쪽이 − 입니다. 12V+는 팬 2번 핀에만 연결하고, 쉴드 V(5V)나 파란 EXT_5V 단자에는 절대 연결하지 마세요.'
+          }
+        ],
+        svg: function () { return svgCache; }
+      };
     })()
   };
 
@@ -4391,8 +4445,34 @@
     { id: 'v46m6', wireId: 'pm_25', title: '6단계 · 비상 정지 시연 버튼 (D33 · 결정 106)', desc: 'YFROBOT A2를 쉴드 D33의 V/G/S에 직결(40cm, LOW=누름). 단선 시 안 누름 처리 주의.' }
   ];
 
+  function buildPresetUnoP12Pro() {
+    var nodes = [
+      { id: 'u_psu',    kind: 'psu_12v',          x: 80,  y: 280, rot: 0, flipX: false, label: '12V DC 어댑터 (외부 전원)',           memo: 'DC 12V 2~5A · 팬 12V 전용' },
+      { id: 'u_fan',    kind: 'fan_120',          x: 280, y: 40,  rot: 0, flipX: false, label: 'ARCTIC P12 Pro 팬 (4핀 PWM)',         memo: '1:GND · 2:+12V · 3:TACH · 4:PWM' },
+      { id: 'u_shield', kind: 'sensor_shield_v5', x: 420, y: 240, rot: 0, flipX: false, label: 'Arduino Uno R3 + Sensor Shield V5.0', memo: 'Uno R3 위 적층 · USB 5V · SEL 점퍼 유지' }
+    ];
+    var wires = [
+      { id: 'up_01', from: { node: 'u_psu',    pin: 'V12_OUT' },    to: { node: 'u_fan',    pin: '12V' },  color: '#1971c2', style: 'curved', note: '외부 12V + → P12 Pro 2번(+12V) · 쉴드 V(5V) 연결 금지' },
+      { id: 'up_02', from: { node: 'u_psu',    pin: 'GND_OUT' },    to: { node: 'u_fan',    pin: 'GND' },  color: '#212529', style: 'curved', note: '외부 12V − → P12 Pro 1번(GND)' },
+      { id: 'up_03', from: { node: 'u_psu',    pin: 'COMMON_GND' }, to: { node: 'u_shield', pin: 'D9_G' }, color: '#212529', style: 'curved', note: '공통 GND: 12V 어댑터 − ↔ 쉴드 D9 [G] (필수!)' },
+      { id: 'up_04', from: { node: 'u_shield', pin: 'D9_S' },       to: { node: 'u_fan',    pin: 'PWM' },  color: '#e8590c', style: 'curved', note: '쉴드 D9 [S] → P12 Pro 4번(PWM, Timer1 25kHz · 330Ω 보호저항 권장)' },
+      { id: 'up_05', from: { node: 'u_shield', pin: 'D2_S' },       to: { node: 'u_fan',    pin: 'TACH' }, color: '#2f9e44', style: 'curved', note: '쉴드 D2 [S](INT0) ← P12 Pro 3번(TACH, INPUT_PULLUP · 10kΩ 보호저항 권장)' }
+    ];
+    return { nodes: nodes, wires: wires };
+  }
+
+  var GUIDE_UNO_P12PRO = [
+    { id: 'up1', wireId: 'up_01', title: '1단계 · 외부 12V + → P12 Pro 2번 (+12V)', desc: 'USB와 12V 어댑터를 모두 분리한 상태에서 작업하세요. 12V+는 팬 2번 핀에만 연결하고, Sensor Shield V5.0의 V(5V) 핀이나 파란 EXT_5V 나사 단자에는 절대 연결하지 마세요!' },
+    { id: 'up2', wireId: 'up_02', title: '2단계 · 외부 12V − → P12 Pro 1번 (GND)', desc: '4핀 커넥터 가이드 돌기 옆 1번 핀(GND)에 12V 어댑터 − 선을 연결합니다.' },
+    { id: 'up3', wireId: 'up_03', title: '3단계 · 공통 GND: 12V − ↔ 쉴드 D9 [G]', desc: '12V 어댑터 − 와 Sensor Shield V5.0 D9 맨 윗줄 [G]를 반드시 함께 묶어야(레버 커넥터/브레드보드) PWM 제어와 RPM 읽기가 정상 동작합니다. Uno는 USB 5V로 구동하며 쉴드 SEL 점퍼 캡은 끼운 상태를 유지하세요.' },
+    { id: 'up4', wireId: 'up_04', title: '4단계 · PWM 속도 제어: 쉴드 D9 [S] → 팬 4번 (PWM)', desc: 'D9 맨 아랫줄 [S]를 팬 4번(PWM)에 연결합니다. Uno Timer1으로 25kHz PWM을 출력하며, 중간에 330Ω 저항을 직렬로 넣으면 오배선 시 Uno 핀을 보호할 수 있습니다. (D9 가운데 [V] 5V 핀은 비움!)' },
+    { id: 'up5', wireId: 'up_05', title: '5단계 · RPM 측정: 쉴드 D2 [S] ← 팬 3번 (TACH)', desc: 'D2 맨 아랫줄 [S](INT0 인터럽트 핀)를 팬 3번(TACH)에 연결합니다. 코드에서 INPUT_PULLUP을 사용하며 10kΩ 직렬 저항을 추가하면 더욱 안전합니다. (D2 가운데 [V] 5V 핀은 비움!)' }
+  ];
+
   CP.CIRCUIT_PRESETS = [
     { id: 'default_starter',            label: '기본 스타터 회로 (내 기존)',                     build: CP.createDefaultCircuit,   guideSteps: CP.GUIDE_STEPS },
+    { id: 'uno_p12pro_test',            label: '빈 작업판 · Uno+Shield V5.0 ↔ P12 Pro 팬 구동',  build: buildPresetUnoP12Pro,      guideSteps: GUIDE_UNO_P12PRO },
+    { id: 'empty_circuit',              label: '빈 회로판 (모두 비우고 직접 배선)',               build: function () { return { nodes: [], wires: [] }; }, guideSteps: [] },
     { id: 'colleague_v46_full',         label: '동료 v5.0 전체 통합 배선도',                      build: buildPresetV46Full,        guideSteps: V46_GUIDE_FULL },
     { id: 'colleague_v46_power12v',     label: 'v5.0 ①②③ 12V 키트·팬보드 (330Ω·2A퓨즈)',          build: buildPresetPower12V,       guideSteps: V46_GUIDE_POWER },
     { id: 'colleague_v46_servo_sensor', label: 'v5.0 ④⑤ 서보보드·센서레일·LCD1602',               build: buildPresetServoSensor,    guideSteps: V46_GUIDE_SERVO_SENSOR },

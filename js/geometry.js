@@ -5155,25 +5155,76 @@
     capR.castShadow = !isTrans;
     root.add(capR);
 
-    // 4 symmetric small black square locking recesses (2 pairs on long +Z and -Z sides)
-    [-D / 2, D / 2].forEach(function (sz) {
-      var zOut = sz + (sz > 0 ? 0.01 : -0.01);
-      [-1.68, 1.68].forEach(function (lx) {
-        [-0.24, 0.24].forEach(function (ly) {
-          var notch = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.18, 0.04), darkMat);
-          notch.position.set(lx, ly, zOut);
-          root.add(notch);
-        });
+    // 4 symmetric small black square locking recesses on back long +Z side
+    [-1.68, 1.68].forEach(function (lx) {
+      [-0.24, 0.24].forEach(function (ly) {
+        var notch = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.18, 0.04), darkMat);
+        notch.position.set(lx, ly, D / 2 + 0.01);
+        root.add(notch);
       });
     });
 
-    // Left narrow end cap (-X) air intake & micro-fan exhaust recesses
-    var intake = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.58, 1.15), darkMat);
-    intake.position.set(-W / 2 + 0.01, 0, -0.78);
-    root.add(intake);
-    var exhaust = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.44, 0.78), darkMat);
-    exhaust.position.set(-W / 2 + 0.01, 0, 0.85);
-    root.add(exhaust);
+    // Real-photo asymmetric square locking recesses on front/jumper -Z side
+    [
+      [ 2.06,  0.13, 0.15, 0.15], // upper-left (below slim slot left edge)
+      [-2.02,  0.25, 0.16, 0.16], // upper-right (right of fan opening)
+      [ 0.10, -0.22, 0.16, 0.16], // lower-center
+      [-2.02, -0.19, 0.16, 0.16]  // lower-right (aligned below upper-right)
+    ].forEach(function (n) {
+      var fn = new THREE.Mesh(new THREE.BoxGeometry(n[2], n[3], 0.02), darkMat);
+      fn.position.set(n[0], n[1], -D / 2 - 0.008);
+      root.add(fn);
+    });
+
+    // Air intake/exhaust holes on the -Z blue metallic face (same face as green adapter P3 jumper pins)
+    function makeStadiumShape(sw, sh) {
+      var r = sh / 2;
+      var hw = Math.max(0, sw / 2 - r);
+      var s = new THREE.Shape();
+      s.moveTo(-hw, -r);
+      s.lineTo(hw, -r);
+      s.absarc(hw, 0, r, -Math.PI / 2, Math.PI / 2, false);
+      s.lineTo(-hw, r);
+      s.absarc(-hw, 0, r, Math.PI / 2, Math.PI * 1.5, false);
+      return s;
+    }
+
+    var rimMat    = makeStandardMat('#042a40', mOpts({ metalness: 0.45, roughness: 0.45 }), clippingPlanes);
+    var cavMat    = makeStandardMat('#050709', mOpts({ roughness: 0.95, metalness: 0.0 }), clippingPlanes);
+    var baffleMat = makeStandardMat('#1d242c', mOpts({ roughness: 0.65, metalness: 0.12 }), clippingPlanes);
+    var vaneMat   = makeStandardMat('#1d232b', mOpts({ roughness: 0.55, metalness: 0.15 }), clippingPlanes);
+
+    // Left slim rounded horizontal slot (upper-left, directly above P3 jumper wire area)
+    var slotRim = new THREE.Mesh(new THREE.ShapeGeometry(makeStadiumShape(1.09, 0.23), 12), rimMat);
+    slotRim.rotation.y = Math.PI;
+    slotRim.position.set(1.38, 0.30, -D / 2 - 0.004);
+    root.add(slotRim);
+
+    var slotCav = new THREE.Mesh(new THREE.ShapeGeometry(makeStadiumShape(1.03, 0.17), 12), cavMat);
+    slotCav.rotation.y = Math.PI;
+    slotCav.position.set(1.38, 0.30, -D / 2 - 0.009);
+    root.add(slotCav);
+
+    var slotBaffle = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.032, 0.012), baffleMat);
+    slotBaffle.position.set(1.38, 0.30, -D / 2 - 0.010);
+    root.add(slotBaffle);
+
+    // Right larger rectangular micro-fan opening (upper-right) with 3 angled internal impeller vanes
+    var fanRim = new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.43, 0.012), rimMat);
+    fanRim.position.set(-1.27, 0.31, -D / 2 - 0.004);
+    root.add(fanRim);
+
+    var fanCav = new THREE.Mesh(new THREE.BoxGeometry(1.00, 0.38, 0.016), cavMat);
+    fanCav.position.set(-1.27, 0.31, -D / 2 - 0.008);
+    root.add(fanCav);
+
+    [-1.52, -1.27, -1.02].forEach(function (vx) {
+      var vane = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.34, 0.014), vaneMat);
+      vane.position.set(vx, 0.31, -D / 2 - 0.012);
+      vane.rotation.y = 0.28;
+      vane.rotation.z = 0.08;
+      root.add(vane);
+    });
 
     // 2. Green adapter PCB (19 × 18 × 1.6 mm) mounted at rear top-right
     // Protrudes ~6.8 mm past -Z (-1.80 -> -2.48) and ~7.5 mm past +X (+2.35 -> +3.10)

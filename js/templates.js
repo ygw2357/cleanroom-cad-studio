@@ -261,8 +261,8 @@
     }));
     items.push(C('pm_g7', {
       id: 's_pmg7', name: 'PM-G7 (미세먼지 센서)',
-      x: 13.0, y: 18.0, z: -9.4, sx: 4.7, sy: 1.2, sz: 3.6, rx: 0, ry: 90, rz: 0,
-      pin: 'D17', memo: '실내 청정구역 · 흡기/배기구(+Z) 전방 개방 · 어댑터(-Z) 뒷벽 방향'
+      x: 13.0, y: 18.0, z: -10.85, sx: 4.7, sy: 1.2, sz: 3.6, rx: 0, ry: 180, rz: 0,
+      pin: 'D17', memo: '실내 청정구역 · 흡기/배기구 및 P3 점퍼핀(+Z) 전방 개방'
     }));
     items.push(C('ppd42ns', {
       id: 's_ppd', name: 'PPD42NS (광학 먼지 센서)',
@@ -402,7 +402,7 @@
       material: 'formax_white_5t', color: '#e6ebf2',
       memo: 'PM-G7 수평 설치 받침 (흡기/배기구 전방 개방)'
     }));
-    items.push(C('pm_g7', { id: 'cw_pm', name: 'PM-G7 (미세먼지 센서)', x: 8.0, y: 10.0, z: -6.4, sx: 4.7, sy: 1.2, sz: 3.6, rx: 0, ry: 90, rz: 0, pin: 'D17', memo: '흡기/배기구(+Z) 챔버 중앙 개방' }));
+    items.push(C('pm_g7', { id: 'cw_pm', name: 'PM-G7 (미세먼지 센서)', x: 8.0, y: 10.0, z: -7.85, sx: 4.7, sy: 1.2, sz: 3.6, rx: 0, ry: 180, rz: 0, pin: 'D17', memo: '흡기/배기구 및 P3 점퍼핀(+Z) 챔버 중앙 개방' }));
     items.push(C('sht31', { id: 'cw_sht', name: 'SHT31 (정밀 온습도 센서)', x: 14.5, y: 12.5, z: -9.55, sx: 1.8, sy: 1.3, sz: 0.4, rx: 0, ry: 0, rz: 0, pin: 'I2C 0x44', memo: 'PTFE 투과창(+Z) 챔버 내부' }));
     items.push(C('sdp810', { id: 'cw_sdp', name: 'SDP810 (차압 센서)', x: 3.5, y: 14.0, z: -8.85, sx: 2.8, sy: 2.4, sz: 1.8, rx: 0, ry: 0, rz: 0, pin: 'I2C D20/21', memo: '전면(+Z) · 바브 노즐(+Y) 상단' }));
     items.push(C('bh1750', { id: 'cw_bh', name: 'BH1750 (조도 센서)', x: 19.5, y: 10.5, z: -9.50, sx: 2.4, sy: 0.50, sz: 2.0, rx: 90, ry: 0, rz: 0, pin: 'I2C 0x23', memo: '수광 포토다이오드(+Z) 챔버 내부' }));
@@ -531,7 +531,7 @@
     } else if (/^S6\b/.test(part) && /^MQ-135/i.test(rawName)) {
       spec = { kind: 'mq135', x: Number(o.x), y: 9.2, z: Number(o.z), sx: 2.0, sy: 2.36, sz: 3.2, rx: 0, ry: 0, rz: 0, note: '원형 금속망(+Y) B 청정 하강 층류 상향' };
     } else if (/^S7\b/.test(part) && /^PM-G7/i.test(rawName)) {
-      spec = { kind: 'pm_g7', x: Number(o.x), y: Number(o.y), z: Number(o.z), sx: 4.7, sy: 1.2, sz: 3.6, rx: 0, ry: 90, rz: 0, note: '흡기/배기구(+Z) 청정구역 전방 개방 · 어댑터(-Z) 뒷벽 방향' };
+      spec = { kind: 'pm_g7', x: Number(o.x), y: Number(o.y), z: Number(o.z), sx: 4.7, sy: 1.2, sz: 3.6, rx: 0, ry: 180, rz: 0, note: '흡기/배기구 및 P3 점퍼핀(+Z) 청정구역 전방 개방' };
     } else if (/^S8\b/.test(part) && /^PPD42NS/i.test(rawName)) {
       spec = { kind: 'ppd42ns', x: Number(o.x), y: Number(o.y), z: Number(o.z), sx: 4.4, sy: 5.9, sz: 1.6, rx: 0, ry: 0, rz: 0, note: '열대류 히터 수직 설치 · 전면 광학부(+Z)' };
     } else if (/^S9\b/.test(part) && /^SDP810/i.test(rawName)) {

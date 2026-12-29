@@ -264,7 +264,7 @@
         color: '#0A7BB8',
         pin: 'D17 (RX2)',
         category: 'sensor',
-        memo: 'PMS7003 계열 PM-G7 레이저 먼지 센서 + 변환 보드 (본체 47×36×12mm, P3: GND/VCC/RX/TX · RX 3.3V 전용)'
+        memo: 'PMS7003 계열 PM-G7 레이저 먼지 센서 + 변환 보드 (본체 47×36×12mm, 흡기/배기구·P3 점퍼핀 동일면, P3: GND/VCC/RX/TX · RX 3.3V 전용)'
       },
       {
         kind: 'ppd42ns',

@@ -878,6 +878,103 @@
   };
 
   P.generatePinSnippet = function () {
+    var self = this;
+    var hasShield = this.nodes.some(function (n) { return n.kind === 'sensor_shield_v5'; });
+    var hasFan = this.nodes.some(function (n) { return n.kind === 'fan_120'; });
+    var hasD9Pwm = this.wires.some(function (w) {
+      var a = self.getPinWorldPos(w.from.node, w.from.pin);
+      var b = self.getPinWorldPos(w.to.node, w.to.pin);
+      if (!a || !b) return false;
+      return (a.def.kind === 'sensor_shield_v5' && a.pin.id === 'D9_S' && b.def.kind === 'fan_120') ||
+             (b.def.kind === 'sensor_shield_v5' && b.pin.id === 'D9_S' && a.def.kind === 'fan_120');
+    });
+    if (this.activePresetId === 'uno_p12pro_test' || (hasShield && hasFan && hasD9Pwm)) {
+      return [
+        '// ARCTIC P12 Pro (12V 4핀 PWM) 단독 테스트 스케치',
+        '// 보드: Arduino Uno R3 + Sensor Shield V5.0 (적층, USB 5V 전원, SEL 점퍼 캡 유지)',
+        '//',
+        '// [배선 — Sensor Shield V5.0 핀 행 순서: 위 G / 가운데 V / 아래 S]',
+        '//  - 외부 12V +  -> P12 Pro 2번(+12V)   ※ 쉴드 V(5V)·EXT_5V 연결 절대 금지!',
+        '//  - 외부 12V -  -> P12 Pro 1번(GND) + 쉴드 D9 [G] (공통 GND 필수)',
+        '//  - 쉴드 D9 [S] -> P12 Pro 4번(PWM, 25kHz · 330Ω 직렬 보호저항 권장)',
+        '//  - 쉴드 D2 [S] <- P12 Pro 3번(TACH, INT0 · 10kΩ 직렬 보호저항 권장)',
+        '//  - 쉴드 D9 [V], D2 [V] (5V 핀) -> 연결 안 함',
+        '//',
+        '// 시리얼 모니터(9600 bps)에 0~100 숫자를 입력하면 팬 듀티(%)가 바로 바뀝니다.',
+        '',
+        'const uint8_t PIN_FAN_PWM  = 9; // Timer1 OC1A (25kHz PWM)',
+        'const uint8_t PIN_FAN_TACH = 2; // INT0 (RPM 측정, 2펄스/회전)',
+        '',
+        'volatile unsigned long tachPulses = 0;',
+        'unsigned long lastRpmMs = 0;',
+        'uint8_t dutyPercent = 50; // 시작 속도 50%',
+        '',
+        'void isrTach() {',
+        '  tachPulses++;',
+        '}',
+        '',
+        'void setFanDuty(uint8_t pct) {',
+        '  if (pct > 100) pct = 100;',
+        '  dutyPercent = pct;',
+        '  // ICR1 = 320 기준: 0% -> 0, 100% -> 320',
+        '  OCR1A = (uint16_t)((320UL * pct) / 100UL);',
+        '}',
+        '',
+        'void setupTimer1_25kHz() {',
+        '  pinMode(PIN_FAN_PWM, OUTPUT);',
+        '  // Timer1 Phase-Correct PWM Mode 10 (TOP = ICR1), 분주비 1',
+        '  // 주파수 = 16,000,000 / (2 * 1 * 320) = 25,000 Hz (Timer0 millis/Serial 무영향)',
+        '  TCCR1A = _BV(COM1A1) | _BV(WGM11);',
+        '  TCCR1B = _BV(WGM13)  | _BV(CS10);',
+        '  ICR1   = 320;',
+        '  setFanDuty(dutyPercent);',
+        '}',
+        '',
+        'void setup() {',
+        '  Serial.begin(9600);',
+        '  pinMode(PIN_FAN_TACH, INPUT_PULLUP);',
+        '  attachInterrupt(digitalPinToInterrupt(PIN_FAN_TACH), isrTach, FALLING);',
+        '  setupTimer1_25kHz();',
+        '  lastRpmMs = millis();',
+        '  Serial.println(F("=== ARCTIC P12 Pro 25kHz PWM Test Start ==="));',
+        '  Serial.println(F("Enter duty 0~100 in Serial Monitor (default: 50%)"));',
+        '}',
+        '',
+        'void loop() {',
+        '  if (Serial.available() > 0) {',
+        '    int val = Serial.parseInt();',
+        '    while (Serial.available() > 0) Serial.read(); // 개행 비우기',
+        '    if (val >= 0 && val <= 100) {',
+        '      setFanDuty((uint8_t)val);',
+        '      Serial.print(F("[SET] Duty = "));',
+        '      Serial.print(dutyPercent);',
+        '      Serial.println(F("%"));',
+        '    } else {',
+        '      Serial.println(F("[ERR] Please enter 0~100"));',
+        '    }',
+        '  }',
+        '',
+        '  unsigned long now = millis();',
+        '  if (now - lastRpmMs >= 1000UL) {',
+        '    noInterrupts();',
+        '    unsigned long pulses = tachPulses;',
+        '    tachPulses = 0;',
+        '    interrupts();',
+        '    unsigned long elapsed = now - lastRpmMs;',
+        '    lastRpmMs = now;',
+        '    // ARCTIC P12 Pro: 1회전당 2펄스',
+        '    float rpm = (pulses / 2.0f) * (60000.0f / (float)elapsed);',
+        '    Serial.print(F("Duty="));',
+        '    Serial.print(dutyPercent);',
+        '    Serial.print(F("% | Pulses="));',
+        '    Serial.print(pulses);',
+        '    Serial.print(F(" | RPM="));',
+        '    Serial.println((unsigned long)(rpm + 0.5f));',
+        '  }',
+        '}'
+      ].join('\n');
+    }
+
     var conns = this.getConnectionsForBOM();
     var lines = ['// 클린룸 회로 배선 자동 생성 핀맵 (참고용)'];
     conns.forEach(function (c, i) {

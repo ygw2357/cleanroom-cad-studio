@@ -148,6 +148,16 @@
     onChange: function () {
       syncUndoRedo();
       if (state.ws === 'bom') renderBOMPage();
+      if (typeof wsReady !== 'undefined' && wsReady && wsStore) {
+        var exp = circuit.exportData();
+        wsStore.circuits = wsStore.circuits || {};
+        wsStore.circuits[wsStore.activeId] = {
+          presetId: circuit.activePresetId || 'default_starter',
+          nodes: exp.nodes,
+          wires: exp.wires
+        };
+        saveWorkspaceStore();
+      }
     },
     onStatus: setStatus
   });
@@ -1289,6 +1299,10 @@
     $('guide-mode-step').classList.toggle('active', circuit.guideMode === 'step');
 
     var guideSteps = circuit.getGuideSteps ? circuit.getGuideSteps() : CP.GUIDE_STEPS;
+    if (!guideSteps.length) {
+      wrap.innerHTML = '<div class="empty-hint">표시할 배선 가이드 단계가 없습니다. 오른쪽 서랍에서 부품을 추가하고 핀을 클릭해 자유롭게 배선하세요.</div>';
+      return;
+    }
     if (circuit.guideMode === 'step') {
       var safeIdx = Math.max(0, Math.min(guideSteps.length - 1, circuit.guideIdx));
       circuit.guideIdx = safeIdx;
@@ -1544,20 +1558,86 @@
   /* ===== 4-Board Workspace Store & Template Switch ===== */
   var WS_STORE_KEY = 'cr_studio_ws_v1';
   var WS_TPL_VER = '20261226_3';
+  var PMG7_HOLE_FIX_VER = '20261229_1';
+  var P12PRO_EMPTY_CIRCUIT_VER = '20261229_2';
   var VALID_BOARD_IDS = ['colleague_sync', 'my_full_model', 'clean_zone', 'empty_workbench'];
   var wsReady = false;
   var wsStore = null;
   var emptyModalMode = 'switch';
+
+  function migratePmg7HoleOrientation(boards) {
+    if (!boards || typeof boards !== 'object') return;
+    if (Array.isArray(boards.my_full_model)) {
+      boards.my_full_model.forEach(function (it) {
+        if (it && it.id === 's_pmg7' && it.kind === 'pm_g7' && Number(it.ry) === 90 && Math.abs(Number(it.z) - (-9.4)) < 0.05) {
+          it.z = -10.85;
+          it.ry = 180;
+          it.memo = '실내 청정구역 · 흡기/배기구 및 P3 점퍼핀(+Z) 전방 개방';
+        }
+      });
+    }
+    if (Array.isArray(boards.clean_zone)) {
+      boards.clean_zone.forEach(function (it) {
+        if (it && it.id === 'cw_pm' && it.kind === 'pm_g7' && Number(it.ry) === 90 && Math.abs(Number(it.z) - (-6.4)) < 0.05) {
+          it.z = -7.85;
+          it.ry = 180;
+          it.memo = '흡기/배기구 및 P3 점퍼핀(+Z) 챔버 중앙 개방';
+        }
+      });
+    }
+    if (Array.isArray(boards.colleague_sync)) {
+      boards.colleague_sync.forEach(function (it) {
+        if (it && it.kind === 'pm_g7' && Number(it.ry) === 90) {
+          it.ry = 180;
+          if (typeof it.memo === 'string') {
+            it.memo = it.memo.replace(
+              '흡기/배기구(+Z) 청정구역 전방 개방 · 어댑터(-Z) 뒷벽 방향',
+              '흡기/배기구 및 P3 점퍼핀(+Z) 청정구역 전방 개방'
+            );
+          }
+        }
+      });
+    }
+  }
+
+  function getDefaultCircuitForBoard(boardId) {
+    if (boardId === 'empty_workbench') {
+      var pr = CP.getCircuitPreset && CP.getCircuitPreset('uno_p12pro_test');
+      var built = pr ? pr.build() : CP.createDefaultCircuit();
+      return {
+        presetId: 'uno_p12pro_test',
+        nodes: JSON.parse(JSON.stringify(built.nodes || [])),
+        wires: JSON.parse(JSON.stringify(built.wires || []))
+      };
+    }
+    var local = circuit.loadFromLocal && circuit.loadFromLocal();
+    if (local && Array.isArray(local.nodes) && local.nodes.length && local.presetId !== 'uno_p12pro_test') {
+      return {
+        presetId: local.presetId || 'default_starter',
+        nodes: JSON.parse(JSON.stringify(local.nodes)),
+        wires: JSON.parse(JSON.stringify(local.wires || []))
+      };
+    }
+    var def = CP.createDefaultCircuit();
+    return {
+      presetId: 'default_starter',
+      nodes: JSON.parse(JSON.stringify(def.nodes || [])),
+      wires: JSON.parse(JSON.stringify(def.wires || []))
+    };
+  }
 
   function loadWorkspaceStore() {
     var colVer = (CRStudio.Templates.getColleagueVersion && CRStudio.Templates.getColleagueVersion()) || 'v4.7';
     var store = {
       v: 1,
       tplVer: WS_TPL_VER,
+      pmg7HoleFixVer: PMG7_HOLE_FIX_VER,
+      p12ProEmptyCircuitVer: P12PRO_EMPTY_CIRCUIT_VER,
       colleagueVer: colVer,
       activeId: 'colleague_sync',
       emptyBoardName: '',
-      boards: {}
+      boards: {},
+      circuits: {}
     };
     try {
       var raw = localStorage.getItem(WS_STORE_KEY);
@@ -1567,6 +1647,7 @@
           if (VALID_BOARD_IDS.indexOf(parsed.activeId) !== -1) store.activeId = parsed.activeId;
           if (typeof parsed.emptyBoardName === 'string') store.emptyBoardName = parsed.emptyBoardName;
           if (parsed.boards && typeof parsed.boards === 'object') store.boards = parsed.boards;
+          if (parsed.circuits && typeof parsed.circuits === 'object') store.circuits = parsed.circuits;
           if (parsed.colleagueVer !== colVer) {
             delete store.boards.colleague_sync;
           }
@@ -1575,10 +1656,21 @@
             delete store.boards.my_full_model;
             delete store.boards.clean_zone;
           }
+          if (parsed.pmg7HoleFixVer !== PMG7_HOLE_FIX_VER) {
+            migratePmg7HoleOrientation(store.boards);
+          }
+          if (parsed.p12ProEmptyCircuitVer !== P12PRO_EMPTY_CIRCUIT_VER) {
+            store.circuits.empty_workbench = getDefaultCircuitForBoard('empty_workbench');
+          }
         }
       }
     } catch (e) { /* storage unavailable */ }
+    if (!store.circuits.empty_workbench) {
+      store.circuits.empty_workbench = getDefaultCircuitForBoard('empty_workbench');
+    }
     store.tplVer = WS_TPL_VER;
+    store.pmg7HoleFixVer = PMG7_HOLE_FIX_VER;
+    store.p12ProEmptyCircuitVer = P12PRO_EMPTY_CIRCUIT_VER;
     store.colleagueVer = colVer;
     return store;
   }
@@ -1616,8 +1708,15 @@
   function switchToBoard(id, options) {
     options = options || {};
     if (VALID_BOARD_IDS.indexOf(id) === -1) id = 'colleague_sync';
+    wsStore.circuits = wsStore.circuits || {};
     if (!options.initial && wsReady) {
       wsStore.boards[wsStore.activeId] = JSON.parse(JSON.stringify(editor.getItems() || []));
+      var prevExp = circuit.exportData();
+      wsStore.circuits[wsStore.activeId] = {
+        presetId: circuit.activePresetId || 'default_starter',
+        nodes: prevExp.nodes,
+        wires: prevExp.wires
+      };
     }
     wsStore.activeId = id;
     if (id === 'empty_workbench' && options.customName !== undefined) {
@@ -1631,13 +1730,32 @@
     } else {
       items = JSON.parse(JSON.stringify(savedItems));
     }
+    var savedCircuit = wsStore.circuits[id];
+    if (options.forceFresh || !savedCircuit || !Array.isArray(savedCircuit.nodes)) {
+      savedCircuit = getDefaultCircuitForBoard(id);
+      wsStore.circuits[id] = JSON.parse(JSON.stringify(savedCircuit));
+    }
     wsReady = false;
     editor.setWorkplaneY(0);
     editor.loadItems(items, false);
     editor.setView('iso');
+    circuit.guideIdx = 0;
+    circuit.loadData(savedCircuit, false);
+    if ($('sel-circuit-preset')) {
+      $('sel-circuit-preset').value = circuit.activePresetId || 'default_starter';
+    }
     wsReady = true;
     saveWorkspaceStore();
     syncBoardSelectorUI();
+    if (state.ws === 'circuit') {
+      setTimeout(function () { circuit.fitView(); }, 20);
+    }
+    if ($('popover-c-guide') && !$('popover-c-guide').hidden) {
+      renderGuideContent();
+    }
+    if ($('popover-c-drc') && !$('popover-c-drc').hidden) {
+      runCircuitDRCUI();
+    }
     if (!options.initial) {
       setStatus('"' + getBoardDisplayName(id) + '" 작업판을 열었습니다.');
     }
