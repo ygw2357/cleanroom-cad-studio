@@ -16,11 +16,11 @@
     { id: 'cyan',   label: '청록 (UART/통신)',hex: '#0c8599' }
   ];
 
-  // Exact 37 electronic/actuator items from CRStudio.CATALOG (non-electrical humid_wick & mechanical parts excluded)
+  // Exact 42 electronic/actuator items from CRStudio.CATALOG (non-electrical humid_wick & mechanical parts excluded)
   CP.ORDER = [
-    // 제어 보드 · 모듈 · 전원분배 (11)
+    // 제어 보드 · 모듈 · 전원분배 (15)
     'arduino_mega', 'mega_sensor_shield_v2', 'arduino_uno', 'sensor_shield_v5', 'rpi4',
-    'mosfet_hw532', 'fan_board_12v', 'fan_board_12v_perf', 'servo_board_5v', 'sensor_rail_5v', 'fuse_block_12v', 'psu_12v', 'gnd_splitter_3', 'hc06',
+    'mosfet_hw532', 'fan_board_12v', 'fan_board_12v_perf', 'servo_board_5v', 'sensor_rail_5v', 'mini_breadboard_170', 'fuse_block_12v', 'psu_12v', 'gnd_splitter_3', 'hc06',
     // 센서 (18)
     'aht20_bmp280', 'pm_g7', 'ppd42ns', 'sdp810', 'mq135', 'dht11', 'sht31',
     'ntc10k', 'bh1750', 'hcsr04', 'rc522', 'reed_sw', 'door_foil_contact', 'leak_copper', 'estop_button',
@@ -3586,8 +3586,8 @@
     fan_80_12v: (function () {
       var w = 104, h = 98;
       var pins = [
-        { id: 'VCC_12V',  label: '+12V', x: 30, y: 88, role: 'power_12v', voltage: '12V', side: 'bottom', protocol: '빨강선 — 팬 보드 PCT-213 (+12V) · 1N4007 은색 띠 쪽' },
-        { id: 'GND_LOAD', label: '−(FET)', x: 74, y: 88, role: 'gnd',     voltage: '12V 스위칭', side: 'bottom', protocol: '검정선 — AOD4184 #3 파란 단자 ② 부하 − (1N4007 반대쪽)' }
+        { id: 'VCC_12V',  label: '+12V', x: 30, y: 88, role: 'power_12v', voltage: '12V', side: 'bottom', protocol: '빨강선 — 팬 보드 PCT-213 구멍 2 (+12V) · 1N4007 은색 띠 쪽은 AOD4184 #3 ①에 직접 물림 (결정 114)' },
+        { id: 'GND_LOAD', label: '−(FET)', x: 74, y: 88, role: 'gnd',     voltage: '12V 스위칭', side: 'bottom', protocol: '검정선 — AOD4184 #3 파란 단자 ② 부하 − (1N4007 띠 없는 쪽 직접 물림 · 140cm 16AWG 선은 자리 확정 후 PCT-212 연결)' }
       ];
       var svgCache =
         '<rect x="10" y="8" width="84" height="72" rx="8" fill="#1e293b" stroke="#0f172a" stroke-width="1.8"/>' +
@@ -3595,10 +3595,14 @@
         '<circle cx="52" cy="44" r="10" fill="#1f5fb0" stroke="#74c0fc" stroke-width="1"/>' +
         '<path d="M52,34 C60,24 72,26 68,38 M62,44 C72,52 70,64 58,60 M52,54 C44,64 32,62 36,50 M42,44 C32,36 34,24 46,28" fill="none" stroke="#60a5fa" stroke-width="3.2" stroke-linecap="round"/>' +
         '<text x="52" y="47" text-anchor="middle" font-size="6.4" font-weight="800" fill="#fff">12V</text>' +
-        '<text x="52" y="75" text-anchor="middle" font-size="6" font-weight="700" fill="#bae6fd">80mm 0.2A · 1N4007</text>';
+        '<text x="52" y="75" text-anchor="middle" font-size="5.6" font-weight="700" fill="#bae6fd">JDC 80mm 0.2A · 1N4007</text>';
       return {
         kind: 'fan_80_12v', name: '가습실 12V 팬 80mm (2선)', shortName: '가습실 12V 팬',
-        category: 'actuator', badge: '12V · D6 MOSFET', w: w, h: h, pins: pins,
+        category: 'actuator', badge: 'v5.1 · 12V · D6', w: w, h: h, pins: pins,
+        infoRegions: [
+          { id: 'f80_diode', label: '1N4007 장착 위치 (결정 114)', x: 14, y: 12, w: 76, h: 64,
+            tooltip: '결정 114: 1N4007은 선 중간 납땜 대신 AOD4184 #3 파란 단자에 직접 물림(은색 띠→① 전원 +, 반대→② 부하 −). 140cm 16AWG 선은 팬 자리 확정 후 재단해 PCT-212 2개로 연결.' }
+        ],
         svg: function () { return svgCache; }
       };
     })(),
@@ -3701,11 +3705,11 @@
     fan_board_12v: (function () {
       var w = 232, h = 152;
       var pins = [
-        { id: 'IN_12V',     label: '+12V',   x: 12,  y: 28,  role: 'power_12v', voltage: '12V (2A퓨즈)', side: 'left',   protocol: '상단 7열 2~5행: 12V 5A 어댑터(DS651205C) → ATO 2A 방수 퓨즈 → +12V 줄 (470µF 35V 긴 다리)' },
-        { id: 'IN_GND',     label: '−12V',   x: 12,  y: 50,  role: 'gnd',       voltage: '0V',          side: 'left',   protocol: '상단 5열 2~5행: 12V 5A 어댑터 − 줄 (470µF 35V 띠 쪽)' },
-        { id: 'COMMON_GND', label: '공통GND', x: 12,  y: 72,  role: 'gnd',       voltage: '0V',          side: 'left',   protocol: '뒷면 2~4열 44행 검정 선: 공통 GND → 메가 D13 G / 우노 D9 [G] (공통 접지 필수)' },
-        { id: 'HUMID_12V',  label: '가습12V', x: 12,  y: 122, role: 'power_12v', voltage: '12V (퓨즈뒤)', side: 'left',   protocol: '하단 54~57행 (7열 파랑·5열 검정): 가습실 12V 팬용 · P12 Pro 테스트 시 미사용(절연 필수)' },
-        { id: 'D11_PWM',    label: 'D11',    x: 46,  y: 144, role: 'pwm',       voltage: '5V (330Ω)',   side: 'bottom', protocol: '16열 13행 · 330Ω 보호 #1 → 메가 D11 S / 우노 D9 [S] (Timer1 OC1A 25kHz · F1/F2 공용)' },
+        { id: 'IN_12V',     label: '+12V',   x: 12,  y: 28,  role: 'power_12v', voltage: '12V (2A퓨즈)', side: 'left',   protocol: '상단 7열 2~5행: 12V 5A(DS651205C) 점선(+) → PCT-212(결정 115) → ATO 2A 퓨즈(문제 시 3A) → +12V 줄' },
+        { id: 'IN_GND',     label: '−12V',   x: 12,  y: 50,  role: 'gnd',       voltage: '0V',          side: 'left',   protocol: '상단 5열 2~5행: 12V 5A 글씨 쪽(−) → PCT-212(결정 115) → − 줄 (470µF 35V 띠 쪽)' },
+        { id: 'COMMON_GND', label: '공통GND', x: 12,  y: 72,  role: 'gnd',       voltage: '0V',          side: 'left',   protocol: '44행 1~4열 수 핀 4개(결정 111) — 1번: 쉴드 D13 G · 2번: 서보 보드 57행 · 3번: 센서 레일 − · 4번: 예비' },
+        { id: 'HUMID_12V',  label: '가습12V', x: 12,  y: 122, role: 'power_12v', voltage: '12V (퓨즈뒤)', side: 'left',   protocol: '하단 54~57행 (16AWG 파랑·검정): 가습실 12V 팬/AOD4184 #3용 · 1N4007은 AOD4184 #3 ①/② 직접 물림(결정 114)' },
+        { id: 'D11_PWM',    label: 'D11',    x: 46,  y: 144, role: 'pwm',       voltage: '5V (330Ω)',   side: 'bottom', protocol: '16열 13행 · 330Ω 보호 #1 → 메가 D11 S (F1·F2는 11열 14·24행 앞면 수 핀 점퍼선 연결 · 결정 110)' },
         { id: 'D12_PWM',    label: 'D12',    x: 82,  y: 144, role: 'pwm',       voltage: '5V (330Ω)',   side: 'bottom', protocol: '15열 33행 · 330Ω 보호 #2 → 메가 D12 S / 우노 D10 [S] (Timer1 OC1B 25kHz · F3 전용)' },
         { id: 'PU_5V',      label: 'PU 5V',  x: 118, y: 144, role: 'power_5v',  voltage: '5V (10kΩ×3)', side: 'bottom', protocol: '17열 40행 풀업 줄(표기 D18 V) → 메가 D18 V / 우노 D2 [V] (5V 전용 · +12V 절대 금지!)' },
         { id: 'D18_T1',     label: 'D18',    x: 152, y: 144, role: 'digital',   voltage: '5V',          side: 'bottom', protocol: '15열 16행 · F1 직렬 10kΩ → 메가 D18 S / 우노 D2 [S] (INT0)' },
@@ -3714,11 +3718,11 @@
         { id: 'F1_12V',  label: 'F1+', x: 46,  y: 10, role: 'power_12v', voltage: '12V', side: 'top', protocol: '14행 7열: F1 챔버 P12 Pro #1 2번 (+12V)' },
         { id: 'F1_GND',  label: 'F1−', x: 62,  y: 10, role: 'gnd',       voltage: '0V',  side: 'top', protocol: '14행 6열(검정 점): F1 챔버 P12 Pro #1 1번 (GND)' },
         { id: 'F1_TACH', label: 'F1T', x: 78,  y: 10, role: 'digital',   voltage: '5V',  side: 'top', protocol: '14행 8열: F1 챔버 P12 Pro #1 3번 (TACH)' },
-        { id: 'F1_PWM',  label: 'F1P', x: 94,  y: 10, role: 'pwm',       voltage: '5V',  side: 'top', protocol: '14행 9열: F1 챔버 P12 Pro #1 4번 (PWM)' },
+        { id: 'F1_PWM',  label: 'F1P', x: 94,  y: 10, role: 'pwm',       voltage: '5V',  side: 'top', protocol: '14행 9열: F1 PWM · 11열 14행 앞면 수 핀 → F2 11열 24행 점퍼선 연결(결정 110)' },
         { id: 'F2_12V',  label: 'F2+', x: 118, y: 10, role: 'power_12v', voltage: '12V', side: 'top', protocol: '24행 7열: F2 챔버 P12 Pro #2 2번 (+12V)' },
         { id: 'F2_GND',  label: 'F2−', x: 134, y: 10, role: 'gnd',       voltage: '0V',  side: 'top', protocol: '24행 6열(검정 점): F2 챔버 P12 Pro #2 1번 (GND)' },
         { id: 'F2_TACH', label: 'F2T', x: 150, y: 10, role: 'digital',   voltage: '5V',  side: 'top', protocol: '24행 8열: F2 챔버 P12 Pro #2 3번 (TACH)' },
-        { id: 'F2_PWM',  label: 'F2P', x: 166, y: 10, role: 'pwm',       voltage: '5V',  side: 'top', protocol: '24행 9열: F2 챔버 P12 Pro #2 4번 (PWM)' },
+        { id: 'F2_PWM',  label: 'F2P', x: 166, y: 10, role: 'pwm',       voltage: '5V',  side: 'top', protocol: '24행 9열: F2 PWM · 11열 24행 앞면 수 핀 ↔ F1 11열 14행 암-암 점퍼선(결정 110)' },
         { id: 'F3_12V',  label: 'F3+', x: 186, y: 10, role: 'power_12v', voltage: '12V', side: 'top', protocol: '34행 7열: F3 에어샤워 P12 Pro #3 2번 (+12V)' },
         { id: 'F3_GND',  label: 'F3−', x: 199, y: 10, role: 'gnd',       voltage: '0V',  side: 'top', protocol: '34행 6열(검정 점): F3 에어샤워 P12 Pro #3 1번 (GND)' },
         { id: 'F3_TACH', label: 'F3T', x: 212, y: 10, role: 'digital',   voltage: '5V',  side: 'top', protocol: '34행 8열: F3 에어샤워 P12 Pro #3 3번 (TACH)' },
@@ -3736,13 +3740,13 @@
         '<rect x="86" y="74" width="130" height="22" rx="3" fill="#339af0" stroke="#1864ab"/>' +
         '<text x="151" y="88" text-anchor="middle" font-size="7" font-weight="800" fill="#fff">330Ω ×2 (D11·D12 PWM 보호)</text>' +
         '<text x="151" y="116" text-anchor="middle" font-size="9" font-weight="800" fill="#d3f9d8">12V 5A 팬 보드 (만능기판 #2)</text>' +
-        '<text x="151" y="128" text-anchor="middle" font-size="6.4" fill="#b2f2bb">v4.6 결정 93 · 12V 접촉 시 메가 핀 ≤34mA 제한</text>';
+        '<text x="151" y="128" text-anchor="middle" font-size="5.8" fill="#b2f2bb">v5.1 · 11열점퍼 · 44행GND 4핀 · PCT-212</text>';
       return {
         kind: 'fan_board_12v', name: '12V 5A 팬 보드 (만능기판 #2)', shortName: '12V 팬 보드',
-        category: 'control', badge: 'v4.6 · 330Ω×2 · 2A퓨즈', w: w, h: h, pins: pins,
+        category: 'control', badge: 'v5.1 · 330Ω×2 · 44행GND · PCT212', w: w, h: h, pins: pins,
         infoRegions: [
-          { id: 'fb_330', label: 'v4.6 PWM 보호 330Ω ×2', x: 86, y: 74, w: 130, h: 22,
-            tooltip: '결정 93: 쉴드 D11↔F1/F2 4번, D12↔F3 4번 사이에 330Ω 직렬 삽입. 12V 오접촉 시에도 MCU 핀 전류 ~20~34mA(한계 40mA 이하)로 보호.' },
+          { id: 'fb_330', label: 'v5.1 PWM 보호 330Ω ×2 · 점퍼핀', x: 86, y: 74, w: 130, h: 22,
+            tooltip: '결정 93: 330Ω 직렬 삽입으로 12V 오접촉 시 MCU 핀 전류 ≤34mA 보호. 결정 110: F1(11열 14행)과 F2(11열 24행) 속도 선은 앞면 수 핀 2개 + 암-암 점퍼선으로 연결.' },
           { id: 'fb_humid_warn', label: '하단 54~57행 가습실 팬 선 절연 주의', x: 20, y: 108, w: 62, h: 26,
             tooltip: 'P12 Pro만 우노로 테스트할 때 7열 파랑 선(+12V)은 PCT-213 구멍에 꽂아 레버를 닫고, 5열 검정 선(−) 끝은 절연 테이프로 감아 단락을 막으세요.' }
         ],
@@ -3977,7 +3981,7 @@
       var pins = [
         { id: 'IN_5V',      label: '5V IN',   x: 10,  y: 26,  role: 'power_5v', voltage: '5V (COK-2310)', side: 'left',   protocol: 'COK-2310 5V 3.1A USB-A 탈피선 빨강(+)' },
         { id: 'IN_GND',     label: 'GND IN',  x: 10,  y: 48,  role: 'gnd',      voltage: '0V',            side: 'left',   protocol: 'COK-2310 검정(−)' },
-        { id: 'COMMON_GND', label: '공통GND', x: 10,  y: 74,  role: 'gnd',      voltage: '0V',            side: 'left',   protocol: 'PCT-214 공통 GND (5핀 헤더 결정 86)' },
+        { id: 'COMMON_GND', label: '공통GND', x: 10,  y: 74,  role: 'gnd',      voltage: '0V',            side: 'left',   protocol: '57행 공통 GND 핀 1번 ↔ 팬 보드 44행 2번 핀 암-암 점퍼선 연결 (결정 111)' },
         { id: 'SRV_5V',     label: 'SRV 5V',  x: 10,  y: 106, role: 'power_5v', voltage: '5V',            side: 'left',   protocol: '서보 전원 레일(5V) 분배' },
         { id: 'SRV_GND',    label: 'SRV GND', x: 10,  y: 126, role: 'gnd',      voltage: '0V',            side: 'left',   protocol: '서보 GND 레일 분배' },
         { id: 'H1_IN', label: 'H1(26)', x: 40,  y: 144, role: 'pwm', voltage: '5V', side: 'bottom', protocol: '쉴드 D26 S → H1 외기 문 SG90' },
@@ -4015,7 +4019,7 @@
       var pins = [
         { id: 'IN_5V',      label: '+5V IN', x: 10,  y: 26, role: 'power_5v', voltage: '5V (SRM05020)', side: 'left',   protocol: 'SRM05020 5V 2A 빨강(+)' },
         { id: 'IN_GND',     label: '− IN',   x: 10,  y: 52, role: 'gnd',      voltage: '0V',            side: 'left',   protocol: 'SRM05020 검정(−)' },
-        { id: 'COMMON_GND', label: '공통GND', x: 10,  y: 80, role: 'gnd',      voltage: '0V',            side: 'left',   protocol: 'PCT-214 공통 GND 연결' },
+        { id: 'COMMON_GND', label: '공통GND', x: 10,  y: 80, role: 'gnd',      voltage: '0V',            side: 'left',   protocol: '센서 레일 − ↔ 팬 보드 44행 3번 핀 암-수 점퍼선 연결 (결정 111)' },
         { id: 'OUT_5V_1',   label: '5V ①',  x: 166, y: 20, role: 'power_5v', voltage: '5V', side: 'right', protocol: '센서 레일 +5V (센서·LCD 분배)' },
         { id: 'OUT_5V_2',   label: '5V ②',  x: 166, y: 40, role: 'power_5v', voltage: '5V', side: 'right', protocol: '센서 레일 +5V (센서·LCD 분배)' },
         { id: 'OUT_5V_3',   label: '5V ③',  x: 166, y: 60, role: 'power_5v', voltage: '5V', side: 'right', protocol: '센서 레일 +5V (센서·LCD 분배)' },
@@ -4030,7 +4034,7 @@
         '<rect x="24" y="48" width="128" height="14" rx="2" fill="#cbd5e1"/>' +
         '<text x="88" y="38" text-anchor="middle" font-size="8.6" font-weight="800" fill="#1e293b">5V 2A 센서 레일</text>' +
         '<text x="88" y="74" text-anchor="middle" font-size="6.4" font-weight="700" fill="#475569">MB-102 · 100µF 50V + 0.1µF</text>' +
-        '<text x="88" y="85" text-anchor="middle" font-size="6" fill="#64748b">센서 9개 + LCD1602 ×2</text>';
+        '<text x="88" y="85" text-anchor="middle" font-size="5.5" fill="#64748b">센서 9개 + LCD1602 ×2 + 황색등 ×2 (~0.7A)</text>';
       return {
         kind: 'sensor_rail_5v', name: '5V 2A 센서 레일 (MB-102)', shortName: '센서 레일 5V',
         category: 'control', badge: 'SRM05020 5V 2A', w: w, h: h, pins: pins,
@@ -4041,7 +4045,7 @@
     fuse_block_12v: (function () {
       var w = 152, h = 104;
       var pins = [
-        { id: 'PSU_12V',    label: 'PSU+',    x: 10,  y: 26, role: 'power_12v', voltage: '12V 10A', side: 'left',  protocol: '12V 10A 어댑터 + (18AWG? → PCT-212)' },
+        { id: 'PSU_12V',    label: 'PSU+',    x: 10,  y: 26, role: 'power_12v', voltage: '12V 10A', side: 'left',  protocol: '12V 10A 어댑터 + → PCT-212 → 16AWG 파랑 (결정 109)' },
         { id: 'PSU_GND',    label: 'PSU−',    x: 10,  y: 74, role: 'gnd',       voltage: '0V',      side: 'left',  protocol: '12V 10A 어댑터 − (공통 GND에 묶지 않음!)' },
         { id: 'TEC_12V',    label: 'TEC+7.5A',x: 142, y: 22, role: 'load_out',  voltage: '12V (7.5A)', side: 'right', protocol: '방수 ATO 7.5A → PCT-214 → TEC1-12706 빨강 (16AWG 파랑)' },
         { id: 'FAN_2A_12V', label: '팬+2A',   x: 142, y: 52, role: 'power_12v', voltage: '12V (2A)',   side: 'right', protocol: 'ATO 2A 팬 퓨즈(결정 94) → 키트 팬 + & AOD4184 ① (끊기면 TEC도 정지)' },
@@ -4064,6 +4068,112 @@
         infoRegions: [
           { id: 'fb_2a_fuse', label: '키트 팬 2A 퓨즈 (결정 94)', x: 24, y: 48, w: 60, h: 20,
             tooltip: '결정 94: 홀더 없이 팬 + 선에 ATO 2A 직결. AOD4184 ①도 이 퓨즈 뒤에서 공급되어, 팬 퓨즈가 끊기면 TEC1-12706도 함께 차단됩니다.' }
+        ],
+        svg: function () { return svgCache; }
+      };
+    })(),
+
+    mini_breadboard_170: (function () {
+      var w = 176, h = 178;
+      var rows = [
+        { r: 1,  lbl: '1행',  side: 's11', col: '#e03131' },
+        { r: 5,  lbl: '5행',  side: 's11', col: '#ae3ec9' },
+        { r: 8,  lbl: '8행',  side: 's11', col: '#212529' },
+        { r: 10, lbl: '10행', side: 's12', col: '#e03131' },
+        { r: 14, lbl: '14행', side: 's12', col: '#1971c2' },
+        { r: 17, lbl: '17행', side: 's12', col: '#212529' }
+      ];
+      var rowY = function (r) { return +(16 + (r - 1) * 7.8).toFixed(1); };
+
+      var pins = [
+        { id: 'A0_V',  label: '1행 V',   x: 10,  y: rowY(1),  role: 'power_5v', voltage: '5V',   side: 'left',  protocol: '쉴드 A0 V (5V) → 미니 브레드보드 1행 (S11 10kΩ 한쪽 · 결정 113)' },
+        { id: 'A0_S',  label: '5행 S',   x: 10,  y: rowY(5),  role: 'analog',   voltage: '0~5V', side: 'left',  protocol: '쉴드 A0 S → 미니 브레드보드 5행 (10kΩ 다른 쪽 + S11 NTC 다리 1)' },
+        { id: 'A0_G',  label: '8행 G',   x: 10,  y: rowY(8),  role: 'gnd',      voltage: '0V',   side: 'left',  protocol: '쉴드 A0 G → 미니 브레드보드 8행 (S11 NTC 다리 2)' },
+        { id: 'A1_V',  label: '10행 V',  x: 10,  y: rowY(10), role: 'power_5v', voltage: '5V',   side: 'left',  protocol: '쉴드 A1 V (5V) → 미니 브레드보드 10행 (S12 10kΩ 한쪽 · 결정 113)' },
+        { id: 'A1_S',  label: '14행 S',  x: 10,  y: rowY(14), role: 'analog',   voltage: '0~5V', side: 'left',  protocol: '쉴드 A1 S → 미니 브레드보드 14행 (10kΩ 다른 쪽 + S12 NTC 다리 1)' },
+        { id: 'A1_G',  label: '17행 G',  x: 10,  y: rowY(17), role: 'gnd',      voltage: '0V',   side: 'left',  protocol: '쉴드 A1 G → 미니 브레드보드 17행 (S12 NTC 다리 2)' },
+        { id: 'S11_A', label: 'S11 ①',   x: 166, y: rowY(5),  role: 'analog',   voltage: '0~5V', side: 'right', protocol: '5행 → S11 제습 NTC 긴 선 2 (110cm · 극성 없음)' },
+        { id: 'S11_B', label: 'S11 ②',   x: 166, y: rowY(8),  role: 'gnd',      voltage: '0V',   side: 'right', protocol: '8행 → S11 제습 NTC 긴 선 1 (110cm · 극성 없음)' },
+        { id: 'S12_A', label: 'S12 ①',   x: 166, y: rowY(14), role: 'analog',   voltage: '0~5V', side: 'right', protocol: '14행 → S12 재가열 NTC 긴 선 2 (100cm · 극성 없음)' },
+        { id: 'S12_B', label: 'S12 ②',   x: 166, y: rowY(17), role: 'gnd',      voltage: '0V',   side: 'right', protocol: '17행 → S12 재가열 NTC 긴 선 1 (100cm · 극성 없음)' }
+      ];
+
+      var holesSvg = '';
+      var leftX = [36, 46, 56, 66, 76];
+      var rightX = [100, 110, 120, 130, 140];
+      for (var r = 1; r <= 17; r++) {
+        var ry = rowY(r);
+        leftX.concat(rightX).forEach(function (hx) {
+          holesSvg += '<rect x="' + (hx - 2.1) + '" y="' + (ry - 2.1) + '" width="4.2" height="4.2" rx="0.6" fill="#2b303a"/>';
+        });
+      }
+      var rowLabelsSvg = rows.map(function (rw) {
+        return '<text x="27" y="' + (rowY(rw.r) + 2.2) + '" text-anchor="end" font-size="5.6" font-weight="800" fill="' + rw.col + '">' + rw.r + '</text>';
+      }).join('');
+
+      function drawVertRes10k(cx, r1, r2) {
+        var y1 = rowY(r1), y2 = rowY(r2), ym = (y1 + y2) / 2;
+        return '' +
+          '<line x1="' + cx + '" y1="' + y1 + '" x2="' + cx + '" y2="' + y2 + '" stroke="#94a3b8" stroke-width="2.2"/>' +
+          '<rect x="' + (cx - 5.2) + '" y="' + (ym - 10.5) + '" width="10.4" height="21" rx="3" fill="#e8d3a6" stroke="#8a6a2a" stroke-width="0.9"/>' +
+          '<rect x="' + (cx - 5.0) + '" y="' + (ym - 7.5) + '" width="10.0" height="2.4" fill="#6b3f1d"/>' +
+          '<rect x="' + (cx - 5.0) + '" y="' + (ym - 3.2) + '" width="10.0" height="2.4" fill="#18181b"/>' +
+          '<rect x="' + (cx - 5.0) + '" y="' + (ym + 1.1) + '" width="10.0" height="2.4" fill="#e8590c"/>' +
+          '<rect x="' + (cx - 5.0) + '" y="' + (ym + 5.6) + '" width="10.0" height="2.2" fill="#d4af37"/>';
+      }
+
+      var svgCache =
+        '<defs>' +
+          '<linearGradient id="minibb-body" x1="0%" y1="0%" x2="100%" y2="0%">' +
+            '<stop offset="0%" stop-color="#f7f3ea"/>' +
+            '<stop offset="100%" stop-color="#ebe4d6"/>' +
+          '</linearGradient>' +
+        '</defs>' +
+        '<rect x="16" y="4" width="144" height="148" rx="6" fill="url(#minibb-body)" stroke="#8a8172" stroke-width="1.6"/>' +
+        // Zone highlight bands
+        '<rect x="29" y="10" width="118" height="66" rx="3" fill="#ae3ec9" opacity="0.09"/>' +
+        '<rect x="29" y="80" width="118" height="66" rx="3" fill="#1971c2" opacity="0.09"/>' +
+        // Center DIP trench
+        '<rect x="83" y="8" width="10" height="140" rx="2" fill="#ddd5c5" stroke="#b9b09f" stroke-width="0.9"/>' +
+        // Side rail tie hints on key rows
+        '<line x1="16" y1="' + rowY(1) + '" x2="36" y2="' + rowY(1) + '" stroke="#e03131" stroke-width="1.2"/>' +
+        '<line x1="16" y1="' + rowY(5) + '" x2="36" y2="' + rowY(5) + '" stroke="#ae3ec9" stroke-width="1.2"/>' +
+        '<line x1="16" y1="' + rowY(8) + '" x2="36" y2="' + rowY(8) + '" stroke="#212529" stroke-width="1.2"/>' +
+        '<line x1="16" y1="' + rowY(10) + '" x2="36" y2="' + rowY(10) + '" stroke="#e03131" stroke-width="1.2"/>' +
+        '<line x1="16" y1="' + rowY(14) + '" x2="36" y2="' + rowY(14) + '" stroke="#1971c2" stroke-width="1.2"/>' +
+        '<line x1="16" y1="' + rowY(17) + '" x2="36" y2="' + rowY(17) + '" stroke="#212529" stroke-width="1.2"/>' +
+        '<line x1="140" y1="' + rowY(5) + '" x2="160" y2="' + rowY(5) + '" stroke="#ae3ec9" stroke-width="1.2"/>' +
+        '<line x1="140" y1="' + rowY(8) + '" x2="160" y2="' + rowY(8) + '" stroke="#212529" stroke-width="1.2"/>' +
+        '<line x1="140" y1="' + rowY(14) + '" x2="160" y2="' + rowY(14) + '" stroke="#1971c2" stroke-width="1.2"/>' +
+        '<line x1="140" y1="' + rowY(17) + '" x2="160" y2="' + rowY(17) + '" stroke="#212529" stroke-width="1.2"/>' +
+        holesSvg +
+        rowLabelsSvg +
+        drawVertRes10k(56, 1, 5) +
+        drawVertRes10k(56, 10, 14) +
+        '<text x="120" y="34" text-anchor="middle" font-size="6.4" font-weight="800" fill="#7048e8">S11 (A0)</text>' +
+        '<text x="120" y="42" text-anchor="middle" font-size="5.3" font-weight="700" fill="#495057">1·5·8행 · 10kΩ</text>' +
+        '<text x="120" y="106" text-anchor="middle" font-size="6.4" font-weight="800" fill="#1864ab">S12 (A1)</text>' +
+        '<text x="120" y="114" text-anchor="middle" font-size="5.3" font-weight="700" fill="#495057">10·14·17행 · 10kΩ</text>' +
+        // Warning banner at bottom
+        '<rect x="16" y="156" width="144" height="18" rx="4" fill="#5c1d1d" stroke="#e03131" stroke-width="1"/>' +
+        '<text x="88" y="168" text-anchor="middle" font-size="6.0" font-weight="800" fill="#ffc9c9">⚠ 쉴드 5V 전용 · 12V 금지</text>';
+
+      return {
+        kind: 'mini_breadboard_170',
+        name: '미니 브레드보드 170구 (NTC 10kΩ×2)',
+        shortName: '미니 브레드보드',
+        category: 'control',
+        badge: 'v5.1 · 17행 · 10kΩ×2',
+        w: w,
+        h: h,
+        pins: pins,
+        infoRegions: [
+          { id: 'minibb_s11', label: 'S11 제습 NTC 분압 (1·5·8행)', x: 29, y: 10, w: 118, h: 66,
+            tooltip: '결정 113: 1행(A0 V) → 10kΩ → 5행(A0 S + S11 NTC 다리 1) → 8행(A0 G + S11 NTC 다리 2). NTC 머리에 서멀 구리스 + 테이프로 제습 작은 방열판 부착.' },
+          { id: 'minibb_s12', label: 'S12 재가열 NTC 분압 (10·14·17행)', x: 29, y: 80, w: 118, h: 66,
+            tooltip: '결정 113: 10행(A1 V) → 10kΩ → 14행(A1 S + S12 NTC 다리 1) → 17행(A1 G + S12 NTC 다리 2). 재가열 큰 방열판 부착.' },
+          { id: 'minibb_warn', label: '12V 연결 절대 금지', x: 16, y: 156, w: 144, h: 18,
+            tooltip: '이 미니 브레드보드에는 쉴드 5V(A0/A1 V)만 연결합니다. 12V 선을 꽂으면 메가 아날로그 핀이 즉시 손상됩니다.' }
         ],
         svg: function () { return svgCache; }
       };
@@ -4340,16 +4450,17 @@
   /* ===== Non-Destructive Colleague v4.6 Circuit Presets ===== */
   function buildPresetPower12V() {
     var nodes = [
-      { id: 'v_shield', kind: 'mega_sensor_shield_v2', x: 380, y: 270, rot: 0, flipX: false, label: 'Mega 쉴드 V2.0', memo: 'v4.6 기준 · 330Ω×2 · D18 V 풀업' },
-      { id: 'v_fb1',    kind: 'fuse_block_12v',        x: 60,  y: 40,  rot: 0, flipX: false, label: '12V 10A #1 (제습 7.5A+2A)', memo: '멀티탭 1번 · 공통 GND 분리' },
+      { id: 'v_shield', kind: 'mega_sensor_shield_v2', x: 380, y: 270, rot: 0, flipX: false, label: 'Mega 쉴드 V2.0 (v5.1)', memo: 'v5.1 기준 · 330Ω×2 · D18 V 풀업 · 미니BB NTC' },
+      { id: 'v_fb1',    kind: 'fuse_block_12v',        x: 60,  y: 40,  rot: 0, flipX: false, label: '12V 10A #1 (제습 7.5A+2A)', memo: '멀티탭 1번 · 공통 GND 분리 · 16AWG' },
       { id: 'v_mos1',   kind: 'mosfet_hw532',          x: 260, y: 46,  rot: 0, flipX: false, label: 'AOD4184 #1 (제습 D3)', memo: 'PC817 광절연 · ~490Hz' },
       { id: 'v_tec1',   kind: 'peltier_kit',           x: 440, y: 46,  rot: 0, flipX: false, label: '제습 TEC1-12706', memo: '16AWG 파랑/검정 · 최대 6A' },
-      { id: 'v_ntc1',   kind: 'ntc10k',                x: 60,  y: 280, rot: 0, flipX: false, label: 'S11 NTC (제습)', memo: 'A0 V→10kΩ→A0 S→NTC→A0 G' },
-      { id: 'v_fb2',    kind: 'fuse_block_12v',        x: 620, y: 40,  rot: 0, flipX: false, label: '12V 10A #2 (재가열 7.5A+2A)', memo: '멀티탭 2번 · 최대 30%' },
+      { id: 'v_minibb', kind: 'mini_breadboard_170',   x: 170, y: 265, rot: 0, flipX: false, label: '미니 브레드보드 170구 (NTC)', memo: '결정 113 · S11(1·5·8행) / S12(10·14·17행) 10kΩ×2' },
+      { id: 'v_ntc1',   kind: 'ntc10k',                x: 20,  y: 250, rot: 0, flipX: false, label: 'S11 NTC (제습 · 충돌주의)', memo: '내모델 4핀 / 동료 MF5A-3 2핀(미니BB 5·8행)' },
+      { id: 'v_fb2',    kind: 'fuse_block_12v',        x: 620, y: 40,  rot: 0, flipX: false, label: '12V 10A #2 (재가열 7.5A+2A)', memo: '멀티탭 2번 · 최대 30% · 16AWG' },
       { id: 'v_mos2',   kind: 'mosfet_hw532',          x: 820, y: 46,  rot: 0, flipX: false, label: 'AOD4184 #2 (재가열 D5)', memo: 'PC817 광절연 · 최대 30%' },
       { id: 'v_tec2',   kind: 'peltier_kit',           x: 1000,y: 46,  rot: 0, flipX: false, label: '재가열 TEC1-12706', memo: '결로 방지 최대 30%' },
-      { id: 'v_ntc2',   kind: 'ntc10k',                x: 210, y: 390, rot: 0, flipX: false, label: 'S12 NTC (재가열)', memo: 'A1 V→10kΩ→A1 S→NTC→A1 G' },
-      { id: 'v_fanbd',  kind: 'fan_board_12v',         x: 820, y: 270, rot: 0, flipX: false, label: '12V 5A 팬 보드 (#2)', memo: '330Ω×2 · 10kΩ×6 · ATO 2A' },
+      { id: 'v_ntc2',   kind: 'ntc10k',                x: 20,  y: 390, rot: 0, flipX: false, label: 'S12 NTC (재가열 · 충돌주의)', memo: '내모델 4핀 / 동료 MF5A-3 2핀(미니BB 14·17행)' },
+      { id: 'v_fanbd',  kind: 'fan_board_12v',         x: 820, y: 270, rot: 0, flipX: false, label: '12V 5A 팬 보드 (#2 · v5.1)', memo: '11열점퍼 · 44행GND 4핀 · PCT-212 입력' },
       { id: 'v_fan1',   kind: 'fan_120',               x: 780, y: 520, rot: 0, flipX: false, label: '챔버 P12 Pro #1 (F1)', memo: 'D11 PWM · D18 TACH' },
       { id: 'v_fan2',   kind: 'fan_120',               x: 930, y: 520, rot: 0, flipX: false, label: '챔버 P12 Pro #2 (F2)', memo: 'D11 PWM · D19 TACH' },
       { id: 'v_fan3',   kind: 'fan_120',               x: 1080,y: 520, rot: 0, flipX: false, label: '에어샤워 P12 Pro #3 (F3)', memo: 'D12 PWM · D2 TACH' },
@@ -4364,8 +4475,11 @@
       { id: 'vp_04', from: { node: 'v_mos1', pin: 'VOUT-' },     to: { node: 'v_tec1', pin: 'TEC-' }, color: '#212529', style: 'curved', note: 'AOD4184 #1 ② → 제습 TEC-' },
       { id: 'vp_05', from: { node: 'v_shield', pin: 'D3' },      to: { node: 'v_mos1', pin: 'PWM' },  color: '#e8590c', style: 'curved', note: 'D3 S → 제습 PWM (~490Hz)' },
       { id: 'vp_06', from: { node: 'v_shield', pin: 'D13_G' },   to: { node: 'v_mos1', pin: 'GND_IN' }, color: '#212529', style: 'curved', note: '신호측 GND (PC817 절연)' },
-      { id: 'vp_07', from: { node: 'v_shield', pin: 'A0' },      to: { node: 'v_ntc1', pin: 'LEAD_A' }, color: '#ae3ec9', style: 'curved', note: 'S11 NTC → A0 S (10kΩ 분압)' },
-      { id: 'vp_08', from: { node: 'v_shield', pin: 'A0_G' },    to: { node: 'v_ntc1', pin: 'LEAD_B' }, color: '#212529', style: 'curved', note: 'S11 NTC → A0 G' },
+      { id: 'vp_07a', from: { node: 'v_shield', pin: 'A0_V' },    to: { node: 'v_minibb', pin: 'A0_V' }, color: '#e03131', style: 'curved', note: '쉴드 A0 V(5V) → 미니BB 1행 (S11 10kΩ · 결정 113)' },
+      { id: 'vp_07b', from: { node: 'v_shield', pin: 'A0' },      to: { node: 'v_minibb', pin: 'A0_S' }, color: '#ae3ec9', style: 'curved', note: '쉴드 A0 S → 미니BB 5행 (10kΩ+NTC)' },
+      { id: 'vp_07c', from: { node: 'v_shield', pin: 'A0_G' },    to: { node: 'v_minibb', pin: 'A0_G' }, color: '#212529', style: 'curved', note: '쉴드 A0 G → 미니BB 8행' },
+      { id: 'vp_07',  from: { node: 'v_minibb', pin: 'S11_A' },   to: { node: 'v_ntc1', pin: 'LEAD_A' }, color: '#ae3ec9', style: 'curved', note: '미니BB 5행 → S11 NTC (충돌: 내모델 4핀)' },
+      { id: 'vp_08',  from: { node: 'v_minibb', pin: 'S11_B' },   to: { node: 'v_ntc1', pin: 'LEAD_B' }, color: '#212529', style: 'curved', note: '미니BB 8행 → S11 NTC (충돌: 내모델 4핀)' },
       // #2 Reheat kit (isolated GND!)
       { id: 'vp_09', from: { node: 'v_fb2', pin: 'FAN_2A_12V' }, to: { node: 'v_mos2', pin: 'VIN+' }, color: '#1971c2', style: 'curved', note: '2A 퓨즈 뒤 → AOD4184 #2 ①' },
       { id: 'vp_10', from: { node: 'v_fb2', pin: 'KIT_GND' },    to: { node: 'v_mos2', pin: 'VIN-' }, color: '#212529', style: 'curved', note: '키트 #2 − (공통 GND 분리)' },
@@ -4373,16 +4487,19 @@
       { id: 'vp_12', from: { node: 'v_mos2', pin: 'VOUT-' },     to: { node: 'v_tec2', pin: 'TEC-' }, color: '#212529', style: 'curved', note: 'AOD4184 #2 ② → 재가열 TEC-' },
       { id: 'vp_13', from: { node: 'v_shield', pin: 'D5' },      to: { node: 'v_mos2', pin: 'PWM' },  color: '#e8590c', style: 'curved', note: 'D5 S → 재가열 PWM (최대 30%)' },
       { id: 'vp_14', from: { node: 'v_shield', pin: 'D13_G' },   to: { node: 'v_mos2', pin: 'GND_IN' }, color: '#212529', style: 'curved', note: '신호측 GND (PC817 절연)' },
-      { id: 'vp_15', from: { node: 'v_shield', pin: 'A1' },      to: { node: 'v_ntc2', pin: 'LEAD_A' }, color: '#ae3ec9', style: 'curved', note: 'S12 NTC → A1 S (10kΩ 분압)' },
-      { id: 'vp_16', from: { node: 'v_shield', pin: 'A1_G' },    to: { node: 'v_ntc2', pin: 'LEAD_B' }, color: '#212529', style: 'curved', note: 'S12 NTC → A1 G' },
-      // #3 Fan board (v4.6 330Ω PWM protection + 10kΩ TACH + humid fan)
-      { id: 'vp_17', from: { node: 'v_shield', pin: 'D11' },     to: { node: 'v_fanbd', pin: 'D11_PWM' }, color: '#e8590c', style: 'curved', note: 'D11 → 330Ω #1 → F1/F2 PWM' },
+      { id: 'vp_07d', from: { node: 'v_shield', pin: 'A1_V' },    to: { node: 'v_minibb', pin: 'A1_V' }, color: '#e03131', style: 'curved', note: '쉴드 A1 V(5V) → 미니BB 10행 (S12 10kΩ · 결정 113)' },
+      { id: 'vp_07e', from: { node: 'v_shield', pin: 'A1' },      to: { node: 'v_minibb', pin: 'A1_S' }, color: '#ae3ec9', style: 'curved', note: '쉴드 A1 S → 미니BB 14행 (10kΩ+NTC)' },
+      { id: 'vp_07f', from: { node: 'v_shield', pin: 'A1_G' },    to: { node: 'v_minibb', pin: 'A1_G' }, color: '#212529', style: 'curved', note: '쉴드 A1 G → 미니BB 17행' },
+      { id: 'vp_15',  from: { node: 'v_minibb', pin: 'S12_A' },   to: { node: 'v_ntc2', pin: 'LEAD_A' }, color: '#ae3ec9', style: 'curved', note: '미니BB 14행 → S12 NTC (충돌: 내모델 4핀)' },
+      { id: 'vp_16',  from: { node: 'v_minibb', pin: 'S12_B' },   to: { node: 'v_ntc2', pin: 'LEAD_B' }, color: '#212529', style: 'curved', note: '미니BB 17행 → S12 NTC (충돌: 내모델 4핀)' },
+      // #3 Fan board (v5.1 330Ω PWM protection + 11열 jumper + row 44 GND + humid fan)
+      { id: 'vp_17', from: { node: 'v_shield', pin: 'D11' },     to: { node: 'v_fanbd', pin: 'D11_PWM' }, color: '#e8590c', style: 'curved', note: 'D11 → 330Ω #1 → F1/F2 점퍼핀 (결정 110)' },
       { id: 'vp_18', from: { node: 'v_shield', pin: 'D12' },     to: { node: 'v_fanbd', pin: 'D12_PWM' }, color: '#e8590c', style: 'curved', note: 'D12 → 330Ω #2 → F3 PWM' },
       { id: 'vp_19', from: { node: 'v_shield', pin: 'D18_V' },   to: { node: 'v_fanbd', pin: 'PU_5V' },   color: '#e03131', style: 'curved', note: 'D18 V(5V) → TACH 10kΩ×3 풀업' },
       { id: 'vp_20', from: { node: 'v_shield', pin: 'D18' },     to: { node: 'v_fanbd', pin: 'D18_T1' },  color: '#2f9e44', style: 'curved', note: 'F1 TACH (10kΩ 직렬)' },
       { id: 'vp_21', from: { node: 'v_shield', pin: 'D19' },     to: { node: 'v_fanbd', pin: 'D19_T2' },  color: '#2f9e44', style: 'curved', note: 'F2 TACH (10kΩ 직렬)' },
       { id: 'vp_22', from: { node: 'v_shield', pin: 'D2' },      to: { node: 'v_fanbd', pin: 'D2_T3' },   color: '#2f9e44', style: 'curved', note: 'F3 TACH (10kΩ 직렬)' },
-      { id: 'vp_23', from: { node: 'v_shield', pin: 'D13_G' },   to: { node: 'v_fanbd', pin: 'COMMON_GND' }, color: '#212529', style: 'curved', note: 'PCT-214 공통 GND' },
+      { id: 'vp_23', from: { node: 'v_shield', pin: 'D13_G' },   to: { node: 'v_fanbd', pin: 'COMMON_GND' }, color: '#212529', style: 'curved', note: '팬 보드 44행 1번 핀 ↔ 쉴드 D13 G (결정 111)' },
       { id: 'vp_24', from: { node: 'v_fanbd', pin: 'F1_12V' },   to: { node: 'v_fan1', pin: '12V' },  color: '#1971c2', style: 'curved', note: 'F1 +12V' },
       { id: 'vp_25', from: { node: 'v_fanbd', pin: 'F1_GND' },   to: { node: 'v_fan1', pin: 'GND' },  color: '#212529', style: 'curved', note: 'F1 GND' },
       { id: 'vp_26', from: { node: 'v_fanbd', pin: 'F1_TACH' },  to: { node: 'v_fan1', pin: 'TACH' }, color: '#2f9e44', style: 'curved', note: 'F1 TACH' },
@@ -4401,7 +4518,7 @@
       { id: 'vp_38', from: { node: 'v_fanbd', pin: 'HUMID_12V' },to: { node: 'v_mos3', pin: 'VIN+' }, color: '#1971c2', style: 'curved', note: '팬 보드 퓨즈 뒤 → AOD4184 #3 ①' },
       { id: 'vp_39', from: { node: 'v_fanbd', pin: 'IN_GND' },   to: { node: 'v_mos3', pin: 'VIN-' }, color: '#212529', style: 'curved', note: '팬 보드 − → AOD4184 #3 ③' },
       { id: 'vp_40', from: { node: 'v_fanbd', pin: 'HUMID_12V' },to: { node: 'v_hfan', pin: 'VCC_12V' }, color: '#1971c2', style: 'curved', note: 'PCT-213 → 가습실 12V 팬 +' },
-      { id: 'vp_41', from: { node: 'v_mos3', pin: 'VOUT-' },     to: { node: 'v_hfan', pin: 'GND_LOAD' }, color: '#212529', style: 'curved', note: 'AOD4184 #3 ② → 가습실 팬 − (1N4007 병렬)' }
+      { id: 'vp_41', from: { node: 'v_mos3', pin: 'VOUT-' },     to: { node: 'v_hfan', pin: 'GND_LOAD' }, color: '#212529', style: 'curved', note: 'AOD4184 #3 ② → 가습실 팬 − · 1N4007 ①/② 직접 물림 (결정 114)' }
     ];
     return { nodes: nodes, wires: wires };
   }
@@ -4423,11 +4540,13 @@
       { id: 's_lcd3',   kind: 'lcd1602_i2c',           x: 560, y: 540, rot: 0, flipX: false, label: 'LCD1602 #3 (들어가기 RC522 #1 위)', memo: 'D31/D32 SW-I2C · 선 65cm' },
       { id: 's_leak',   kind: 'leak_copper',           x: 280, y: 420, rot: 0, flipX: false, label: 'S13 누수선 (가습실)', memo: 'A3 S/G' },
       { id: 's_f14',    kind: 'door_foil_contact',     x: 740, y: 40,  rot: 0, flipX: false, label: 'S14 바깥문 접점', memo: 'D22 S/G' },
-      { id: 's_f15',    kind: 'door_foil_contact',     x: 590, y: 40,  rot: 0, flipX: false, label: 'S15 안쪽 문 접점', memo: 'D24 S/G' }
+      { id: 's_f15',    kind: 'door_foil_contact',     x: 590, y: 40,  rot: 0, flipX: false, label: 'S15 안쪽 문 접점', memo: 'D24 S/G' },
+      { id: 's_yl1',    kind: 'rgb_led',               x: 30,  y: 605, rot: 0, flipX: false, label: '황색등 #1 (YwRobot LED-RGB)', memo: '결정 112 · 청정 천장 앞쪽 · 메가 핀 미사용 · R+G→GND' },
+      { id: 's_yl2',    kind: 'rgb_led',               x: 180, y: 605, rot: 0, flipX: false, label: '황색등 #2 (YwRobot LED-RGB)', memo: '결정 112 · 청정 천장 앞쪽 · 메가 핀 미사용 · R+G→GND' }
     ];
     var wires = [
-      { id: 'vs_01', from: { node: 's_shield', pin: 'D13_G' }, to: { node: 's_srvbd', pin: 'COMMON_GND' }, color: '#212529', style: 'curved', note: '공통 GND' },
-      { id: 'vs_02', from: { node: 's_shield', pin: 'D13_G' }, to: { node: 's_rail',  pin: 'COMMON_GND' }, color: '#212529', style: 'curved', note: '공통 GND' },
+      { id: 'vs_01', from: { node: 's_shield', pin: 'D13_G' }, to: { node: 's_srvbd', pin: 'COMMON_GND' }, color: '#212529', style: 'curved', note: '공통 GND (팬 보드 44행 2번 핀 경유 · 결정 111)' },
+      { id: 'vs_02', from: { node: 's_shield', pin: 'D13_G' }, to: { node: 's_rail',  pin: 'COMMON_GND' }, color: '#212529', style: 'curved', note: '공통 GND (팬 보드 44행 3번 핀 경유 · 결정 111)' },
       { id: 'vs_03', from: { node: 's_shield', pin: 'D26' },   to: { node: 's_srvbd', pin: 'H1_IN' }, color: '#e8590c', style: 'curved', note: 'D26→H1' },
       { id: 'vs_04', from: { node: 's_shield', pin: 'D27' },   to: { node: 's_srvbd', pin: 'H2_IN' }, color: '#e8590c', style: 'curved', note: 'D27→H2' },
       { id: 'vs_05', from: { node: 's_shield', pin: 'D38' },   to: { node: 's_srvbd', pin: 'H3_IN' }, color: '#e8590c', style: 'curved', note: 'D38→H3' },
@@ -4472,7 +4591,14 @@
       { id: 'vs_43', from: { node: 's_shield', pin: 'D22' },     to: { node: 's_f14', pin: 'SIG' }, color: '#2f9e44', style: 'curved', note: 'S14 바깥문 D22 S' },
       { id: 'vs_44', from: { node: 's_shield', pin: 'D22_G' },   to: { node: 's_f14', pin: 'GND' }, color: '#212529', style: 'curved', note: 'S14 바깥문 D22 G' },
       { id: 'vs_45', from: { node: 's_shield', pin: 'D24' },     to: { node: 's_f15', pin: 'SIG' }, color: '#2f9e44', style: 'curved', note: 'S15 안쪽 문 D24 S' },
-      { id: 'vs_46', from: { node: 's_shield', pin: 'D24_G' },   to: { node: 's_f15', pin: 'GND' }, color: '#212529', style: 'curved', note: 'S15 안쪽 문 D24 G' }
+      { id: 'vs_46', from: { node: 's_shield', pin: 'D24_G' },   to: { node: 's_f15', pin: 'GND' }, color: '#212529', style: 'curved', note: 'S15 안쪽 문 D24 G' },
+      // Cleanroom yellow lights x2 (v5.1 decision 112 — sensor rail 5V only, no Mega pins, B empty)
+      { id: 'vs_47', from: { node: 's_rail', pin: 'OUT_5V_2' },  to: { node: 's_yl1', pin: 'V' }, color: '#e03131', style: 'curved', note: '센서레일 +5V → 황색등 #1 V (결정 112 · 135cm)' },
+      { id: 'vs_48', from: { node: 's_rail', pin: 'OUT_GND_2' }, to: { node: 's_yl1', pin: 'R' }, color: '#212529', style: 'curved', note: '센서레일 −GND → 황색등 #1 R (B 비움)' },
+      { id: 'vs_49', from: { node: 's_rail', pin: 'OUT_GND_2' }, to: { node: 's_yl1', pin: 'G' }, color: '#212529', style: 'curved', note: '센서레일 −GND → 황색등 #1 G (R+G=황색)' },
+      { id: 'vs_50', from: { node: 's_rail', pin: 'OUT_5V_2' },  to: { node: 's_yl2', pin: 'V' }, color: '#e03131', style: 'curved', note: '센서레일 +5V → 황색등 #2 V (결정 112 · 135cm)' },
+      { id: 'vs_51', from: { node: 's_rail', pin: 'OUT_GND_2' }, to: { node: 's_yl2', pin: 'R' }, color: '#212529', style: 'curved', note: '센서레일 −GND → 황색등 #2 R (B 비움)' },
+      { id: 'vs_52', from: { node: 's_rail', pin: 'OUT_GND_2' }, to: { node: 's_yl2', pin: 'G' }, color: '#212529', style: 'curved', note: '센서레일 −GND → 황색등 #2 G (R+G=황색)' }
     ];
     return { nodes: nodes, wires: wires };
   }
@@ -4523,7 +4649,7 @@
   function buildPresetV46Full() {
     var nodes = [
       // Center controllers
-      { id: 'f_shield', kind: 'mega_sensor_shield_v2', x: 520, y: 310, rot: 0, flipX: false, label: 'Mega 쉴드 V2.0 (v5.0)', memo: '39핀 신호 · D33 비상버튼 · 330Ω×2' },
+      { id: 'f_shield', kind: 'mega_sensor_shield_v2', x: 520, y: 310, rot: 0, flipX: false, label: 'Mega 쉴드 V2.0 (v5.1)', memo: '39핀 신호 · D33 비상버튼 · 330Ω×2 · 미니BB NTC' },
       { id: 'f_pi',     kind: 'rpi4',                  x: 1120,y: 260, rot: 0, flipX: false, label: 'Raspberry Pi 4 (제어부)', memo: 'W&T 5V 3A · USB↔메가' },
       // Top row: 12V 10A #1/#2 & Pi sensors
       { id: 'f_fb1',    kind: 'fuse_block_12v',        x: 40,  y: 40,  rot: 0, flipX: false, label: '12V 10A #1 (7.5A+2A)', memo: '제습 키트 · 공통 GND 분리' },
@@ -4540,10 +4666,13 @@
       { id: 'f_dht2',   kind: 'dht11',                 x: 40,  y: 410, rot: 0, flipX: false, label: 'S2 DHT11 (예비)', memo: 'D23' },
       { id: 'f_sdp',    kind: 'sdp810',                x: 160, y: 410, rot: 0, flipX: false, label: 'S9 SDP810 차압', memo: 'I2C 단독 D20/D21' },
       { id: 'f_pm',     kind: 'pm_g7',                 x: 290, y: 410, rot: 0, flipX: false, label: 'S7 PM-G7', memo: 'TX→D17 RX2' },
-      { id: 'f_ntc1',   kind: 'ntc10k',                x: 260, y: 200, rot: 0, flipX: false, label: 'S11 NTC (제습)', memo: 'A0' },
-      { id: 'f_ntc2',   kind: 'ntc10k',                x: 370, y: 200, rot: 0, flipX: false, label: 'S12 NTC (재가열)', memo: 'A1' },
+      { id: 'f_minibb', kind: 'mini_breadboard_170',   x: 300, y: 195, rot: 0, flipX: false, label: '미니 브레드보드 170구 (NTC)', memo: '결정 113 · S11(1·5·8) / S12(10·14·17)' },
+      { id: 'f_ntc1',   kind: 'ntc10k',                x: 40,  y: 165, rot: 0, flipX: false, label: 'S11 NTC (제습 · 충돌주의)', memo: '내모델 4핀 / 동료 2핀(미니BB 5·8행)' },
+      { id: 'f_ntc2',   kind: 'ntc10k',                x: 160, y: 165, rot: 0, flipX: false, label: 'S12 NTC (재가열 · 충돌주의)', memo: '내모델 4핀 / 동료 2핀(미니BB 14·17행)' },
       { id: 'f_lcd2',   kind: 'lcd1602_i2c',           x: 40,  y: 620, rot: 0, flipX: false, label: 'LCD1602 #2 (안쪽 모형 RC522 위)', memo: 'D47/48 · 정면 창 뒤 · 115cm' },
       { id: 'f_lcd3',   kind: 'lcd1602_i2c',           x: 260, y: 620, rot: 0, flipX: false, label: 'LCD1602 #3 (들어가기 RC522 #1 위)', memo: 'D31/32 · 65cm' },
+      { id: 'f_yl1',    kind: 'rgb_led',               x: 40,  y: 745, rot: 0, flipX: false, label: '황색등 #1 (YwRobot LED-RGB)', memo: '결정 112 · 센서레일 5V 전용 · R+G→GND' },
+      { id: 'f_yl2',    kind: 'rgb_led',               x: 185, y: 745, rot: 0, flipX: false, label: '황색등 #2 (YwRobot LED-RGB)', memo: '결정 112 · 센서레일 5V 전용 · R+G→GND' },
       { id: 'f_leak',   kind: 'leak_copper',           x: 490, y: 600, rot: 0, flipX: false, label: 'S13 누수선', memo: 'A3 S/G' },
       { id: 'f_f14',    kind: 'door_foil_contact',     x: 630, y: 600, rot: 0, flipX: false, label: 'S14 바깥문 접점', memo: 'D22' },
       { id: 'f_f15',    kind: 'door_foil_contact',     x: 770, y: 600, rot: 0, flipX: false, label: 'S15 안쪽 문 접점', memo: 'D24' },
@@ -4574,18 +4703,24 @@
       { id: 'vf_10', from: { node: 'f_mos2', pin: 'VOUT-' },     to: { node: 'f_tec2', pin: 'TEC-' }, color: '#212529', style: 'curved', note: '재가열 TEC-' },
       { id: 'vf_11', from: { node: 'f_shield', pin: 'D5' },      to: { node: 'f_mos2', pin: 'PWM' },  color: '#e8590c', style: 'curved', note: 'D5 PWM (최대 30%)' },
       { id: 'vf_12', from: { node: 'f_shield', pin: 'D13_G' },   to: { node: 'f_mos2', pin: 'GND_IN' }, color: '#212529', style: 'curved', note: '절연 GND' },
-      { id: 'vf_13', from: { node: 'f_shield', pin: 'A0' },      to: { node: 'f_ntc1', pin: 'LEAD_A' }, color: '#ae3ec9', style: 'curved', note: 'S11 NTC A0' },
-      { id: 'vf_14', from: { node: 'f_shield', pin: 'A0_G' },    to: { node: 'f_ntc1', pin: 'LEAD_B' }, color: '#212529', style: 'curved', note: 'S11 GND' },
-      { id: 'vf_15', from: { node: 'f_shield', pin: 'A1' },      to: { node: 'f_ntc2', pin: 'LEAD_A' }, color: '#ae3ec9', style: 'curved', note: 'S12 NTC A1' },
-      { id: 'vf_16', from: { node: 'f_shield', pin: 'A1_G' },    to: { node: 'f_ntc2', pin: 'LEAD_B' }, color: '#212529', style: 'curved', note: 'S12 GND' },
+      { id: 'vf_13a', from: { node: 'f_shield', pin: 'A0_V' },   to: { node: 'f_minibb', pin: 'A0_V' }, color: '#e03131', style: 'curved', note: '쉴드 A0 V(5V) → 미니BB 1행 (결정 113)' },
+      { id: 'vf_13b', from: { node: 'f_shield', pin: 'A0' },     to: { node: 'f_minibb', pin: 'A0_S' }, color: '#ae3ec9', style: 'curved', note: '쉴드 A0 S → 미니BB 5행' },
+      { id: 'vf_13c', from: { node: 'f_shield', pin: 'A0_G' },   to: { node: 'f_minibb', pin: 'A0_G' }, color: '#212529', style: 'curved', note: '쉴드 A0 G → 미니BB 8행' },
+      { id: 'vf_13',  from: { node: 'f_minibb', pin: 'S11_A' },  to: { node: 'f_ntc1', pin: 'LEAD_A' }, color: '#ae3ec9', style: 'curved', note: '미니BB 5행 → S11 NTC (충돌: 내모델 4핀)' },
+      { id: 'vf_14',  from: { node: 'f_minibb', pin: 'S11_B' },  to: { node: 'f_ntc1', pin: 'LEAD_B' }, color: '#212529', style: 'curved', note: '미니BB 8행 → S11 NTC (충돌: 내모델 4핀)' },
+      { id: 'vf_13d', from: { node: 'f_shield', pin: 'A1_V' },   to: { node: 'f_minibb', pin: 'A1_V' }, color: '#e03131', style: 'curved', note: '쉴드 A1 V(5V) → 미니BB 10행 (결정 113)' },
+      { id: 'vf_13e', from: { node: 'f_shield', pin: 'A1' },     to: { node: 'f_minibb', pin: 'A1_S' }, color: '#ae3ec9', style: 'curved', note: '쉴드 A1 S → 미니BB 14행' },
+      { id: 'vf_13f', from: { node: 'f_shield', pin: 'A1_G' },   to: { node: 'f_minibb', pin: 'A1_G' }, color: '#212529', style: 'curved', note: '쉴드 A1 G → 미니BB 17행' },
+      { id: 'vf_15',  from: { node: 'f_minibb', pin: 'S12_A' },  to: { node: 'f_ntc2', pin: 'LEAD_A' }, color: '#ae3ec9', style: 'curved', note: '미니BB 14행 → S12 NTC (충돌: 내모델 4핀)' },
+      { id: 'vf_16',  from: { node: 'f_minibb', pin: 'S12_B' },  to: { node: 'f_ntc2', pin: 'LEAD_B' }, color: '#212529', style: 'curved', note: '미니BB 17행 → S12 NTC (충돌: 내모델 4핀)' },
       // Fan board + P12 Pro + Humid fan
-      { id: 'vf_17', from: { node: 'f_shield', pin: 'D11' },     to: { node: 'f_fanbd', pin: 'D11_PWM' }, color: '#e8590c', style: 'curved', note: '330Ω 보호 #1' },
+      { id: 'vf_17', from: { node: 'f_shield', pin: 'D11' },     to: { node: 'f_fanbd', pin: 'D11_PWM' }, color: '#e8590c', style: 'curved', note: '330Ω 보호 #1 · 11열 14/24행 점퍼핀 (결정 110)' },
       { id: 'vf_18', from: { node: 'f_shield', pin: 'D12' },     to: { node: 'f_fanbd', pin: 'D12_PWM' }, color: '#e8590c', style: 'curved', note: '330Ω 보호 #2' },
       { id: 'vf_19', from: { node: 'f_shield', pin: 'D18_V' },   to: { node: 'f_fanbd', pin: 'PU_5V' },   color: '#e03131', style: 'curved', note: '10kΩ 풀업 5V' },
       { id: 'vf_20', from: { node: 'f_shield', pin: 'D18' },     to: { node: 'f_fanbd', pin: 'D18_T1' },  color: '#2f9e44', style: 'curved', note: 'F1 TACH' },
       { id: 'vf_21', from: { node: 'f_shield', pin: 'D19' },     to: { node: 'f_fanbd', pin: 'D19_T2' },  color: '#2f9e44', style: 'curved', note: 'F2 TACH' },
       { id: 'vf_22', from: { node: 'f_shield', pin: 'D2' },      to: { node: 'f_fanbd', pin: 'D2_T3' },   color: '#2f9e44', style: 'curved', note: 'F3 TACH' },
-      { id: 'vf_23', from: { node: 'f_shield', pin: 'D13_G' },   to: { node: 'f_fanbd', pin: 'COMMON_GND' }, color: '#212529', style: 'curved', note: '공통 GND' },
+      { id: 'vf_23', from: { node: 'f_shield', pin: 'D13_G' },   to: { node: 'f_fanbd', pin: 'COMMON_GND' }, color: '#212529', style: 'curved', note: '팬 보드 44행 1번 핀 ↔ 쉴드 D13 G (결정 111)' },
       { id: 'vf_24', from: { node: 'f_fanbd', pin: 'F1_12V' },   to: { node: 'f_fan1', pin: '12V' }, color: '#1971c2', style: 'curved', note: 'F1 +12V' },
       { id: 'vf_25', from: { node: 'f_fanbd', pin: 'F1_GND' },   to: { node: 'f_fan1', pin: 'GND' }, color: '#212529', style: 'curved', note: 'F1 GND' },
       { id: 'vf_26', from: { node: 'f_fanbd', pin: 'F1_TACH' },  to: { node: 'f_fan1', pin: 'TACH' }, color: '#2f9e44', style: 'curved', note: 'F1 TACH' },
@@ -4603,9 +4738,9 @@
       { id: 'vf_38', from: { node: 'f_fanbd', pin: 'HUMID_12V' },to: { node: 'f_mos3', pin: 'VIN+' }, color: '#1971c2', style: 'curved', note: 'AOD4184 #3 ①' },
       { id: 'vf_39', from: { node: 'f_fanbd', pin: 'IN_GND' },   to: { node: 'f_mos3', pin: 'VIN-' }, color: '#212529', style: 'curved', note: 'AOD4184 #3 ③' },
       { id: 'vf_40', from: { node: 'f_fanbd', pin: 'HUMID_12V' },to: { node: 'f_hfan', pin: 'VCC_12V' }, color: '#1971c2', style: 'curved', note: '가습 12V+' },
-      { id: 'vf_41', from: { node: 'f_mos3', pin: 'VOUT-' },     to: { node: 'f_hfan', pin: 'GND_LOAD' }, color: '#212529', style: 'curved', note: '가습 12V− (1N4007)' },
+      { id: 'vf_41', from: { node: 'f_mos3', pin: 'VOUT-' },     to: { node: 'f_hfan', pin: 'GND_LOAD' }, color: '#212529', style: 'curved', note: '가습 12V− · 1N4007 AOD4184 #3 ①/② 직접 물림 (결정 114)' },
       // Servo board & SF006C doors
-      { id: 'vf_42', from: { node: 'f_shield', pin: 'D13_G' },   to: { node: 'f_srvbd', pin: 'COMMON_GND' }, color: '#212529', style: 'curved', note: '공통 GND' },
+      { id: 'vf_42', from: { node: 'f_fanbd', pin: 'COMMON_GND' }, to: { node: 'f_srvbd', pin: 'COMMON_GND' }, color: '#212529', style: 'curved', note: '팬 보드 44행 2번 핀 ↔ 서보 보드 57행 GND (결정 111)' },
       { id: 'vf_43', from: { node: 'f_shield', pin: 'D28' },     to: { node: 'f_srvbd', pin: 'H5_IN' }, color: '#e8590c', style: 'curved', note: 'D28→H5' },
       { id: 'vf_44', from: { node: 'f_shield', pin: 'D29' },     to: { node: 'f_srvbd', pin: 'H6_IN' }, color: '#e8590c', style: 'curved', note: 'D29→H6' },
       { id: 'vf_45', from: { node: 'f_srvbd', pin: 'H5_OUT' },   to: { node: 'f_sf_in', pin: 'SIG' }, color: '#e8590c', style: 'curved', note: '안쪽 문 SF006C' },
@@ -4615,7 +4750,7 @@
       { id: 'vf_49', from: { node: 'f_srvbd', pin: 'SRV_GND' },  to: { node: 'f_sf_in', pin: 'GND' }, color: '#212529', style: 'curved', note: 'GND' },
       { id: 'vf_50', from: { node: 'f_srvbd', pin: 'SRV_GND' },  to: { node: 'f_sf_out', pin: 'GND' }, color: '#212529', style: 'curved', note: 'GND' },
       // Sensor rail + sensors + LCD1602 + contacts
-      { id: 'vf_51', from: { node: 'f_shield', pin: 'D13_G' },   to: { node: 'f_rail', pin: 'COMMON_GND' }, color: '#212529', style: 'curved', note: '공통 GND' },
+      { id: 'vf_51', from: { node: 'f_fanbd', pin: 'COMMON_GND' }, to: { node: 'f_rail', pin: 'COMMON_GND' }, color: '#212529', style: 'curved', note: '팬 보드 44행 3번 핀 ↔ 센서 레일 − (결정 111)' },
       { id: 'vf_52', from: { node: 'f_rail', pin: 'OUT_5V_1' },  to: { node: 'f_dht2', pin: 'VCC' }, color: '#e03131', style: 'curved', note: '5V' },
       { id: 'vf_53', from: { node: 'f_rail', pin: 'OUT_GND_1' }, to: { node: 'f_dht2', pin: 'GND' }, color: '#212529', style: 'curved', note: 'GND' },
       { id: 'vf_54', from: { node: 'f_shield', pin: 'D23' },     to: { node: 'f_dht2', pin: 'DATA' }, color: '#2f9e44', style: 'curved', note: 'S2 DHT11' },
@@ -4667,7 +4802,14 @@
       // Emergency stop demo button (v5.0 decision 106 -> Shield D33 V/G/S)
       { id: 'vf_98', from: { node: 'f_shield', pin: 'D33_V' },    to: { node: 'f_estop', pin: 'V' }, color: '#e03131', style: 'curved', note: 'D33 V(5V) → 비상 버튼 V' },
       { id: 'vf_99', from: { node: 'f_shield', pin: 'D33_G' },    to: { node: 'f_estop', pin: 'G' }, color: '#212529', style: 'curved', note: 'D33 G → 비상 버튼 G' },
-      { id: 'vf_100',from: { node: 'f_shield', pin: 'D33' },      to: { node: 'f_estop', pin: 'S' }, color: '#2f9e44', style: 'curved', note: 'D33 S → 비상 버튼 S (LOW=누름)' }
+      { id: 'vf_100',from: { node: 'f_shield', pin: 'D33' },      to: { node: 'f_estop', pin: 'S' }, color: '#2f9e44', style: 'curved', note: 'D33 S → 비상 버튼 S (LOW=누름)' },
+      // Cleanroom yellow lights x2 (v5.1 decision 112 — sensor rail 5V only, no Mega pins, B empty)
+      { id: 'vf_101',from: { node: 'f_rail', pin: 'OUT_5V_2' },   to: { node: 'f_yl1', pin: 'V' }, color: '#e03131', style: 'curved', note: '센서레일 +5V → 황색등 #1 V (결정 112 · 135cm)' },
+      { id: 'vf_102',from: { node: 'f_rail', pin: 'OUT_GND_2' },  to: { node: 'f_yl1', pin: 'R' }, color: '#212529', style: 'curved', note: '센서레일 −GND → 황색등 #1 R (B 비움)' },
+      { id: 'vf_103',from: { node: 'f_rail', pin: 'OUT_GND_2' },  to: { node: 'f_yl1', pin: 'G' }, color: '#212529', style: 'curved', note: '센서레일 −GND → 황색등 #1 G (R+G=황색)' },
+      { id: 'vf_104',from: { node: 'f_rail', pin: 'OUT_5V_2' },   to: { node: 'f_yl2', pin: 'V' }, color: '#e03131', style: 'curved', note: '센서레일 +5V → 황색등 #2 V (결정 112 · 135cm)' },
+      { id: 'vf_105',from: { node: 'f_rail', pin: 'OUT_GND_2' },  to: { node: 'f_yl2', pin: 'R' }, color: '#212529', style: 'curved', note: '센서레일 −GND → 황색등 #2 R (B 비움)' },
+      { id: 'vf_106',from: { node: 'f_rail', pin: 'OUT_GND_2' },  to: { node: 'f_yl2', pin: 'G' }, color: '#212529', style: 'curved', note: '센서레일 −GND → 황색등 #2 G (R+G=황색)' }
     ];
     return { nodes: nodes, wires: wires };
   }
@@ -4678,17 +4820,20 @@
     { id: 'v46p3', wireId: 'vp_17', title: '3단계 · 팬 보드 D11 PWM 330Ω 보호 (결정 93)', desc: '쉴드 D11 S → 330Ω 저항 → F1/F2 4번 핀. 12V 오접촉 시 메가 핀 전류를 ≤34mA로 제한합니다.' },
     { id: 'v46p4', wireId: 'vp_18', title: '4단계 · 팬 보드 D12 PWM 330Ω 보호 (결정 93)', desc: '쉴드 D12 S → 330Ω 저항 → F3(에어샤워) 4번 핀.' },
     { id: 'v46p5', wireId: 'vp_19', title: '5단계 · TACH 풀업 10kΩ×3 (5V 전용!)', desc: '반드시 쉴드 D18 V(5V)에 연결하세요. +12V 연결 시 메가 핀 즉시 손상!' },
-    { id: 'v46p6', wireId: 'vp_40', title: '6단계 · 가습실 12V 팬 + 1N4007', desc: 'AOD4184 #3 D6 스위칭 · 1N4007 은색 띠를 빨강(+12V) 쪽에 병렬 연결하세요.' }
+    { id: 'v46p6', wireId: 'vp_40', title: '6단계 · 가습실 12V 팬 + 1N4007 (결정 114)', desc: 'AOD4184 #3 D6 스위칭 · 1N4007은 AOD4184 #3 파란 단자에 직접 물립니다(은색 띠→① 전원 +, 반대→② 부하 −).' },
+    { id: 'v46p7', wireId: 'vp_07a', title: '7단계 · NTC 10kΩ 미니 브레드보드 170구 (결정 113)', desc: '쉴드 A0(1·5·8행)/A1(10·14·17행) V/S/G → 미니 브레드보드(10kΩ×2). 12V 선 연결 절대 금지!' }
   ];
 
   var V46_GUIDE_FULL = [
     { id: 'v46f1', wireId: 'vf_01', title: '1단계 · 12V 10A #1 키트 팬 2A 퓨즈 (결정 94)', desc: '공통 GND와 분리하고(PC817 절연), AOD4184 #1 ①도 2A 퓨즈 뒤에서 공급하세요.' },
-    { id: 'v46f2', wireId: 'vf_17', title: '2단계 · 팬 보드 330Ω PWM 보호 (결정 93)', desc: 'D11 → 330Ω #1 → F1/F2, D12 → 330Ω #2 → F3 순서로 납땜 배선을 확인하세요.' },
+    { id: 'v46f2', wireId: 'vf_17', title: '2단계 · 팬 보드 330Ω 보호 · 11열 점퍼 · 44행 GND (v5.1)', desc: 'D11 → 330Ω #1 → 11열 14·24행 점퍼핀(결정 110), 44행 1~4열 수 핀에 공통 GND 연결(결정 111).' },
     { id: 'v46f3', wireId: 'vf_45', title: '3단계 · 문 서보 SF006C (D28/D29)', desc: 'COK-2310 5V 3.1A 서보 보드 H5(안쪽 문 D28), H6(바깥문 D29)에 SF006C를 연결하세요.' },
     { id: 'v46f4', wireId: 'vf_64', title: '4단계 · LCD1602 #2/#3 SW-I2C 안내 (v5.0)', desc: '#2 안쪽 모형 RC522 위·정면 창 뒤(D47/48 · 115cm), #3 들어가기 RC522 #1 위(D31/32 · 65cm) · 이상 시 ERROR / CALL STAFF.' },
     { id: 'v46f5', wireId: 'vf_76', title: '5단계 · S1 AHT20+BMP280 (Pi 3.3V 전용)', desc: '파이 물리 1번(3.3V)/9번(GND)/3번(SDA)/5번(SCL) 연결 · 5V 절대 금지! (절대기압 hPa 지원, 차압은 S9)' },
     { id: 'v46f6', wireId: 'vf_80', title: '6단계 · RC522 #1/#2 SPI 데이지체인', desc: '3.3V 전용, #2는 CE1(GPIO7)만 파이 직결하고 나머지 핀은 #1에서 이어 연결(40cm, 총 ~100cm).' },
-    { id: 'v46f7', wireId: 'vf_100', title: '7단계 · 비상 정지 시연 버튼 (D33 · 결정 106)', desc: 'YFROBOT A2 빨간 버튼을 쉴드 D33의 V/G/S에 직결(40cm, LOW=누름). 시연용으로 정식 전원 차단은 멀티탭 스위치.' }
+    { id: 'v46f7', wireId: 'vf_100', title: '7단계 · 비상 정지 시연 버튼 (D33 · 결정 106)', desc: 'YFROBOT A2 빨간 버튼을 쉴드 D33의 V/G/S에 직결(40cm, LOW=누름). 시연용으로 정식 전원 차단은 멀티탭 스위치.' },
+    { id: 'v46f8', wireId: 'vf_13a', title: '8단계 · NTC 미니 브레드보드 170구 (결정 113)', desc: 'S11(A0: 1·5·8행) / S12(A1: 10·14·17행) 10kΩ×2 분압. 쉴드 5V 전용(12V 선 금지).' },
+    { id: 'v46f9', wireId: 'vf_101', title: '9단계 · 청정 구역 황색등 ×2 (결정 112)', desc: 'YwRobot LED-RGB 2개를 센서 레일 +5V(V)와 −GND(R·G, B 비움)에만 연결(메가 핀 미사용, +0.05A).' }
   ];
 
   var V46_GUIDE_SERVO_SENSOR = [
@@ -4697,7 +4842,8 @@
     { id: 'v46s3', wireId: 'vs_28', title: '3단계 · S9 SDP810 차압 I2C 단독 버스', desc: 'Mega D20(SDA)/D21(SCL)은 SDP810 전용으로 사용합니다 (LCD와 분리).' },
     { id: 'v46s4', wireId: 'vs_32', title: '4단계 · S7 PM-G7 TX → D17(RX2)', desc: 'PM-G7 RX 핀에는 절대 5V를 넣지 마세요.' },
     { id: 'v46s5', wireId: 'vs_35', title: '5단계 · LCD1602 #2/#3 SW-I2C (v5.0)', desc: '#2 안쪽 모형 RC522 위·정면 창 뒤(D47/48 · 115cm), #3 들어가기 RC522 #1 위(D31/32 · 65cm) · 이상 시 ERROR / CALL STAFF.' },
-    { id: 'v46s6', wireId: 'vs_41', title: '6단계 · S13 누수선 · S14/S15 문 접점', desc: 'S13(A3 S/G), S14(D22 S/G), S15(D24 S/G) 모두 INPUT_PULLUP 사용.' }
+    { id: 'v46s6', wireId: 'vs_41', title: '6단계 · S13 누수선 · S14/S15 문 접점', desc: 'S13(A3 S/G), S14(D22 S/G), S15(D24 S/G) 모두 INPUT_PULLUP 사용.' },
+    { id: 'v46s7', wireId: 'vs_47', title: '7단계 · 청정 구역 황색등 ×2 (결정 112)', desc: 'YwRobot LED-RGB 2개를 센서 레일 +5V(V)와 −GND(R·G, B 비움)에 연결(135cm, 레일 합 ~0.7A).' }
   ];
 
   var V46_GUIDE_PI_MEGA = [
@@ -4794,10 +4940,10 @@
     { id: 'uno_p12pro_test',            label: '빈 작업판 · Uno+Shield V5.0 ↔ P12 Pro 팬 구동',  build: buildPresetUnoP12Pro,      guideSteps: GUIDE_UNO_P12PRO },
     { id: 'uno_fan_board_12v',          label: '12V 팬보드(만능기판 #2) ↔ Uno+Shield V5.0',      build: buildPresetUnoFanBoard12V, guideSteps: GUIDE_UNO_FAN_BOARD_12V },
     { id: 'empty_circuit',              label: '빈 회로판 (모두 비우고 직접 배선)',               build: function () { return { nodes: [], wires: [] }; }, guideSteps: [] },
-    { id: 'colleague_v46_full',         label: '동료 v5.0 전체 통합 배선도',                      build: buildPresetV46Full,        guideSteps: V46_GUIDE_FULL },
-    { id: 'colleague_v46_power12v',     label: 'v5.0 ①②③ 12V 키트·팬보드 (330Ω·2A퓨즈)',          build: buildPresetPower12V,       guideSteps: V46_GUIDE_POWER },
-    { id: 'colleague_v46_servo_sensor', label: 'v5.0 ④⑤ 서보보드·센서레일·LCD1602',               build: buildPresetServoSensor,    guideSteps: V46_GUIDE_SERVO_SENSOR },
-    { id: 'colleague_v46_pi_mega',      label: 'v5.0 ⑥ 파이4·메가·AHT20·RC522·RGB·비상버튼',      build: buildPresetPiMega,         guideSteps: V46_GUIDE_PI_MEGA }
+    { id: 'colleague_v46_full',         label: '동료 v5.1 전체 통합 배선도',                      build: buildPresetV46Full,        guideSteps: V46_GUIDE_FULL },
+    { id: 'colleague_v46_power12v',     label: 'v5.1 ①②③ 12V 키트·팬보드·NTC미니BB',              build: buildPresetPower12V,       guideSteps: V46_GUIDE_POWER },
+    { id: 'colleague_v46_servo_sensor', label: 'v5.1 ④⑤ 서보보드·센서레일·LCD·황색등',           build: buildPresetServoSensor,    guideSteps: V46_GUIDE_SERVO_SENSOR },
+    { id: 'colleague_v46_pi_mega',      label: 'v5.1 ⑥ 파이4·메가·AHT20·RC522·RGB·비상버튼',      build: buildPresetPiMega,         guideSteps: V46_GUIDE_PI_MEGA }
   ];
 
   CP.getCircuitPreset = function (id) {

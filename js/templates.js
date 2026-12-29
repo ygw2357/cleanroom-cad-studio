@@ -583,20 +583,23 @@
     if (Array.isArray(jsonData.hidden)) {
       jsonData.hidden.forEach(function (hp) { hiddenSet[hp] = true; });
     }
-    // Skip blade cylinders that are merged into interactive single-piece fan models (supports v3.6, v4.2~v4.7 & v5.0 IDs)
+    // Skip blade cylinders that are merged into interactive single-piece fan models (supports v3.6, v4.2~v4.7, v5.0 & v5.1 IDs)
     var verNum = Number(jsonData.v) || 0;
-    var isV50 = verNum >= 50;
-    var isV42 = verNum >= 40 && !isV50;
-    var skipIds = isV50
-      ? { o169: true, o198: true, o200: true, o358: true }
-      : (isV42
-        ? { o154: true, o176: true, o178: true, o323: true }
-        : { o116: true, o129: true, o131: true, o168: true });
-    var fanPlateId = isV50 ? 'o196' : (isV42 ? 'o174' : 'o127');
-    var ffu1Id = isV50 ? 'o197' : (isV42 ? 'o175' : 'o128');
-    var ffu2Id = isV50 ? 'o199' : (isV42 ? 'o177' : 'o130');
-    var airFanId = isV50 ? 'o357' : (isV42 ? 'o322' : 'o167');
-    var humidFanId = isV50 ? 'o168' : (isV42 ? 'o153' : 'o115');
+    var isV51 = verNum >= 51;
+    var isV50 = verNum >= 50 && !isV51;
+    var isV42 = verNum >= 40 && verNum < 50;
+    var skipIds = isV51
+      ? { o169: true, o198: true, o200: true, o362: true }
+      : (isV50
+        ? { o169: true, o198: true, o200: true, o358: true }
+        : (isV42
+          ? { o154: true, o176: true, o178: true, o323: true }
+          : { o116: true, o129: true, o131: true, o168: true }));
+    var fanPlateId = (isV51 || isV50) ? 'o196' : (isV42 ? 'o174' : 'o127');
+    var ffu1Id = (isV51 || isV50) ? 'o197' : (isV42 ? 'o175' : 'o128');
+    var ffu2Id = (isV51 || isV50) ? 'o199' : (isV42 ? 'o177' : 'o130');
+    var airFanId = isV51 ? 'o361' : (isV50 ? 'o357' : (isV42 ? 'o322' : 'o167'));
+    var humidFanId = (isV51 || isV50) ? 'o168' : (isV42 ? 'o153' : 'o115');
 
     var out = [];
     jsonData.objects.forEach(function (o, idx) {
@@ -774,26 +777,35 @@
     return buildV47Colleague();
   }
 
+  function buildV51Colleague() {
+    if (CRStudio.SEED_V51 && Array.isArray(CRStudio.SEED_V51.objects)) {
+      return convertV35ToItems(CRStudio.SEED_V51);
+    }
+    return buildV50Colleague();
+  }
+
   CRStudio.Templates = {
     list: [
-      { id: 'colleague_sync',  label: '동료분 동기화 모델' },
+      { id: 'colleague_sync',  label: '동료분 동기화 모델', desc: '동료 v5.1 (황색등×2 · 미니 브레드보드 170구 · 44행 공통GND · PCT-212)' },
       { id: 'my_full_model',   label: '내 모델 (전체)' },
       { id: 'clean_zone',      label: '청정 구역' },
       { id: 'uno_fan_board',   label: '12V 팬보드 · 우노 연결' },
       { id: 'empty_workbench', label: '빈 작업판' }
     ],
     getColleagueVersion: function () {
-      return (CRStudio.SEED_V50 && CRStudio.SEED_V50.rev && CRStudio.SEED_V50.rev.ver) || 'v5.0';
+      return (CRStudio.SEED_V51 && CRStudio.SEED_V51.rev && CRStudio.SEED_V51.rev.ver) ||
+             (CRStudio.SEED_V50 && CRStudio.SEED_V50.rev && CRStudio.SEED_V50.rev.ver) || 'v5.1';
     },
     get: function (id) {
-      if (id === 'colleague_sync' || id === 'v50_colleague') return buildV50Colleague();
+      if (id === 'colleague_sync' || id === 'v51_colleague') return buildV51Colleague();
+      if (id === 'v50_colleague') return buildV50Colleague();
       if (id === 'my_full_model' || id === 'modular_cleanroom') return buildModularCleanroom();
       if (id === 'clean_zone' || id === 'compact_chamber') return buildCompactChamber();
       if (id === 'uno_fan_board' || id === 'empty_workbench') return buildEmptyWorkbench();
       if (id === 'v47_colleague') return buildV47Colleague();
       if (id === 'v46_colleague') return buildV46Colleague();
       if (id === 'v42_exact') return buildV42Exact();
-      return buildV50Colleague();
+      return buildV51Colleague();
     },
     importLegacyV35: function (jsonData) {
       return convertV35ToItems(jsonData);

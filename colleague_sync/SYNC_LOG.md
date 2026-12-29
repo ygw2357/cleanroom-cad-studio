@@ -5,11 +5,46 @@
 ---
 
 ## 최신 동기화 상태
-- **Last Synced Commit:** `fc3d83004f213b30a67be78d44bb155c6d89240b` (`fc3d830`)
-- **Colleague Design Version:** `v5.0` (2026-12-28)
-- **Last Synced Date:** `2026-12-28`
+- **Last Synced Commit:** `5f61a67665506eb029b2290b8e8851e4ac0ec74e` (`5f61a67`)
+- **Colleague Design Version:** `v5.1` (2026-12-29)
+- **Last Synced Date:** `2026-12-29`
 - **Colleague Repo (Read-Only):** `https://github.com/Newvvi/2026_27_CLEANROOM-ENV-CONTROL`
-- **Commit Summary:** `Merge pull request #34 from Newvvi/part/integration — feat(integration): 비상 정지 버튼 3개, S1 절대기압, 카메라 영상 칸 (설계 v5.0, 펌웨어 0.3.5)`
+- **Commit Summary:** `PR #35, #36 (9 commits) — 설계 v5.1: 전선 16AWG 실물 통일(결정 109), 팬 보드 PWM 점퍼핀(결정 110), 44행 공통 GND 4핀(결정 111), 청정 구역 황색등 ×2(결정 112), NTC 10kΩ 미니 브레드보드 170구(결정 113), 가습실 팬 1N4007 위치/재단(결정 114), 팬 보드 입력 PCT-212(결정 115)`
+
+---
+
+## [2026-12-29] 증분 동기화 (`fc3d830` → `5f61a67` / 설계 v5.1)
+
+### 1. 복사/갱신된 파일 목록 (`colleague_sync/`, 총 33개, `.git` 없음 · 동료 HTML CAD/도면 생성코드/파트 문서/시험 방법 제외)
+- **루트 (2):** `CHANGELOG.md`, `부품_목록.md`
+- **설계 문서 (2):** `docs/결정_기록.md`, `docs/3d/design_latest.json`
+- **구조 (6):** `구조/센서_자리와_보정.md`, 도면 PNG 5장(`리턴플랩_도면.png`, `상자_전체_도면.png`, `센서_자리_도면.png`, `에어샤워실_도면.png`, `전시카메라_배치도.png`)
+- **전기 문서 (9):** `전기/README.md`, `전기/12V10A_재가열키트.md`, `전기/12V10A_제습키트.md`, `전기/12V5A_팬보드.md`, `전기/5V2A_센서레일.md`, `전기/선_길이.md`, `전기/전기_작업순서.md`, `전기/전원과_배선.md`, `전기/전체_핀맵.md`
+- **전기 그림 (11):** `전기/그림/12V10A_재가열키트_배선도.png`, `전기/그림/12V10A_제습키트_배선도.png`, `전기/그림/12V5A_팬보드_납땜배치도.png`, `전기/그림/12V5A_팬보드_배선도.png`, `전기/그림/5V2A_센서레일_배선도.png`, `전기/그림/5V3A_라즈베리파이_메가_배선도.png`, `전기/그림/5V3A_서보보드_납땜배치도.png`, `전기/그림/5V3A_서보보드_배선도.png`, `전기/그림/라즈베리파이_핀맵.png`, `전기/그림/메가쉴드_핀맵.png`, `전기/그림/전기_전체_배선도.png`
+- **인쇄용 PDF (3):** `전기/납땜배치도_모음_인쇄용.pdf`, `전기/배선도_모음_인쇄용.pdf`, `전기/핀맵_모음_인쇄용.pdf`
+
+### 2. 내 CAD(`cleanroom_cad_studio`) 반영 항목
+- **3D 신규 부품 추가 (`js/catalog.js`, `js/geometry.js`):**
+  - `mini_breadboard_170` — `미니 브레드보드 170구 (NTC 10kΩ×2)` (`3.5×0.9×4.6cm`, 17행×(5+5)구 캔버스 그리드, 1~5행/10~14행 10kΩ 저항 ×2, `S11(A0)`/`S12(A1)` 구역 표시, 12V 금지)
+  - 동료 동기화 부품 메모 갱신: `fan_board_12v` (결정 110·111·115), `servo_board_5v` (결정 111), `sensor_rail_5v` (결정 111·112, ~0.7A), `fuse_block_12v` (결정 109 16AWG 파랑/검정), `fan_80_12v` (결정 114 JDC 80×80×20mm · 1N4007 AOD4184 #3 ①/② 직접 물림)
+- **3D `colleague_sync` 보드 갱신 (`js/seed_v51.js`, `js/templates.js`, `index.html`):**
+  - 5개 보드 드롭다운(`colleague_sync`, `my_full_model`, `clean_zone`, `uno_fan_board`, `empty_workbench`) 및 기존 `v42`/`v46`/`v47`/`v50` 시드 보존
+  - `convertV35ToItems`에 `isV51` 분기 추가 (`o288~o291` 황색등×2·디퓨저×2 삽입으로 에어샤워 팬 ID 이동: `o357/o358` → **`o361/o362`**, `o168/o169/o196/o197/o198/o199/o200` 유지)
+  - `getColleagueVersion()` → `v5.1` (467개 원본 파츠 → 463개 렌더링 항목: 황색등×2 `o288`/`o290`, 흰 종이 디퓨저×2 `o289`/`o291`, 미니 브레드보드 `o398`)
+- **2D 회로 (`js/circuit_parts.js` — 기존 정교화 부품·개인 프리셋·ID 미수정):**
+  - 신규 전기 부품 `mini_breadboard_170` SVG(`minibb-` 고유 ID)·10핀(`A0_V/S/G`, `A1_V/S/G`, `S11_A/B`, `S12_A/B`)·`infoRegions`·툴팁 추가
+  - 동료 부품 설명 갱신: `fan_board_12v`, `servo_board_5v`, `sensor_rail_5v`, `fuse_block_12v`, `fan_80_12v` (결정 109~115 반영)
+  - 동료 프리셋 4종 라벨 `v5.1` 갱신 (ID 보존: `colleague_v46_full`, `colleague_v46_power12v`, `colleague_v46_servo_sensor`, `colleague_v46_pi_mega`):
+    - `colleague_v46_power12v`: `mini_breadboard_170` 추가 및 A0/A1 V/S/G 분압 배선, 결정 110/111/114 주석 및 가이드 단계 추가
+    - `colleague_v46_servo_sensor`: 청정 구역 황색등 ×2 (`rgb_led`, 결정 112: 센서 레일 +5V→V, −GND→R·G, B 비움, 메가 핀 미사용) 추가 및 가이드 단계 추가
+    - `colleague_v46_full`: `mini_breadboard_170` + 황색등 ×2 추가, 공통 GND를 팬 보드 44행 핀 기준(1:쉴드 D13 G, 2:서보 57행, 3:센서레일 −)으로 배선 정비, 가이드 단계 추가
+
+### 3. 충돌 / 보류 항목 (내 정교화 모델·개인 프리셋 보호 유지)
+- **신규 v5.1 차이점 (개인 테스트 프리셋 보호):** `fan_board_12v_perf` 및 `uno_fan_board_12v` 프리셋(`ad28dd1`)은 우노 단독 테스트용 기존 v5.0 레이아웃(12열 뒷면 PWM 점퍼, 2~4열 44행 납땜 검정선, 상단 직접 납땜)을 그대로 보존. 동료 v5.1 변경(결정 110 앞면 11열 14·24행 수 핀 점퍼, 결정 111 44행 1~4열 수 핀 4개, 결정 115 상단 PCT-212 입력)과 실물 배선 확인 후 필요 시 별도 갱신 권장.
+- **기존 정교화 부품 보호 유지 (변경 없음):**
+  - `ntc10k` (S11/S12): 내 정교화 모델(`58661a3`)은 4핀 모듈(`VCC/GND/DO/AO`), 동료는 2핀 맨 소자(`MF5A-3 10K` + 미니 브레드보드 `10kΩ×2`) → 프리셋 `LEAD_A`/`LEAD_B` 참조 8건 보류 유지.
+  - `rgb_led`: 상태 LED #1은 내 정교화 모델(공통 양극 `V=5V`, 내장 `220Ω`) vs 동료(공통 음극 `G=GND`, 외부 `330Ω×3`) 충돌 유지. 단, v5.1 **신규 황색등 ×2**는 동료 사양(`YwRobot LED-RGB`, `V=+5V`, `R/G→GND`, 내장 `220Ω`)이 내 정교화 `rgb_led`와 일치하여 그대로 활용.
+  - `fan_80`(5V 블로워) vs `fan_80_12v`(JDC 12V 80×80×20mm 2선 팬), `sdp810` 핀 순서(`SDA/GND/VDD/SCL` vs `VDD/GND/SCL/SDA`), `hepa_filter`, `mega_sensor_shield_v2` 218핀 허브 등 보호 유지.
 
 ---
 

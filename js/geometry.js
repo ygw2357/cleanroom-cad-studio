@@ -7740,6 +7740,145 @@
     group.add(cCer);
   }
 
+  var _miniBB170Tex = null;
+  function getMiniBB170Tex() {
+    if (_miniBB170Tex) return _miniBB170Tex;
+    var W = 350, H = 460;
+    var cv = document.createElement('canvas');
+    cv.width = W; cv.height = H;
+    var ctx = cv.getContext('2d');
+    ctx.fillStyle = '#f5f0e6';
+    ctx.fillRect(0, 0, W, H);
+    // Subtle outer border
+    ctx.strokeStyle = '#c8bfae';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(4, 4, W - 8, H - 8);
+    // Zone highlight tints: S11 (rows 1..8), S12 (rows 10..17)
+    var topPad = 24, rowPitch = 25.0;
+    ctx.fillStyle = 'rgba(174, 62, 201, 0.08)';
+    ctx.fillRect(18, topPad - 10, W - 36, rowPitch * 8 - 4);
+    ctx.fillStyle = 'rgba(25, 113, 194, 0.08)';
+    ctx.fillRect(18, topPad + rowPitch * 9 - 10, W - 36, rowPitch * 8 - 4);
+    // Center DIP trench
+    ctx.fillStyle = '#e0d9ca';
+    ctx.fillRect(W / 2 - 11, 14, 22, H - 28);
+    ctx.strokeStyle = '#b9b09f';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(W / 2 - 11, 14, 22, H - 28);
+    // 17 rows x (5 + 5) holes
+    var leftCols = [44, 68, 92, 116, 140];
+    var rightCols = [210, 234, 258, 282, 306];
+    var keyRows = { 1: '#e03131', 5: '#ae3ec9', 8: '#212529', 10: '#e03131', 14: '#1971c2', 17: '#212529' };
+    for (var r = 1; r <= 17; r++) {
+      var cy = topPad + (r - 1) * rowPitch;
+      if (keyRows[r]) {
+        ctx.fillStyle = keyRows[r];
+        ctx.font = 'bold 12px sans-serif';
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(String(r), 30, cy);
+      }
+      leftCols.concat(rightCols).forEach(function (cx) {
+        ctx.fillStyle = '#252930';
+        ctx.fillRect(cx - 5, cy - 5, 10, 10);
+        ctx.fillStyle = '#868e96';
+        ctx.fillRect(cx - 2, cy - 2, 4, 4);
+      });
+    }
+    // Neat zone labels in center trench
+    ctx.save();
+    ctx.translate(W / 2, topPad + rowPitch * 3.5);
+    ctx.rotate(-Math.PI / 2);
+    ctx.fillStyle = '#7048e8';
+    ctx.font = 'bold 12px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('S11 (A0)', 0, 0);
+    ctx.restore();
+    ctx.save();
+    ctx.translate(W / 2, topPad + rowPitch * 12.5);
+    ctx.rotate(-Math.PI / 2);
+    ctx.fillStyle = '#1864ab';
+    ctx.font = 'bold 12px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('S12 (A1)', 0, 0);
+    ctx.restore();
+    _miniBB170Tex = makeSharedCanvasTex(cv);
+    return _miniBB170Tex;
+  }
+
+  function buildMiniBreadboard170(item, group, clippingPlanes) {
+    // Mini Breadboard 170-tie-point (17 rows, 35 × 46 × 9 mm) with 2x 10kΩ axial resistors (v5.1 decision 113)
+    var w = Math.max(1.5, Number(item.sx) || 3.5);
+    var h = Math.max(0.4, Number(item.sy) || 0.9);
+    var d = Math.max(2.0, Number(item.sz) || 4.6);
+    var W = 3.5, H = 0.9, D = 4.6;
+    var root = new THREE.Group();
+    root.scale.set(w / W, h / H, d / D);
+    group.add(root);
+
+    var bodyH = 0.85;
+    var body = boxMesh(W, bodyH, D, '#f5f0e6', { roughness: 0.62, metalness: 0.02 }, clippingPlanes);
+    body.position.y = -H * 0.5 + bodyH * 0.5;
+    root.add(body);
+    addEdges(root, body.geometry, '#b9b09f', 0.45, 25, clippingPlanes);
+
+    // Top hole grid canvas decal
+    var topGeo = new THREE.PlaneGeometry(W - 0.04, D - 0.04);
+    var topMat = makeStandardMat('#ffffff', { map: getMiniBB170Tex(), roughness: 0.72 }, clippingPlanes);
+    var topPlane = new THREE.Mesh(topGeo, topMat);
+    topPlane.rotation.x = -Math.PI / 2;
+    topPlane.position.y = body.position.y + bodyH * 0.5 + 0.005;
+    root.add(topPlane);
+
+    // Side dovetail tabs (right side) & grooves (left side subtle ribs)
+    [-1.1, 1.1].forEach(function (tz) {
+      var tab = boxMesh(0.14, bodyH * 0.9, 0.36, '#ebe4d6', { roughness: 0.62 }, clippingPlanes);
+      tab.position.set(W / 2 + 0.06, body.position.y, tz);
+      root.add(tab);
+    });
+
+    // Helper: 3D axial 10kΩ resistor (brown-black-orange-gold) bridging row r1 to r2
+    var topY = body.position.y + bodyH * 0.5;
+    var rowZ = function (r) { return -D / 2 + 0.24 + (r - 1) * 0.25; };
+    function addRes10k(x, r1, r2) {
+      var z1 = rowZ(r1), z2 = rowZ(r2), zMid = (z1 + z2) / 2;
+      var bodyY = topY + 0.32;
+      var resLen = 0.68, resR = 0.115;
+      var rBody = cylMesh(resR, resR, resLen, 14, '#e3c598', { roughness: 0.48 }, clippingPlanes);
+      rBody.rotation.x = Math.PI / 2;
+      rBody.position.set(x, bodyY, zMid);
+      root.add(rBody);
+      // 4 color bands: brown (1), black (0), orange (x1k), gold (5%)
+      var bands = [
+        { dz: -0.22, col: '#6b3f1d' },
+        { dz: -0.09, col: '#18181b' },
+        { dz:  0.04, col: '#e8590c' },
+        { dz:  0.22, col: '#d4af37' }
+      ];
+      bands.forEach(function (b) {
+        var bMesh = cylMesh(resR + 0.008, resR + 0.008, 0.055, 14, b.col, { roughness: 0.42 }, clippingPlanes);
+        bMesh.rotation.x = Math.PI / 2;
+        bMesh.position.set(x, bodyY, zMid + b.dz);
+        root.add(bMesh);
+      });
+      // Vertical leads entering holes + horizontal shoulder segments
+      [z1, z2].forEach(function (zl) {
+        var vLead = cylMesh(0.025, 0.025, 0.34, 8, '#cbd5e1', { metalness: 0.85, roughness: 0.22 }, clippingPlanes);
+        vLead.position.set(x, topY + 0.15, zl);
+        root.add(vLead);
+      });
+      var hLead = cylMesh(0.025, 0.025, Math.abs(z2 - z1), 8, '#cbd5e1', { metalness: 0.85, roughness: 0.22 }, clippingPlanes);
+      hLead.rotation.x = Math.PI / 2;
+      hLead.position.set(x, bodyY, zMid);
+      root.add(hLead);
+    }
+    // S11 (A0) resistor bridging rows 1..5, S12 (A1) resistor bridging rows 10..14
+    addRes10k(-0.82, 1, 5);
+    addRes10k(-0.82, 10, 14);
+  }
+
   function buildFuseBlock12V(item, group, clippingPlanes) {
     var w = item.sx || 5.4, h = item.sy || 1.6, d = item.sz || 3.2;
     var base = boxMesh(w, 0.22, d, '#343a40', { roughness: 0.72 }, clippingPlanes);
@@ -7936,6 +8075,8 @@
       buildSensorRail5V(item, group, clippingPlanes);
     } else if (item.kind === 'fuse_block_12v') {
       buildFuseBlock12V(item, group, clippingPlanes);
+    } else if (item.kind === 'mini_breadboard_170') {
+      buildMiniBreadboard170(item, group, clippingPlanes);
     } else if (item.kind === 'hepa_filter') {
       buildHepaFilter(item, group, clippingPlanes);
     } else if (item.kind === 'hepa_paper_16mm') {
