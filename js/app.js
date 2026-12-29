@@ -1559,7 +1559,7 @@
   var WS_STORE_KEY = 'cr_studio_ws_v1';
   var WS_TPL_VER = '20261226_3';
   var PMG7_HOLE_FIX_VER = '20261229_1';
-  var P12PRO_EMPTY_CIRCUIT_VER = '20261229_2';
+  var P12PRO_EMPTY_CIRCUIT_VER = '20261229_3';
   var VALID_BOARD_IDS = ['colleague_sync', 'my_full_model', 'clean_zone', 'empty_workbench'];
   var wsReady = false;
   var wsStore = null;
