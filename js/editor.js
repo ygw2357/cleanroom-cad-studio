@@ -567,6 +567,41 @@
     this._buildAirflowArrows();
   };
 
+  P._refreshAirflowFromItems = function () {
+    var flows = [];
+    this.items.forEach(function (it) {
+      if (it && Array.isArray(it.flows)) flows = flows.concat(it.flows);
+    });
+    if (this.airflowGroup) {
+      this.scene.remove(this.airflowGroup);
+      CRStudio.Geometry.disposeObject3D(this.airflowGroup);
+    }
+    if (!flows.length) {
+      this._buildAirflowArrows();
+      return;
+    }
+    this.airflowGroup = new THREE.Group();
+    flows.forEach(function (f) {
+      if (!f || !Array.isArray(f.p) || !Array.isArray(f.d)) return;
+      var len = Math.max(0.5, Number(f.len) || 5);
+      var arrow = new THREE.ArrowHelper(
+        new THREE.Vector3(f.d[0], f.d[1], f.d[2]).normalize(),
+        new THREE.Vector3(f.p[0], f.p[1], f.p[2]),
+        len,
+        new THREE.Color(f.color || '#22d3ee').getHex(),
+        Math.min(2.2, len * 0.4),
+        Math.min(1.1, len * 0.22)
+      );
+      arrow.line.material.transparent = true;
+      arrow.line.material.opacity = 0.8;
+      arrow.cone.material.transparent = true;
+      arrow.cone.material.opacity = 0.9;
+      this.airflowGroup.add(arrow);
+    }, this);
+    this.airflowGroup.visible = this.airflowVisible;
+    this.scene.add(this.airflowGroup);
+  };
+
   P._buildAirflowArrows = function () {
     this.airflowGroup = new THREE.Group();
     // Vertical laminar downward flow in B Clean Zone (X=4..22, Z=-7..7, Y=35 -> 7)
@@ -1469,6 +1504,7 @@
 
     this._recomputeBounds();
     this._applySectionPlanes();
+    this._refreshAirflowFromItems();
     this._rebuildLabels();
     this._updateSelectionBox();
 
@@ -2018,6 +2054,7 @@
       box.getSize(size);
     }
     var dist = Math.min(Math.max(size.x, size.y, size.z, 35) * 1.45, 900);
+    var isoDist = this._findZoneBox('본체 외곽') ? dist * 1.2 : dist;
 
     if (preset === 'focus') {
       var sel = this.getSelectedItem();
@@ -2046,7 +2083,7 @@
     else if (preset === 'left') this.camera.position.set(center.x - dist * 1.15, center.y, center.z);
     else if (preset === 'top') this.camera.position.set(center.x, center.y + dist * 1.25, center.z + 0.01);
     else if (preset === 'bottom') this.camera.position.set(center.x, center.y - dist * 1.25, center.z + 0.01);
-    else this.camera.position.set(center.x + dist * 0.68, center.y + dist * 0.42, center.z + dist * 0.92);
+    else this.camera.position.set(center.x + isoDist * 0.68, center.y + isoDist * 0.42, center.z + isoDist * 0.92);
     this.controls.update();
     this._lastCamSig = '';
     if (this.cb.onCameraUpdate) this.cb.onCameraUpdate(this.camera);
@@ -2374,11 +2411,16 @@
     var zA = this._findZoneBox('A 상류');
     var zC = this._findZoneBox('C 하부');
     var zD = this._findZoneBox('D 에어샤워');
+    var zP = this._findZoneBox('P 분배');
+    var zR = this._findZoneBox('R 재순환');
+    var zO = this._findZoneBox('본체 외곽');
 
-    if (zB && zA) {
-      var bB = zB.box, bA = zA.box;
+    if (zB && (zA || zO)) {
+      var bB = zB.box, bA = (zO || zA).box;
       var zFront = bB.max.z;
       var yBase = Math.min(0.2, bA.min.y);
+      var xLeft = zR ? zR.box.min.x : bB.min.x;
+      var stemL = bB.min.x - xLeft + 2.2;
 
       // B 청정 가로
       this._addDimLine(
@@ -2410,13 +2452,14 @@
           'y', '#f59f00'
         );
       }
-      // 전체 가로
+      // 전체 가로 (재순환 통로 포함)
+      var xWide = zO && zR ? xLeft - (Number(zR.item.outerT) || 0) : bA.min.x;
       this._addDimLine(
-        new THREE.Vector3(bA.min.x, yBase, zFront + 5.4),
+        new THREE.Vector3(xWide, yBase, zFront + 5.4),
         new THREE.Vector3(bA.max.x, yBase, zFront + 5.4),
         new THREE.Vector3(0, 0, 0.8),
         new THREE.Vector3(0, 0, -3.2),
-        '전체 가로 ' + this._fmtNum(bA.max.x - bA.min.x) + ' ' + u,
+        '전체 가로 ' + this._fmtNum(bA.max.x - xWide) + ' ' + u,
         'x', '#38bdf8'
       );
       // 세로 (Z)
@@ -2425,43 +2468,70 @@
         new THREE.Vector3(bA.max.x + 2.4, yBase, bA.max.z),
         new THREE.Vector3(0.7, 0, 0),
         new THREE.Vector3(-2.4, 0, 0),
-        '세로 ' + this._fmtNum(bA.max.z - bA.min.z) + ' ' + u,
+        (zO ? '본체 세로 ' : '세로 ') + this._fmtNum(bA.max.z - bA.min.z) + ' ' + u,
         'z', '#20c997'
       );
+      if (zO) {
+        this._addDimLine(
+          new THREE.Vector3(bB.min.x + 1.2, bB.min.y, bB.min.z),
+          new THREE.Vector3(bB.min.x + 1.2, bB.min.y, bB.max.z),
+          new THREE.Vector3(0.7, 0, 0),
+          null,
+          'B 세로 ' + this._fmtNum(bB.max.z - bB.min.z) + ' ' + u,
+          'z', '#20c997'
+        );
+      }
       // C 하부 리턴 높이
       if (zC) {
         var bC = zC.box;
         this._addDimLine(
-          new THREE.Vector3(bB.min.x - 2.2, bC.min.y, zFront),
-          new THREE.Vector3(bB.min.x - 2.2, bC.max.y, zFront),
+          new THREE.Vector3(xLeft - 2.2, bC.min.y, zFront),
+          new THREE.Vector3(xLeft - 2.2, bC.max.y, zFront),
           new THREE.Vector3(0.7, 0, 0),
-          new THREE.Vector3(2.2, 0, 0),
+          new THREE.Vector3(stemL, 0, 0),
           'C 높이 ' + this._fmtNum(bC.max.y - bC.min.y) + ' ' + u,
           'y', '#f59f00'
         );
       }
       // B 청정 높이
       this._addDimLine(
-        new THREE.Vector3(bB.min.x - 2.2, bB.min.y, zFront),
-        new THREE.Vector3(bB.min.x - 2.2, bB.max.y, zFront),
+        new THREE.Vector3(xLeft - 2.2, bB.min.y, zFront),
+        new THREE.Vector3(xLeft - 2.2, bB.max.y, zFront),
         new THREE.Vector3(0.7, 0, 0),
-        new THREE.Vector3(2.2, 0, 0),
+        new THREE.Vector3(stemL, 0, 0),
         'B 높이 ' + this._fmtNum(bB.max.y - bB.min.y) + ' ' + u,
         'y', '#f59f00'
       );
+      // P 분배·HEPA 높이
+      if (zP) {
+        var bP = zP.box;
+        this._addDimLine(
+          new THREE.Vector3(xLeft - 2.2, bP.min.y, zFront),
+          new THREE.Vector3(xLeft - 2.2, bP.max.y, zFront),
+          new THREE.Vector3(0.7, 0, 0),
+          new THREE.Vector3(stemL, 0, 0),
+          'P 높이 ' + this._fmtNum(bP.max.y - bP.min.y) + ' ' + u,
+          'y', '#f59f00'
+        );
+      }
       // A 상류 높이
-      this._addDimLine(
-        new THREE.Vector3(bA.min.x - 2.2, bA.min.y, zFront),
-        new THREE.Vector3(bA.min.x - 2.2, bA.max.y, zFront),
-        new THREE.Vector3(0.7, 0, 0),
-        new THREE.Vector3(2.2, 0, 0),
-        'A 높이 ' + this._fmtNum(bA.max.y - bA.min.y) + ' ' + u,
-        'y', '#f59f00'
-      );
+      if (zA) {
+        var bZ = zA.box;
+        var xA = zR ? xLeft : bZ.min.x;
+        this._addDimLine(
+          new THREE.Vector3(xA - 2.2, bZ.min.y, zFront),
+          new THREE.Vector3(xA - 2.2, bZ.max.y, zFront),
+          new THREE.Vector3(0.7, 0, 0),
+          new THREE.Vector3(bZ.min.x - xA + 2.2, 0, 0),
+          'A 높이 ' + this._fmtNum(bZ.max.y - bZ.min.y) + ' ' + u,
+          'y', '#f59f00'
+        );
+      }
       // 전체 높이
+      var xTot = zR ? xLeft : bA.min.x;
       this._addDimLine(
-        new THREE.Vector3(bA.min.x - 7.0, 0, zFront),
-        new THREE.Vector3(bA.min.x - 7.0, bA.max.y, zFront),
+        new THREE.Vector3(xTot - 7.0, 0, zFront),
+        new THREE.Vector3(xTot - 7.0, bA.max.y, zFront),
         new THREE.Vector3(0.8, 0, 0),
         new THREE.Vector3(4.8, 0, 0),
         '전체 높이 ' + this._fmtNum(bA.max.y) + ' ' + u,

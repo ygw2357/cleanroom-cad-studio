@@ -1803,6 +1803,9 @@
   var PMG7_HOLE_FIX_VER = '20261229_1';
   var P12PRO_EMPTY_CIRCUIT_VER = '20261229_3';
   var FAN_BOARD_UNO_VER = '20261229_3';
+  var CLEANROOM_LAYOUT_VER = '20261229_240x200x200';
+  var LAYOUT_BACKUP_KEY = 'cr_studio_layout_backup_v1';
+  var LAYOUT_BOARD_IDS = ['my_full_model', 'clean_zone'];
   var VALID_BOARD_IDS = ['colleague_sync', 'my_full_model', 'clean_zone', 'uno_fan_board', 'empty_workbench'];
   var wsReady = false;
   var wsStore = null;
@@ -1878,6 +1881,34 @@
     };
   }
 
+  function backupLayoutBoards(boards, fromVer) {
+    var saved = {};
+    LAYOUT_BOARD_IDS.forEach(function (id) {
+      if (Array.isArray(boards[id]) && boards[id].length) saved[id] = boards[id];
+    });
+    if (!Object.keys(saved).length) return true;
+    try {
+      var list = JSON.parse(localStorage.getItem(LAYOUT_BACKUP_KEY) || '[]');
+      if (!Array.isArray(list)) list = [];
+      list.push({ savedAt: new Date().toISOString(), fromVer: fromVer || 'before', toVer: CLEANROOM_LAYOUT_VER, boards: saved });
+      localStorage.setItem(LAYOUT_BACKUP_KEY, JSON.stringify(list));
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function syncWallElevChips(boardId) {
+    var levels = LAYOUT_BOARD_IDS.indexOf(boardId) !== -1 ? CRStudio.CleanroomDesign.elevations() : [0, 6, 28, 35];
+    document.querySelectorAll('#wall-elev-chips button').forEach(function (b, i) {
+      if (levels[i] === undefined) return;
+      b.dataset.elev = String(levels[i]);
+      b.textContent = String(round(levels[i], 1));
+      b.classList.toggle('active', i === 0);
+    });
+    editor.setWallDrawConfig({ elevation: 0 });
+  }
+
   function loadWorkspaceStore() {
     var colVer = (CRStudio.Templates.getColleagueVersion && CRStudio.Templates.getColleagueVersion()) || 'v4.7';
     var store = {
@@ -1886,6 +1917,7 @@
       pmg7HoleFixVer: PMG7_HOLE_FIX_VER,
       p12ProEmptyCircuitVer: P12PRO_EMPTY_CIRCUIT_VER,
       fanBoardUnoVer: FAN_BOARD_UNO_VER,
+      layoutVer: CLEANROOM_LAYOUT_VER,
       colleagueVer: colVer,
       activeId: 'colleague_sync',
       emptyBoardName: '',
@@ -1901,6 +1933,13 @@
           if (typeof parsed.emptyBoardName === 'string') store.emptyBoardName = parsed.emptyBoardName;
           if (parsed.boards && typeof parsed.boards === 'object') store.boards = parsed.boards;
           if (parsed.circuits && typeof parsed.circuits === 'object') store.circuits = parsed.circuits;
+          if (parsed.layoutVer !== CLEANROOM_LAYOUT_VER) {
+            if (backupLayoutBoards(store.boards, parsed.layoutVer)) {
+              LAYOUT_BOARD_IDS.forEach(function (id) { delete store.boards[id]; });
+            } else {
+              store.layoutVer = parsed.layoutVer || '';
+            }
+          }
           if (parsed.colleagueVer !== colVer) {
             delete store.boards.colleague_sync;
           }
@@ -1997,6 +2036,7 @@
       wsStore.circuits[id] = JSON.parse(JSON.stringify(savedCircuit));
     }
     wsReady = false;
+    syncWallElevChips(id);
     editor.setWorkplaneY(0);
     editor.loadItems(items, false);
     editor.setView('iso');

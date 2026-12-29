@@ -147,6 +147,20 @@
       var obj = meshesById.get(it.id);
       if (!obj) return;
       obj.updateMatrixWorld(true);
+      if (it.kind === 'pipe_path' && Array.isArray(it.points)) {
+        var pr = Math.max(0.05, (Number(it.diameter) || Number(it.sx) || 1) / 2 - tol);
+        for (var s = 0; s < it.points.length - 1; s++) {
+          var pa = it.points[s], pb = it.points[s + 1];
+          boxes.push({
+            item: it,
+            box: new THREE.Box3().setFromPoints([
+              new THREE.Vector3(pa[0], pa[1], pa[2]),
+              new THREE.Vector3(pb[0], pb[1], pb[2])
+            ]).expandByScalar(pr)
+          });
+        }
+        return;
+      }
       var b = new THREE.Box3().setFromObject(obj);
       if (b.isEmpty()) return;
       // Shrink slightly so flush wall-mounted sensors don't false-trigger
@@ -157,9 +171,13 @@
     });
 
     var collisions = [];
+    var seenPairs = {};
     for (var i = 0; i < boxes.length; i++) {
       for (var j = i + 1; j < boxes.length; j++) {
         var A1 = boxes[i], B1 = boxes[j];
+        if (A1.item === B1.item) continue;
+        var pairKey = A1.item.id + '|' + B1.item.id;
+        if (seenPairs[pairKey]) continue;
         if (skipPanelsPair && CRStudio.isPanelItem(A1.item) && CRStudio.isPanelItem(B1.item)) {
           continue;
         }
@@ -168,6 +186,7 @@
           var oy = Math.min(A1.box.max.y, B1.box.max.y) - Math.max(A1.box.min.y, B1.box.min.y);
           var oz = Math.min(A1.box.max.z, B1.box.max.z) - Math.max(A1.box.min.z, B1.box.min.z);
           if (ox > 0.05 && oy > 0.05 && oz > 0.05) {
+            seenPairs[pairKey] = true;
             collisions.push({
               a: A1.item,
               b: B1.item,
