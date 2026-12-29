@@ -1557,7 +1557,7 @@
 
   /* ===== 4-Board Workspace Store & Template Switch ===== */
   var WS_STORE_KEY = 'cr_studio_ws_v1';
-  var WS_TPL_VER = '20261226_3';
+  var WS_TPL_VER = '20261229_3';
   var PMG7_HOLE_FIX_VER = '20261229_1';
   var P12PRO_EMPTY_CIRCUIT_VER = '20261229_3';
   var VALID_BOARD_IDS = ['colleague_sync', 'my_full_model', 'clean_zone', 'empty_workbench'];
@@ -1739,6 +1739,7 @@
     editor.setWorkplaneY(0);
     editor.loadItems(items, false);
     editor.setView('iso');
+    syncViewCubeFromCamera(editor.camera);
     circuit.guideIdx = 0;
     circuit.loadData(savedCircuit, false);
     if ($('sel-circuit-preset')) {
@@ -1747,7 +1748,9 @@
     wsReady = true;
     saveWorkspaceStore();
     syncBoardSelectorUI();
-    if (state.ws === 'circuit') {
+    if (state.ws === '3d') {
+      editor.resize();
+    } else if (state.ws === 'circuit') {
       setTimeout(function () { circuit.fitView(); }, 20);
     }
     if ($('popover-c-guide') && !$('popover-c-guide').hidden) {

@@ -99,13 +99,22 @@
     this.renderer.localClippingEnabled = true;
     this.container.appendChild(this.renderer.domElement);
 
+    var self = this;
+    this.renderer.domElement.addEventListener('webglcontextlost', function (e) {
+      e.preventDefault();
+    }, false);
+    this.renderer.domElement.addEventListener('webglcontextrestored', function () {
+      if (self._onResize) self._onResize();
+      self.renderer.render(self.scene, self.camera);
+    }, false);
+
     // Cameras (Perspective + Orthographic)
-    this.perspCam = new THREE.PerspectiveCamera(40, w / h, 0.5, 1200);
+    this.perspCam = new THREE.PerspectiveCamera(40, w / h, 0.5, 4000);
     this.perspCam.position.set(82, 62, 108);
 
     var frustum = 95;
     var aspect = w / h;
-    this.orthoCam = new THREE.OrthographicCamera(-frustum * aspect / 2, frustum * aspect / 2, frustum / 2, -frustum / 2, 0.5, 1200);
+    this.orthoCam = new THREE.OrthographicCamera(-frustum * aspect / 2, frustum * aspect / 2, frustum / 2, -frustum / 2, 0.5, 4000);
     this.orthoCam.position.copy(this.perspCam.position);
 
     this.camera = this.perspCam;
@@ -1427,8 +1436,31 @@
     this.meshesById.clear();
     this._clearLabels();
 
+    function sanitizeItem(it) {
+      if (!it || typeof it !== 'object') return;
+      ['x', 'y', 'z', 'rx', 'ry', 'rz'].forEach(function (k) {
+        var n = Number(it[k]);
+        it[k] = Number.isFinite(n) ? n : 0;
+      });
+      ['sx', 'sy', 'sz'].forEach(function (k) {
+        var n = Number(it[k]);
+        it[k] = (Number.isFinite(n) && n > 0.01) ? n : 1;
+      });
+      if (it.kind === 'pipe_path' && Array.isArray(it.points)) {
+        it.points = it.points.filter(function (pt) {
+          return Array.isArray(pt) && pt.length >= 3 &&
+            Number.isFinite(Number(pt[0])) &&
+            Number.isFinite(Number(pt[1])) &&
+            Number.isFinite(Number(pt[2]));
+        }).map(function (pt) {
+          return [Number(pt[0]), Number(pt[1]), Number(pt[2])];
+        });
+      }
+    }
+
     this.items = cloneItems(items);
     this.items.forEach(function (it) {
+      sanitizeItem(it);
       this._normalizeItemForSensorDisplay(it);
       var g = CRStudio.Geometry.buildObject3D(it, this.clipPlanes);
       this.meshesById.set(it.id, g);
@@ -1974,9 +2006,18 @@
     var box = this._lastBounds.clone();
     var center = new THREE.Vector3();
     var size = new THREE.Vector3();
+    if (box.isEmpty()) {
+      box.set(new THREE.Vector3(0, 0, -15), new THREE.Vector3(45, 82, 15));
+    }
     box.getCenter(center);
     box.getSize(size);
-    var dist = Math.max(size.x, size.y, size.z, 35) * 1.45;
+    if (!Number.isFinite(center.x) || !Number.isFinite(center.y) || !Number.isFinite(center.z) ||
+        !Number.isFinite(size.x) || !Number.isFinite(size.y) || !Number.isFinite(size.z)) {
+      box.set(new THREE.Vector3(0, 0, -15), new THREE.Vector3(45, 82, 15));
+      box.getCenter(center);
+      box.getSize(size);
+    }
+    var dist = Math.min(Math.max(size.x, size.y, size.z, 35) * 1.45, 900);
 
     if (preset === 'focus') {
       var sel = this.getSelectedItem();
@@ -1987,13 +2028,17 @@
       var sb = new THREE.Box3().setFromObject(g);
       sb.getCenter(center);
       sb.getSize(size);
-      dist = Math.max(size.x, size.y, size.z, 8) * 2.8;
+      dist = Math.min(Math.max(size.x, size.y, size.z, 8) * 2.8, 900);
+      this.camera.up.set(0, 1, 0);
       this.controls.target.copy(center);
       this.camera.position.copy(center).add(new THREE.Vector3(dist * 0.65, dist * 0.5, dist * 0.85));
       this.controls.update();
+      this._lastCamSig = '';
+      if (this.cb.onCameraUpdate) this.cb.onCameraUpdate(this.camera);
       return;
     }
 
+    this.camera.up.set(0, 1, 0);
     this.controls.target.copy(center);
     if (preset === 'front') this.camera.position.set(center.x, center.y, center.z + dist * 1.15);
     else if (preset === 'back') this.camera.position.set(center.x, center.y, center.z - dist * 1.15);
@@ -2003,6 +2048,8 @@
     else if (preset === 'bottom') this.camera.position.set(center.x, center.y - dist * 1.25, center.z + 0.01);
     else this.camera.position.set(center.x + dist * 0.68, center.y + dist * 0.42, center.z + dist * 0.92);
     this.controls.update();
+    this._lastCamSig = '';
+    if (this.cb.onCameraUpdate) this.cb.onCameraUpdate(this.camera);
   };
 
   P.setAirflowVisible = function (flag) {
@@ -2029,13 +2076,21 @@
 
   P._recomputeBounds = function () {
     var b = new THREE.Box3();
+    var isValidBox = function (bx) {
+      return !bx.isEmpty() &&
+        Number.isFinite(bx.min.x) && Number.isFinite(bx.min.y) && Number.isFinite(bx.min.z) &&
+        Number.isFinite(bx.max.x) && Number.isFinite(bx.max.y) && Number.isFinite(bx.max.z) &&
+        Math.abs(bx.min.x) < 2000 && Math.abs(bx.min.y) < 2000 && Math.abs(bx.min.z) < 2000 &&
+        Math.abs(bx.max.x) < 2000 && Math.abs(bx.max.y) < 2000 && Math.abs(bx.max.z) < 2000;
+    };
     this.meshesById.forEach(function (g, id) {
       var it = this.getItemById(id);
       if (!it || it.visible === false) return;
       g.updateMatrixWorld(true);
-      b.expandByObject(g);
+      var ib = new THREE.Box3().setFromObject(g);
+      if (isValidBox(ib)) b.union(ib);
     }, this);
-    if (b.isEmpty()) {
+    if (!isValidBox(b)) {
       b.set(new THREE.Vector3(0, 0, -15), new THREE.Vector3(45, 82, 15));
     }
     this._lastBounds.copy(b);
