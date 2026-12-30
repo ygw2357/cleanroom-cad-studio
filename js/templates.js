@@ -453,11 +453,6 @@
       x: n2(W / 2 - 4.5), y: L.senseY, z: n2(L.zB + 0.2), sx: 1.8, sy: 1.3, sz: 0.4, rx: 0, ry: 0, rz: 0,
       pin: 'I2C 0x44', memo: '항온·항습 제어 기준 (22~23°C, 40~45%RH · PTFE 창 +Z · 바닥 위 10cm)'
     }));
-    items.push(C('bh1750', {
-      id: 's_bh', name: 'BH1750 (조도 센서)',
-      x: n2(W - 4.5), y: n2(L.floorTop + 5), z: n2(L.zB + 0.25), sx: 2.4, sy: 0.50, sz: 2.0, rx: 90, ry: 0, rz: 0,
-      pin: 'I2C 0x23', memo: '청정실 내부 조도 (수광 포토다이오드 +Z 청정구역 정면)'
-    }));
     items.push(C('ntc10k', {
       id: 's_ntc1', name: 'NTC 10k (온도 센서)',
       x: L.dX, y: n2(L.kitDryY + 2.56), z: n2(L.outB + 3.2), sx: 3.2, sy: 0.8, sz: 1.4, rx: 0, ry: -90, rz: 0,
@@ -577,7 +572,6 @@
     items.push(C('pm_g7', { id: 'cw_pm', name: 'PM-G7 (미세먼지 센서)', x: W / 2, y: L.senseY, z: n2(L.zB + 1.9), sx: 4.7, sy: 1.2, sz: 3.6, rx: 0, ry: 180, rz: 0, pin: 'D17', memo: '흡기/배기구 및 P3 점퍼핀(+Z) 챔버 중앙 개방' }));
     items.push(C('sht31', { id: 'cw_sht', name: 'SHT31 (정밀 온습도 센서)', x: n2(W / 2 - 4.5), y: L.senseY, z: n2(L.zB + 0.2), sx: 1.8, sy: 1.3, sz: 0.4, rx: 0, ry: 0, rz: 0, pin: 'I2C 0x44', memo: 'PTFE 투과창(+Z) 챔버 내부' }));
     items.push(C('sdp810', { id: 'cw_sdp', name: 'SDP810 (차압 센서)', x: 4, y: n2(L.cleanTop - 4.3), z: n2(L.zB + 0.9), sx: 2.8, sy: 2.4, sz: 1.8, rx: 0, ry: 0, rz: 0, pin: 'I2C D20/21', memo: '전면(+Z) · 바브 노즐(+Y) 상단' }));
-    items.push(C('bh1750', { id: 'cw_bh', name: 'BH1750 (조도 센서)', x: n2(W - 4.5), y: n2(L.floorTop + 5), z: n2(L.zB + 0.25), sx: 2.4, sy: 0.50, sz: 2.0, rx: 90, ry: 0, rz: 0, pin: 'I2C 0x23', memo: '수광 포토다이오드(+Z) 챔버 내부' }));
     items.push(C('arduino_mega', { id: 'cw_mega', name: 'Arduino Mega 2560', x: n2(L.dL + 16), y: 1, z: 0 }));
     items.push(C('rpi4', { id: 'cw_pi', name: 'Raspberry Pi 4', x: n2(L.dL + 16), y: 1.2, z: -7 }));
     return items;

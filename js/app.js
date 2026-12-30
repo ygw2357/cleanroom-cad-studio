@@ -1804,6 +1804,7 @@
   var P12PRO_EMPTY_CIRCUIT_VER = '20261229_3';
   var FAN_BOARD_UNO_VER = '20261229_3';
   var CLEANROOM_LAYOUT_VER = '20261229_240x200x200';
+  var CLEAN_SENSOR_REMOVAL_VER = '20261230_bh1750';
   var LAYOUT_BACKUP_KEY = 'cr_studio_layout_backup_v1';
   var LAYOUT_BOARD_IDS = ['my_full_model', 'clean_zone'];
   var VALID_BOARD_IDS = ['colleague_sync', 'my_full_model', 'clean_zone', 'uno_fan_board', 'empty_workbench'];
@@ -1844,6 +1845,14 @@
         }
       });
     }
+  }
+
+  function removeRetiredCleanSensors(boards) {
+    if (!boards || typeof boards !== 'object') return;
+    LAYOUT_BOARD_IDS.forEach(function (id) {
+      if (!Array.isArray(boards[id])) return;
+      boards[id] = boards[id].filter(function (it) { return !it || it.kind !== 'bh1750'; });
+    });
   }
 
   function getDefaultCircuitForBoard(boardId) {
@@ -1918,6 +1927,7 @@
       p12ProEmptyCircuitVer: P12PRO_EMPTY_CIRCUIT_VER,
       fanBoardUnoVer: FAN_BOARD_UNO_VER,
       layoutVer: CLEANROOM_LAYOUT_VER,
+      cleanSensorRemovalVer: CLEAN_SENSOR_REMOVAL_VER,
       colleagueVer: colVer,
       activeId: 'colleague_sync',
       emptyBoardName: '',
@@ -1950,6 +1960,9 @@
           }
           if (parsed.pmg7HoleFixVer !== PMG7_HOLE_FIX_VER) {
             migratePmg7HoleOrientation(store.boards);
+          }
+          if (parsed.cleanSensorRemovalVer !== CLEAN_SENSOR_REMOVAL_VER) {
+            removeRetiredCleanSensors(store.boards);
           }
           if (parsed.p12ProEmptyCircuitVer !== P12PRO_EMPTY_CIRCUIT_VER) {
             store.circuits.empty_workbench = getDefaultCircuitForBoard('empty_workbench');
