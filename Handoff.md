@@ -17,6 +17,7 @@
   * **CAD / 도면:** `개인폴더/cleanroom_cad_studio/` (`빈 작업판` Uno↔P12 Pro 제어, 신규 `12V 팬보드 · 우노 연결` 작업판 + `uno_fan_board_12v` 프리셋/10단계 가이드/Uno 3팬 코드 추가, 팀 설계 v5.1 동기화 `12d5e40`까지 GitHub main 반영), `개인폴더/도면_v4.2_참고/`
     * **청정 구역 240×200×200mm(9.6L) 재설계(GitHub main 반영):** `내 모델 (전체)`과 `청정 구역` 작업판에 적용. 외곽 440×208×540mm(재순환 통로 포함, 뒤쪽 팬 상자·제어함 제외). 기준값은 `js/cleanroom_params.js`의 `BASE`. `동료분 동기화 모델`과 회로·팬 제어는 변경 없음. 풍량·양압·기류는 계산값이며 실측 전
     * **청정 구역 조도 센서 제거(GitHub main 반영):** `내 모델 (전체)`·`청정 구역`에서 BH1750 삭제. 저장된 작업판에서도 1회 자동 삭제(`js/app.js`의 `CLEAN_SENSOR_REMOVAL_VER`). RGB 색상 센서는 원래 없었고 RGB LED와 부품 라이브러리는 유지
+    * **차압 센서 외부 설치(GitHub main 반영):** `내 모델 (전체)`·`청정 구역`의 SDP810을 앞 아크릴 바깥으로 이동. 측정구 1곳(왼쪽 안벽에서 50mm, 바닥 위 100mm)에 SMC `M-5E`+`M-5HL-6`을 6T(벽 3T+보강판 3T) M8×0.75 탭(하혈 Ø7.2)으로 체결, PVC 튜브 4×6mm 약 66mm로 High(+) 포트만 연결, Low(−)는 대기 개방. 저장 작업판은 백업 후 1회 이전(`SDP_EXTERNAL_VER`). 기밀성·측정 정확도는 실물 시험 전 미검증
   * **제어 코드 / 저장소:** `개인폴더/2026_27_CLEANROOM-ENV-CONTROL/` (`part/air-clean` 최신화 및 `pm-g7`·`fan-pwm` 메가 시험 스케치 push 완료, 커밋 `a995b40`)
   * **기획·발표·회의 자료:** `개인폴더/AI_창업_아이디어_도출서_작성완료.docx`, `개인폴더/클린룸_초안.pptx`, `개인폴더/녹음/`
 * **비고:** 각 하위 폴더 내부의 세부 진행 상황 및 검증 여부는 해당 영역을 작업하는 AI가 업데이트해 주세요.
@@ -62,6 +63,8 @@
 
 - [ ] GitHub Pages에서 CAD 새 배치를 `Ctrl+F5`로 확인
 - [ ] 재단 전 실물 측정: 펠티어 키트 관통 치수(현재 6.4×5.4cm 임시), HEPA 실제 두께, 팬 나사 구멍, 문 경첩 여유
+- [ ] 차압 측정구 시험 가공: 아크릴 자투리(3T+3T)에 Ø7.2 → M8×0.75 탭, `M-5E` 끝면 평탄·와셔 두께, SDP810 포트와 PVC 튜브 끼움, 센서 나사 구멍 깊이 실측 후 본판 가공
+- [ ] 차압 측정구 누설 시험(비눗물·압력 유지)과 SDP810 영점·부호 확인, I2C 전선 약 44cm 통신 안정성 확인(권장 20cm 초과)
 - [ ] 조립 후 차압(+5~15Pa), 풍량, 바닥 타공 면적(초기 약 30cm²) 실측 및 조정
 - [ ] `part/air-clean` (`a995b40`) GitHub Actions(`문서·핀·설계 검사`, `메가·파이 코드 검사`) 통과 확인 및 필요 시 `part/air-clean` → `main` PR 생성
 - [ ] Mega 2560 실물 연결 후 `pm-g7`·`fan-pwm` 측정 결과(`data/air-clean/`) 및 `PmG7Test` 단독 테스트 결과 기록
@@ -74,6 +77,7 @@
 
 | 날짜 | AI 도구 | 작업 내용 | 변경 파일 | 검증 여부 | 비고 / 남은 이슈 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
+| 2026-12-30 | Perplexity Computer | CAD `내 모델 (전체)`·`청정 구역`의 SDP810을 청정 구역 밖으로 옮기고 단일 기밀 측정구(M-5E 벌크헤드·보강판·EPDM 와셔·M-5HL-6), 속 빈 PVC 튜브, 외부 고정 블록, 외부 전선 추가. SDP810 포트 치수를 데이터시트 v1.1에 맞춤(두 작업판만). 저장 작업판은 백업 후 이전 | `개인폴더/cleanroom_cad_studio/js/geometry.js`, `js/templates.js`, `js/cutsheet.js`, `js/app.js`, `index.html`, `Handoff.md` | `node --check`·수정 전후 비교(다른 부품 변경 0)·Chrome 화면·관통 구멍·엄격 간섭 검사(의도한 접촉만)·저장 데이터 이전·회로 동일 확인 완료 | 사용자 요청으로 GitHub `main` 반영 · 기존 전용 구멍·브래킷은 원래 없음 · 뒷벽·왼벽 공용 그로밋은 다른 센서용으로 유지 · 회로·펌웨어 미변경 |
 | 2026-12-30 | Perplexity Computer | CAD `내 모델 (전체)`·`청정 구역`에서 BH1750 조도 센서 제거(`s_bh`, `cw_bh`). 기존 저장 작업판은 다른 편집을 유지한 채 BH1750만 1회 삭제. 전용 브래킷·구멍·배선과 RGB 색상 센서는 원래 없음 | `개인폴더/cleanroom_cad_studio/js/templates.js`, `js/app.js`, `index.html`, `Handoff.md` | `node --check`·수정 전후 데이터 비교(나머지 부품 변경 0)·Chrome 화면, BOM, 새로고침, 저장소 초기화 확인 완료 | 사용자 요청으로 GitHub `main` 반영 · 부품 라이브러리·회로·펌웨어 미변경 · `cleanroom_project_ai.md` 센서 목록의 BH1750은 사용자 결정으로 유지 |
 | 2026-12-29 | Perplexity Computer | CAD `내 모델 (전체)`·`청정 구역`을 순수 내부 240×200×200mm 기준으로 재설계하고 치수를 `cleanroom_params.js` 변수로 연동. 치수선·기류·간섭 검사(배관 구간별 비교)·벽 높이 칩 반영, 기존 저장 작업판은 `cr_studio_layout_backup_v1`에 백업 후 교체 | `개인폴더/cleanroom_cad_studio/js/cleanroom_params.js`(신규), `js/templates.js`, `js/editor.js`, `js/app.js`, `js/cutsheet.js`, `index.html`, `README.md`, `Handoff.md` | `node --check`·형상 측정(240×200×200)·Chrome 화면 확인 완료. 남은 간섭 표시 13건은 접촉·관통부와 팬 케이블 그림 | 사용자 요청으로 GitHub `main` 반영 · 유체 성능 미검증 · 이전 기록에 없던 v5.1 동기화 커밋 `12d5e40` 확인 |
 | 2026-12-29 | Antigravity | CAD 팬 제어 패널(`정지/하/중/강`·Web Serial), `12V 팬보드 · 우노 연결` 18×58 타공판·3팬 프리셋 및 `Handoff.md`를 GitHub `ygw2357/cleanroom-cad-studio` (`main`)에 커밋·push | `css/style.css`, `index.html`, `js/app.js`, `js/circuit.js`, `js/circuit_parts.js`, `js/templates.js`, `Handoff.md` | `node --check` 4파일 통과 · `ad28dd1` push 완료 | 팀 저장소(`2026_27_CLEANROOM-ENV-CONTROL`)·공유 폴더 미변경 |
@@ -83,4 +87,3 @@
 | 2026-12-29 | Antigravity | `part/air-clean` 최신화(`origin/main` `25bfd4a` 병합) 후 PM-G7·ARCTIC P12 Pro 메가 시험 스케치 2건 및 기록 커밋·push (`a995b40`) | `firmware/air-clean/pm-g7/pm-g7.ino`, `firmware/air-clean/fan-pwm/fan-pwm.ino`, `파트/공기청정/README.md`, `파트/공기청정/작업기록.md`, `Handoff.md` | 로컬 `arduino-cli`(Mega) 통과 | 원본 `Arduino_Test/` 미변경 · Actions 진행 확인 및 PR 대기 |
 | 2026-12-29 | Antigravity | CAD `회로 연결`에 `정지/하/중/강` 팬 제어 패널(Web Serial 연동·미세 슬라이더·RPM·로그) 추가(로컬만, GitHub 미푸시) 및 `P12ProFanTest.ino` Arduino Uno(`COM6`) 업로드 | `개인폴더/Arduino_Test/P12ProFanTest/P12ProFanTest.ino`, `개인폴더/cleanroom_cad_studio/index.html`, `css/style.css`, `js/circuit.js`, `js/app.js`, `Handoff.md` | 컴파일·업로드·COM6 시리얼·브라우저 UI 검증 완료 (로컬 서버 `127.0.0.1:8789` 가동) | 사용자 요청으로 GitHub 푸시 보류 |
 | 2026-12-29 | Antigravity | CAD `빈 작업판` 12V 어댑터(`psu_12v`)를 실물 2가닥(+/−, 십자 나사 그림 제거)으로 수정하고 `gnd_splitter_3`(PCT-213 3구 / 브레드보드 −줄) 공통 GND 분기 부품 추가 및 4부품·6배선·6단계 가이드 반영 | `개인폴더/cleanroom_cad_studio/js/circuit_parts.js`, `js/circuit.js`, `js/app.js`, `index.html`, `Handoff.md` | 구문·핀·DRC(0건)·브라우저 UI 검증 완료 | `ef72898`로 GitHub 반영 |
-| 2026-12-29 | Antigravity | CAD `회로 연결` 빈 작업판에 Uno R3 + Sensor Shield V5.0 ↔ ARCTIC P12 Pro 팬 배선(`psu_12v`, `uno_p12pro_test`, `empty_circuit` 프리셋, 작업판별 회로 저장, 25kHz PWM/RPM 테스트 코드) 추가 | `개인폴더/cleanroom_cad_studio/js/circuit_parts.js`, `js/circuit.js`, `js/app.js`, `index.html`, `Handoff.md` | 구문·핀·DRC(0건)·브라우저 UI 검증 완료 | `a535adf`로 GitHub 반영 |

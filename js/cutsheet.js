@@ -11,7 +11,7 @@
     if (!Array.isArray(cutouts) || cutouts.length === 0) return '없음';
     return cutouts.map(function (c) {
       if (c.shape === 'circle') {
-        return (c.label ? c.label + ' ' : '') + 'Ø' + round(c.diameter, 1) + 'cm';
+        return (c.label ? c.label + ' ' : '') + 'Ø' + round(c.diameter, Number(c.diameter) < 1 ? 2 : 1) + 'cm';
       }
       return (c.label ? c.label + ' ' : '') + round(c.w, 1) + '×' + round(c.h, 1) + 'cm';
     }).join(', ');
@@ -98,7 +98,7 @@
           category: CRStudio.CATEGORY_META[cat] ? CRStudio.CATEGORY_META[cat].short : cat,
           name: it.name,
           qty: 1,
-          spec: 'Ø' + round(it.diameter || it.sx, 1) + 'cm · 총 연장 ' + len + 'cm (' + round(len * 10, 0) + 'mm)',
+          spec: 'Ø' + round(it.diameter || it.sx, 1) + (it.innerDiameter ? ' (내경 ' + round(it.innerDiameter, 1) + ')' : '') + 'cm · 총 연장 ' + len + 'cm (' + round(len * 10, 0) + 'mm)',
           pins: it.pin || '-',
           memo: it.memo || ''
         };
@@ -135,6 +135,11 @@
       return a.category.localeCompare(b.category, 'ko') || a.name.localeCompare(b.name, 'ko');
     });
   };
+
+  function isMatedPair(a, b) {
+    return (Array.isArray(a.matesWith) && a.matesWith.indexOf(b.id) !== -1) ||
+           (Array.isArray(b.matesWith) && b.matesWith.indexOf(a.id) !== -1);
+  }
 
   A.checkCollisions = function (items, meshesById, options) {
     options = options || {};
@@ -175,7 +180,7 @@
     for (var i = 0; i < boxes.length; i++) {
       for (var j = i + 1; j < boxes.length; j++) {
         var A1 = boxes[i], B1 = boxes[j];
-        if (A1.item === B1.item) continue;
+        if (A1.item === B1.item || isMatedPair(A1.item, B1.item)) continue;
         var pairKey = A1.item.id + '|' + B1.item.id;
         if (seenPairs[pairKey]) continue;
         if (skipPanelsPair && CRStudio.isPanelItem(A1.item) && CRStudio.isPanelItem(B1.item)) {

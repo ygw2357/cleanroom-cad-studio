@@ -32,6 +32,124 @@
     return out;
   }
 
+  function filletPath(pts, r) {
+    var out = [pts[0].map(n2)];
+    for (var i = 1; i < pts.length - 1; i++) {
+      var p = pts[i], a = pts[i - 1], b = pts[i + 1];
+      var la = Math.hypot(a[0] - p[0], a[1] - p[1], a[2] - p[2]);
+      var lb = Math.hypot(b[0] - p[0], b[1] - p[1], b[2] - p[2]);
+      var ra = Math.min(r, la * 0.48), rb = Math.min(r, lb * 0.48);
+      var s = [0, 1, 2].map(function (k) { return p[k] + (a[k] - p[k]) * ra / la; });
+      var e = [0, 1, 2].map(function (k) { return p[k] + (b[k] - p[k]) * rb / lb; });
+      for (var j = 0; j <= 6; j++) {
+        var u = j / 6;
+        out.push([0, 1, 2].map(function (k) {
+          return n2((1 - u) * (1 - u) * s[k] + 2 * u * (1 - u) * p[k] + u * u * e[k]);
+        }));
+      }
+    }
+    out.push(pts[pts.length - 1].map(n2));
+    return out;
+  }
+
+  function pressureTapLayout(L) {
+    var T = { bendR: 6.0, offset: 0.8, lead: 0.3, doubler: 0.3, gasket: 0.1, hexHead: 0.4, elbowAxis: 0.6, block: 1.0 };
+    T.tapX = 5.0;
+    T.tapY = L.senseY;
+    T.inZ = L.zF;
+    T.outZ = L.outF;
+    T.elbowZ = n2(T.outZ + T.doubler + T.gasket + T.hexHead + T.elbowAxis);
+    T.sensorZ = n2(T.outZ + T.block + 0.9);
+    T.portZ = n2(T.sensorZ - 0.45);
+    T.highX = n2(T.tapX + T.offset);
+    T.sensorX = n2(T.highX + 0.63);
+    T.lowX = n2(T.sensorX + 0.63);
+
+    var dz = T.portZ - T.elbowZ;
+    var d = Math.hypot(T.offset, dz);
+    var run = Math.sqrt(4 * T.bendR * d - d * d);
+    var th = Math.asin(run / (2 * T.bendR));
+    var y0 = T.tapY + 1.35 + T.lead;
+    T.portTipY = n2(y0 + run + T.lead);
+    T.portSeatY = n2(T.portTipY + 0.965);
+    T.sensorY = n2(T.portTipY + 1.3525);
+
+    function at(side, y) {
+      return [n2(T.tapX + T.offset * side / d), n2(y), n2(T.elbowZ + dz * side / d)];
+    }
+    var pts = [at(0, T.tapY + 1.35 - 0.6), at(0, T.tapY + 1.35), at(0, y0)];
+    var i, a;
+    for (i = 1; i <= 8; i++) {
+      a = th * i / 8;
+      pts.push(at(T.bendR * (1 - Math.cos(a)), y0 + T.bendR * Math.sin(a)));
+    }
+    for (i = 7; i >= 0; i--) {
+      a = th * i / 8;
+      pts.push(at(d - T.bendR * (1 - Math.cos(a)), y0 + run - T.bendR * Math.sin(a)));
+    }
+    pts.push(at(d, T.portTipY), at(d, T.portTipY + 0.48), at(d, T.portSeatY));
+    T.tubePts = pts;
+    T.wireStart = [T.sensorX, n2(T.sensorY + 1.875), n2(T.sensorZ + 0.275)];
+    return T;
+  }
+
+  function sensorWithTube(id, L, memo) {
+    var T = pressureTapLayout(L);
+    return C('sdp810', {
+      id: id, name: 'SDP810 (차압 센서)',
+      x: T.sensorX, y: T.sensorY, z: T.sensorZ, sx: 2.9, sy: 2.705, sz: 1.8, rx: 180, ry: 0, rz: 0,
+      portSpec: 'sdp81x_v1_1', wireCap: true,
+      pin: 'I2C D20/21', memo: memo
+    });
+  }
+
+  function tapCutout(L, panelX, panelY) {
+    var T = pressureTapLayout(L);
+    return { id: 'c_sdp_tap', shape: 'circle', u: n2(T.tapX - panelX), v: n2(T.tapY - panelY), diameter: 0.72, label: '차압 측정구 하혈 (M8×0.75 탭)' };
+  }
+
+  function pushPressureTapKit(items, L, prefix, sensorId, wireRoute, mates) {
+    var T = pressureTapLayout(L);
+    var fit = prefix + 'fitting', tube = prefix + 'tube', mount = prefix + 'mount', wire = prefix + 'wire';
+    items.push(C('acrylic_wall', {
+      id: prefix + 'doubler', name: '압력 탭 보강판 (아크릴 3T)',
+      x: T.tapX, y: T.tapY, z: n2(T.outZ + T.doubler / 2), sx: 2.5, sy: 2.5, sz: T.doubler,
+      material: 'acrylic_3t', color: '#8fd0ff', opacity: 0.34, sdpKit: true,
+      cutouts: [{ id: 'c_doubler_tap', shape: 'circle', u: 0, v: 0, diameter: 0.72, label: 'M8×0.75 탭 하혈 (벽과 함께 가공)' }],
+      memo: '벽 외면에 전면 접착해 두께 6mm 확보 · 접착 후 벽과 함께 Ø7.2 드릴 → M8×0.75 탭 · 실물 피팅으로 시험 가공 후 적용'
+    }));
+    items.push(C('bulkhead_tap_m5', {
+      id: fit, name: '차압 측정구 벌크헤드 피팅 (M-5E + M-5HL-6)',
+      category: 'control', x: T.tapX, y: n2(T.tapY + 0.35), z: n2(T.inZ + 1.05), sx: 1.3, sy: 2.0, sz: 2.1,
+      color: '#c9ced4', sdpKit: true, matesWith: [tube], pin: '압력',
+      memo: 'SMC M-5E를 외부에서 6T(벽 3T + 보강판 3T)에 체결 · EPDM 와셔 8×12×1t · 끝면이 내벽과 평평 · M-5HL-6 호스 엘보에 튜브 고정'
+    }));
+    items.push({
+      id: tube, kind: 'pipe_path', name: '차압 측정 투명 PVC 튜브 4×6mm',
+      category: 'control', x: 0, y: 0, z: 0, sx: 0.6, sy: 0.6, sz: 0.6, rx: 0, ry: 0, rz: 0,
+      diameter: 0.6, innerDiameter: 0.4, smooth: true, sdpKit: true,
+      endFit: [[0, 0.206], [0.14, 0.214], [0.27, 0.27], [0.35, 0.27], [0.48, 0.242], [0.64, 0.208], [0.76, 0.2]],
+      color: '#7fd0ee', opacity: 0.5, pin: '고압측(+)',
+      matesWith: [sensorId, fit],
+      memo: '내부 압력 → SDP810 High 포트 1곳만 연결 · 내경 4 / 외경 6 / 두께 1mm · 최소 굽힘 반경 60mm로 배치 · 1m 구매 후 재단',
+      points: T.tubePts, visible: true, locked: false
+    });
+    items.push(C('sdp810_mount', {
+      id: mount, name: '차압 센서 외부 고정 블록 (아크릴 10T)',
+      category: 'structure', x: T.sensorX, y: n2(T.sensorY + 0.4875), z: n2(T.outZ + 1.525), sx: 3.2, sy: 1.2, sz: 3.05,
+      color: '#7cc4ea', opacity: 0.5, holeDy: -0.095, sdpKit: true, matesWith: [sensorId],
+      memo: '벽 외면에 접착(벽 관통 나사 없음) · M2.5×25 나사 2개를 정면에서 풀어 센서 교체 · 나사 구멍은 깊이 8mm 막힌 구멍 · 조임 0.1N·m'
+    }));
+    items.push({
+      id: wire, kind: 'pipe_path', name: '차압 센서 전선 (I2C 4심)',
+      category: 'control', x: 0, y: 0, z: 0, sx: 0.3, sy: 0.3, sz: 0.3, rx: 0, ry: 0, rz: 0,
+      diameter: 0.3, smooth: true, sdpKit: true, color: '#2b3038', opacity: 1, pin: 'I2C D20/21',
+      matesWith: [sensorId].concat(mates || []),
+      memo: '전 구간 청정 구역 외부 · SCL/VDD/GND/SDA · 20cm를 넘는 I2C 배선이므로 저속(100kHz 이하)·풀업 확인 필요',
+      points: filletPath([T.wireStart].concat(wireRoute(T)), 1.0), visible: true, locked: false
+    });
+  }
+
   function pushCoreFilterStack(items, L, ids) {
     var s = L.spec;
     var a = L.air;
@@ -205,15 +323,15 @@
       gasketTop: 'gasket_top', fanLedge: 'w_fan_ledge', fanPlate: 'w_ffu_deck'
     });
 
-    function frontPanel(id, name, x0, x1, y0, y1, color, memo) {
+    function frontPanel(id, name, x0, x1, y0, y1, color, memo, cutouts) {
       items.push(C('acrylic_wall', {
         id: id, name: name,
         x: mid(x0, x1), y: mid(y0, y1), z: L.frontZ, sx: n2(x1 - x0), sy: n2(y1 - y0), sz: L.ta,
-        material: 'acrylic_3t', color: color, opacity: 0.18, memo: memo
+        material: 'acrylic_3t', color: color, opacity: 0.18, memo: memo, cutouts: cutouts || []
       }));
     }
     frontPanel('w_front_c', '앞판 C 하부 리턴 (아크릴 3T)', L.outL, L.outR, 0, L.seamFloor, '#9fd8ff', '하부 챔버 전면 기밀판');
-    frontPanel('w_front_b', '앞판 B 청정 구역 (아크릴 3T)', L.outL, L.partX, L.seamFloor, L.seamDeck, '#a5d8ff', '청정 구역 전면 관찰용 아크릴 (내부 센서 편집 시 눈 아이콘으로 숨김 가능)');
+    frontPanel('w_front_b', '앞판 B 청정 구역 (아크릴 3T)', L.outL, L.partX, L.seamFloor, L.seamDeck, '#a5d8ff', '청정 구역 전면 관찰용 아크릴 (내부 센서 편집 시 눈 아이콘으로 숨김 가능)', [tapCutout(L, mid(L.outL, L.partX), mid(L.seamFloor, L.seamDeck))]);
     frontPanel('w_front_d', '앞판 D 에어샤워 (아크릴 3T)', L.partX, L.outR, L.seamFloor, L.seamDeck, '#ffd8a8', '에어샤워실 전면 관찰용 아크릴');
     frontPanel('w_front_hepa', '앞판 HEPA 점검판 (아크릴 3T)', L.outL, L.partX, L.seamDeck, L.seamPlate, '#9fd8ff', '떼어 내고 HEPA 필터를 앞으로 교체');
     frontPanel('w_front_a', '앞판 A 상류 챔버 (아크릴 3T)', L.outL, L.partX, L.seamPlate, L.roofTop, '#9fd8ff', '상류 챔버 전면 투명 아크릴 · 떼어 내고 팬 점검');
@@ -418,11 +536,7 @@
       x: n2(L.outL - 0.96), y: L.senseY, z: n2(L.zF - 2.4), sx: 4.4, sy: 5.9, sz: 1.6, rx: 0, ry: -90, rz: 0,
       pin: 'D25', memo: '외부 비교 · 열대류 히터 수직 설치 · 전면 광학부(-X) 외기 개방'
     }));
-    items.push(C('sdp810', {
-      id: 's_sdp', name: 'SDP810 (차압 센서)',
-      x: 4, y: n2(L.cleanTop - 4.3), z: n2(L.zB + 0.9), sx: 2.8, sy: 2.4, sz: 1.8, rx: 0, ry: 0, rz: 0,
-      pin: 'I2C D20/21', memo: '양압(+5~15Pa) 차압 모니터링 · 전면(+Z) · 바브 노즐(+Y) 상단 배관'
-    }));
+    items.push(sensorWithTube('s_sdp', L, '양압(+5~15Pa) 차압 모니터링 · 앞 아크릴 외부 설치 · High(+) = 청정 구역 내부, Low(−) = 외부 대기 개방 · 포트 하향'));
     items.push(C('mq135', {
       id: 's_mq_in', name: 'MQ-135 (유해가스 센서)',
       x: 4, y: n2(L.floorTop + 5), z: n2(L.zB + 1.26), sx: 2.0, sy: 2.36, sz: 3.2, rx: 90, ry: 0, rz: 0,
@@ -515,6 +629,22 @@
       locked: false
     });
 
+    pushPressureTapKit(items, L, 'sdp_', 's_sdp', function (T) {
+      var wx = n2(L.outL - 0.5), dx = n2(L.ductMinX - 0.5);
+      var dz = n2(L.ductZ + s.ductW / 2 + t + 0.5), bz = n2(L.outB - 0.5);
+      var boxL = n2(W / 2 - cb.w / 2);
+      return [
+        [T.sensorX, n2(L.seamDeck - 0.5), n2(T.sensorZ + 0.275)],
+        [wx, n2(L.seamDeck - 0.5), n2(L.outF + 0.5)],
+        [wx, n2(L.seamDeck - 1), dz],
+        [dx, n2(L.seamDeck - 2), dz],
+        [dx, n2(L.seamDeck - 4), bz],
+        [n2(boxL - 0.8), 17, bz],
+        [n2(boxL - 0.8), 16, n2(cbZ + cb.d / 2 - 2)],
+        [boxL, 16, n2(cbZ + cb.d / 2 - 2)]
+      ];
+    });
+
     return items;
   }
 
@@ -540,7 +670,7 @@
       gasketTop: 'cw_gasket_top', fanLedge: 'cw_fan_ledge', fanPlate: 'cw_roof'
     });
     items.push(C('wall', { id: 'cw_back', name: '뒷벽 (포맥스 5T)', x: W / 2, y: wallY, z: L.backZ, sx: outW, sy: wallH, sz: t, material: 'formax_white_5t' }));
-    items.push(C('acrylic_wall', { id: 'cw_front', name: '앞벽 (투명 아크릴 3T)', x: W / 2, y: L.seamDeck / 2, z: L.frontZ, sx: frontW, sy: L.seamDeck, sz: L.ta, material: 'acrylic_3t', opacity: 0.2 }));
+    items.push(C('acrylic_wall', { id: 'cw_front', name: '앞벽 (투명 아크릴 3T)', x: W / 2, y: L.seamDeck / 2, z: L.frontZ, sx: frontW, sy: L.seamDeck, sz: L.ta, material: 'acrylic_3t', opacity: 0.2, cutouts: [tapCutout(L, W / 2, L.seamDeck / 2)] }));
     items.push(C('acrylic_wall', { id: 'cw_front_hepa', name: 'HEPA 점검판 (투명 아크릴 3T)', x: W / 2, y: mid(L.seamDeck, L.plateTop), z: L.frontZ, sx: frontW, sy: n2(L.plateTop - L.seamDeck), sz: L.ta, material: 'acrylic_3t', opacity: 0.2 }));
     items.push(C('wall', {
       id: 'cw_left', name: '왼벽 (케이블홀 타공)', x: -t / 2, y: wallY, z: 0, sx: D, sy: wallH, sz: t, ry: 90,
@@ -571,9 +701,22 @@
     }));
     items.push(C('pm_g7', { id: 'cw_pm', name: 'PM-G7 (미세먼지 센서)', x: W / 2, y: L.senseY, z: n2(L.zB + 1.9), sx: 4.7, sy: 1.2, sz: 3.6, rx: 0, ry: 180, rz: 0, pin: 'D17', memo: '흡기/배기구 및 P3 점퍼핀(+Z) 챔버 중앙 개방' }));
     items.push(C('sht31', { id: 'cw_sht', name: 'SHT31 (정밀 온습도 센서)', x: n2(W / 2 - 4.5), y: L.senseY, z: n2(L.zB + 0.2), sx: 1.8, sy: 1.3, sz: 0.4, rx: 0, ry: 0, rz: 0, pin: 'I2C 0x44', memo: 'PTFE 투과창(+Z) 챔버 내부' }));
-    items.push(C('sdp810', { id: 'cw_sdp', name: 'SDP810 (차압 센서)', x: 4, y: n2(L.cleanTop - 4.3), z: n2(L.zB + 0.9), sx: 2.8, sy: 2.4, sz: 1.8, rx: 0, ry: 0, rz: 0, pin: 'I2C D20/21', memo: '전면(+Z) · 바브 노즐(+Y) 상단' }));
+    items.push(sensorWithTube('cw_sdp', L, '앞 아크릴 외부 설치 · High(+) = 청정 구역 내부, Low(−) = 외부 대기 개방 · 포트 하향'));
     items.push(C('arduino_mega', { id: 'cw_mega', name: 'Arduino Mega 2560', x: n2(L.dL + 16), y: 1, z: 0 }));
     items.push(C('rpi4', { id: 'cw_pi', name: 'Raspberry Pi 4', x: n2(L.dL + 16), y: 1.2, z: -7 }));
+
+    pushPressureTapKit(items, L, 'cw_sdp_', 'cw_sdp', function (T) {
+      var ex = n2(W + t - 0.4), megaL = n2(L.dL + 16 - 5.7);
+      return [
+        [T.sensorX, n2(L.seamDeck - 0.5), n2(T.sensorZ + 0.275)],
+        [ex, n2(L.seamDeck - 0.5), n2(L.outF + 0.3)],
+        [ex, 0.4, n2(L.outF + 0.3)],
+        [n2(ex + 2.5), 0.4, n2(L.outF + 0.3)],
+        [n2(megaL - 2.5), 0.4, 6],
+        [n2(megaL - 2.5), 1, 1.8],
+        [megaL, 1, 1.8]
+      ];
+    }, ['cw_mega']);
     return items;
   }
 

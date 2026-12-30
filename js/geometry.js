@@ -1447,6 +1447,65 @@
     return _sdp810BottomTex;
   }
 
+  var _sdpPortTex = {};
+  function getSdpPortTexture(high) {
+    var key = high ? 'high' : 'low';
+    if (_sdpPortTex[key]) return _sdpPortTex[key];
+    var canvas = document.createElement('canvas');
+    canvas.width = 256;
+    canvas.height = 320;
+    var ctx = canvas.getContext('2d');
+    ctx.fillStyle = high ? '#b42318' : '#1d4ed8';
+    ctx.fillRect(0, 0, 256, 320);
+    ctx.fillStyle = '#ffffff';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = '800 76px "Segoe UI", Arial, sans-serif';
+    ctx.fillText(high ? 'HIGH' : 'LOW', 128, 62);
+    ctx.font = '800 110px "Segoe UI", Arial, sans-serif';
+    ctx.fillText(high ? '+' : '\u2212', 128, 152);
+    ctx.font = '700 66px "Malgun Gothic", "Segoe UI", sans-serif';
+    ctx.fillText(high ? '내부' : '대기', 128, 256);
+    _sdpPortTex[key] = makeSharedCanvasTex(canvas);
+    return _sdpPortTex[key];
+  }
+
+  function addSdpPortLabels(root, clippingPlanes) {
+    [[-0.72, true], [0.72, false]].forEach(function (p) {
+      var mat = makeStandardMat('#ffffff', { map: getSdpPortTexture(p[1]), roughness: 0.6, metalness: 0.02 }, clippingPlanes);
+      var label = new THREE.Mesh(new THREE.PlaneGeometry(0.58, 0.725), mat);
+      label.rotation.x = Math.PI;
+      label.position.set(p[0], -0.42, -0.906);
+      root.add(label);
+    });
+  }
+
+  function addSdpWireCap(root, yBodyBot, clippingPlanes) {
+    var capMat = makeStandardMat('#4aa828', { roughness: 0.5, metalness: 0.02 }, clippingPlanes);
+    var plate = new THREE.Mesh(new THREE.BoxGeometry(2.896, 0.35, 1.783), capMat);
+    plate.position.set(0, yBodyBot - 0.176, 0);
+    plate.castShadow = true;
+    root.add(plate);
+    [-1, 1].forEach(function (s) {
+      var lip = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.488, 1.0), capMat);
+      lip.position.set(s * 1.388, yBodyBot + 0.02, 0);
+      root.add(lip);
+    });
+    var housing = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.42, 0.46), makeStandardMat('#ece7da', { roughness: 0.55 }, clippingPlanes));
+    housing.position.set(0, yBodyBot - 0.41, -0.275);
+    root.add(housing);
+    [[-0.30, '#3b82f6'], [-0.10, '#23272e'], [0.10, '#e03131'], [0.30, '#f2c037']].forEach(function (c) {
+      var curve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(c[0], yBodyBot - 0.60, -0.275),
+        new THREE.Vector3(c[0] * 0.75, yBodyBot - 0.68, -0.275),
+        new THREE.Vector3(c[0] * 0.25, yBodyBot - 0.80, -0.275),
+        new THREE.Vector3(c[0] * 0.18, yBodyBot - 0.88, -0.275)
+      ]);
+      var core = new THREE.Mesh(new THREE.TubeGeometry(curve, 12, 0.042, 8, false), makeStandardMat(c[1], { roughness: 0.5 }, clippingPlanes));
+      root.add(core);
+    });
+  }
+
   function buildSDP810(item, group, clippingPlanes) {
     var w = Math.max(0.5, Number(item.sx) || 2.8);
     var h = Math.max(0.5, Number(item.sy) || 2.4);
@@ -1460,10 +1519,14 @@
       return o;
     }
 
-    var W = 2.8, H = 2.4, D = 1.8;
+    var tubeSpec = item.portSpec === 'sdp81x_v1_1';
+    var W = tubeSpec ? 2.9 : 2.8, H = tubeSpec ? 2.705 : 2.4, D = 1.8;
+    var scaled = new THREE.Group();
+    scaled.scale.set(w / W, h / H, d / D);
+    group.add(scaled);
     var root = new THREE.Group();
-    root.scale.set(w / W, h / H, d / D);
-    group.add(root);
+    root.position.y = tubeSpec ? -0.0925 : 0;
+    scaled.add(root);
 
     var bodyMat = makeStandardMat('#17191E', mOpts({ roughness: 0.42, metalness: 0.08 }), clippingPlanes);
     var rimMat  = makeStandardMat('#2E333D', mOpts({ roughness: 0.36, metalness: 0.12 }), clippingPlanes);
@@ -1512,6 +1575,28 @@
     root.add(rLintel);
 
     // 2. Left & right +-shaped semicircular mounting ears (total width 28 mm) + side bosses
+    function addTubeSpecEar(sideSign) {
+      var eShape = new THREE.Shape();
+      eShape.moveTo(0, -0.34);
+      eShape.lineTo(0.12 * sideSign, -0.34);
+      if (sideSign > 0) {
+        eShape.absarc(0.12, 0, 0.25, -Math.PI / 2, Math.PI / 2, false);
+      } else {
+        eShape.absarc(-0.12, 0, 0.25, Math.PI * 1.5, Math.PI * 0.5, true);
+      }
+      eShape.lineTo(0, 0.34);
+      eShape.closePath();
+      var hole = new THREE.Path();
+      hole.absarc(0.12 * sideSign, 0, 0.145, 0, Math.PI * 2, true);
+      eShape.holes.push(hole);
+      var eGeo = new THREE.ExtrudeGeometry(eShape, { depth: D, bevelEnabled: false, curveSegments: 20 });
+      eGeo.translate(0, 0, -D / 2);
+      var ear = new THREE.Mesh(eGeo, rimMat);
+      ear.position.set(sideSign * (bodyW / 2 - 0.02), -0.30, 0);
+      ear.castShadow = !isTrans;
+      root.add(ear);
+    }
+
     function addMountingEar(sideSign) {
       var eShape = new THREE.Shape();
       eShape.moveTo(0, -0.34);
@@ -1544,8 +1629,10 @@
       bossRear.position.set(sideSign * (bodyW / 2 + 0.04), -0.30, -0.42);
       root.add(bossRear);
     }
-    addMountingEar(-1);
-    addMountingEar(1);
+    (tubeSpec ? [addTubeSpecEar] : [addMountingEar]).forEach(function (addEar) {
+      addEar(-1);
+      addEar(1);
+    });
 
     // 3. Top dual barb hose nozzles (LatheGeometry, 10 mm apart, z = +0.18, hollow Ø 2 mm bore)
     var lathePts = [
@@ -1562,17 +1649,27 @@
       new THREE.Vector2(0.10, 1.10),
       new THREE.Vector2(0.10, 0.72)
     ];
+    if (tubeSpec) {
+      lathePts = [
+        [0.10, 0.00], [0.20, 0.00], [0.20, 0.26], [0.40, 0.26], [0.40, 0.385], [0.20, 0.385],
+        [0.20, 0.705], [0.26, 0.705], [0.175, 1.12], [0.175, 1.35], [0.10, 1.35], [0.10, 0.97]
+      ].map(function (p) { return new THREE.Vector2(p[0], p[1]); });
+    }
+    var nozzleX = tubeSpec ? 0.63 : 0.50;
+    var nozzleY = tubeSpec ? yBodyTop : yBodyTop - 0.01;
+    var nozzleZ = tubeSpec ? 0.45 : 0.18;
     var nozzleGeo = new THREE.LatheGeometry(lathePts, 24);
-    [-0.50, 0.50].forEach(function (nx) {
+    [-nozzleX, nozzleX].forEach(function (nx) {
       var noz = new THREE.Mesh(nozzleGeo, bodyMat);
-      noz.position.set(nx, yBodyTop - 0.01, 0.18);
+      noz.position.set(nx, nozzleY, nozzleZ);
       noz.castShadow = !isTrans;
       noz.receiveShadow = true;
       root.add(noz);
       var borePlug = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.095, 0.04, 16), boreMat);
-      borePlug.position.set(nx, yBodyTop + 0.74, 0.18);
+      borePlug.position.set(nx, tubeSpec ? yBodyTop + 1.0 : yBodyTop + 0.74, nozzleZ);
       root.add(borePlug);
     });
+    if (tubeSpec) addSdpPortLabels(root, clippingPlanes);
 
     // 4. Recessed dark green internal PCB facing -Y (SENSIRION, 1230319, 1 = SCL at x = +0.30)
     var pcbGeo = new THREE.PlaneGeometry(2.04, 1.64);
@@ -1587,9 +1684,10 @@
     // x = -0.30 (SDA) · -0.10 (GND) · +0.10 (VDD) · +0.30 (SCL Pin 1)
     [-0.30, -0.10, 0.10, 0.30].forEach(function (px) {
       var pin = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.48, 0.05), metalMat);
-      pin.position.set(px, -0.96, -0.66);
+      pin.position.set(px, -0.96, tubeSpec ? -0.275 : -0.66);
       root.add(pin);
     });
+    if (item.wireCap) addSdpWireCap(root, yBodyBot, clippingPlanes);
 
     // 6. Four corner snap-fit fixing legs with outward bottom barb catches
     [[-0.94, -0.64, -1], [0.94, -0.64, 1], [-0.94, 0.64, -1], [0.94, 0.64, 1]].forEach(function (lg) {
@@ -6948,9 +7046,220 @@
     return CRStudio.round(total, 2);
   };
 
+  function buildSweptTube(item, group, clippingPlanes) {
+    var vecs = item.points.map(function (p) { return new THREE.Vector3(p[0], p[1], p[2]); });
+    var curve = new THREE.CatmullRomCurve3(vecs, false, 'centripetal');
+    curve.arcLengthDivisions = Math.max(200, vecs.length * 12);
+    var total = curve.getLength();
+    var ro = Math.max(0.05, (Number(item.diameter) || Number(item.sx) || 0.6) / 2);
+    var ri = Math.min(ro - 0.01, Math.max(0, (Number(item.innerDiameter) || 0) / 2));
+    var hollow = ri > 0.01;
+    var wallK = ro * ro - ri * ri;
+    var flare = hollow && Array.isArray(item.endFit) ? item.endFit : [];
+    var steps = Math.min(480, Math.max(24, Math.ceil(total / (hollow ? 0.05 : ro * 0.8))));
+    var segs = hollow ? 32 : 12;
+    var frames = curve.computeFrenetFrames(steps, false);
+
+    function innerAt(fromEnd) {
+      if (!flare.length) return ri;
+      if (fromEnd >= flare[flare.length - 1][0]) return ri;
+      for (var i = 0; i < flare.length - 1; i++) {
+        var a = flare[i], b = flare[i + 1];
+        if (fromEnd >= a[0] && fromEnd <= b[0]) {
+          return a[1] + (b[1] - a[1]) * ((fromEnd - a[0]) / Math.max(1e-6, b[0] - a[0]));
+        }
+      }
+      return flare[0][1];
+    }
+
+    function shell(inner) {
+      var pos = [], nor = [], idx = [];
+      for (var i = 0; i <= steps; i++) {
+        var u = i / steps;
+        var c = curve.getPointAt(u);
+        var rIn = innerAt(total * (1 - u));
+        var rr = inner ? rIn : (hollow ? Math.sqrt(rIn * rIn + wallK) : ro);
+        for (var j = 0; j <= segs; j++) {
+          var ang = (j / segs) * Math.PI * 2;
+          var n = frames.normals[i].clone().multiplyScalar(Math.cos(ang)).add(frames.binormals[i].clone().multiplyScalar(Math.sin(ang)));
+          pos.push(c.x + n.x * rr, c.y + n.y * rr, c.z + n.z * rr);
+          if (inner) nor.push(-n.x, -n.y, -n.z); else nor.push(n.x, n.y, n.z);
+        }
+      }
+      for (var a = 0; a < steps; a++) {
+        for (var b = 0; b < segs; b++) {
+          var p0 = a * (segs + 1) + b, p1 = p0 + segs + 1;
+          idx.push(p0, p1, p0 + 1, p1, p1 + 1, p0 + 1);
+        }
+      }
+      var geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+      geo.setIndex(idx);
+      return geo;
+    }
+
+    var op = item.opacity !== undefined ? Number(item.opacity) : 1;
+    var outerMat = makeStandardMat(item.color || '#cfefff', { opacity: op, transparent: op < 0.999, roughness: hollow ? 0.12 : 0.5, metalness: 0.02, side: THREE.DoubleSide }, clippingPlanes);
+    var outer = new THREE.Mesh(shell(false), outerMat);
+    outer.castShadow = op > 0.999;
+    outer.renderOrder = hollow ? 3 : 0;
+    group.add(outer);
+
+    if (hollow) {
+      var innerMat = makeStandardMat('#eefaff', { opacity: Math.min(1, op * 0.6), transparent: true, roughness: 0.2, metalness: 0.02, side: THREE.DoubleSide }, clippingPlanes);
+      var innerMesh = new THREE.Mesh(shell(true), innerMat);
+      innerMesh.renderOrder = 2;
+      group.add(innerMesh);
+    }
+
+    [0, 1].forEach(function (u) {
+      var rIn = innerAt(total * (1 - u));
+      var rOut = hollow ? Math.sqrt(rIn * rIn + wallK) : ro;
+      var capGeo = hollow ? new THREE.RingGeometry(rIn, rOut, segs) : new THREE.CircleGeometry(rOut, segs);
+      var capMat = makeStandardMat(hollow ? '#8fcbe6' : (item.color || '#23272e'), { opacity: hollow ? 0.85 : op, transparent: hollow || op < 0.999, roughness: 0.4, side: THREE.DoubleSide }, clippingPlanes);
+      var cap = new THREE.Mesh(capGeo, capMat);
+      cap.position.copy(curve.getPointAt(u));
+      cap.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), curve.getTangentAt(u).normalize());
+      cap.renderOrder = 3;
+      group.add(cap);
+    });
+  }
+
+  function threadedProfile(rInner, rMinor, rMajor, y0, y1, pitch) {
+    var pts = [new THREE.Vector2(rInner, y0), new THREE.Vector2(rMinor, y0)];
+    var y = y0;
+    while (y + pitch <= y1 + 1e-6) {
+      pts.push(new THREE.Vector2(rMajor, y + pitch * 0.5));
+      pts.push(new THREE.Vector2(rMinor, y + pitch));
+      y += pitch;
+    }
+    pts.push(new THREE.Vector2(rMinor, y1), new THREE.Vector2(rInner, y1));
+    return pts;
+  }
+
+  function polygonRing(sides, rOuter, rHole, depth, rippled) {
+    var shape = new THREE.Shape();
+    for (var i = 0; i < sides; i++) {
+      var ang = (i / sides) * Math.PI * 2;
+      var rr = rippled && i % 2 ? rOuter * 0.955 : rOuter;
+      if (i === 0) shape.moveTo(Math.cos(ang) * rr, Math.sin(ang) * rr);
+      else shape.lineTo(Math.cos(ang) * rr, Math.sin(ang) * rr);
+    }
+    shape.closePath();
+    var hole = new THREE.Path();
+    hole.absarc(0, 0, rHole, 0, Math.PI * 2, true);
+    shape.holes.push(hole);
+    return new THREE.ExtrudeGeometry(shape, { depth: depth, bevelEnabled: false, curveSegments: 24 });
+  }
+
+  function buildBulkheadTap(item, group, clippingPlanes) {
+    var SX = 1.3, SY = 2.0, SZ = 2.1;
+    var scaled = new THREE.Group();
+    scaled.scale.set((Number(item.sx) || SX) / SX, (Number(item.sy) || SY) / SY, (Number(item.sz) || SZ) / SZ);
+    group.add(scaled);
+    var root = new THREE.Group();
+    root.position.set(0, -0.35, -SZ / 2);
+    scaled.add(root);
+
+    var nickel = makeStandardMat('#cdd3d9', { metalness: 0.22, roughness: 0.34, side: THREE.DoubleSide }, clippingPlanes);
+    var nickelDark = makeStandardMat('#a3abb4', { metalness: 0.22, roughness: 0.42, side: THREE.DoubleSide }, clippingPlanes);
+    var rubber = makeStandardMat('#14171b', { metalness: 0, roughness: 0.92, side: THREE.DoubleSide }, clippingPlanes);
+    var dark = makeStandardMat('#0a0c0e', { roughness: 0.95, side: THREE.DoubleSide }, clippingPlanes);
+
+    function add(geo, mat, x, y, z) {
+      var m = new THREE.Mesh(geo, mat);
+      m.position.set(x || 0, y || 0, z || 0);
+      m.castShadow = true;
+      m.receiveShadow = true;
+      root.add(m);
+      return m;
+    }
+
+    var body = add(new THREE.LatheGeometry(threadedProfile(0.21, 0.36, 0.40, 0, 0.7, 0.075), 40), nickel);
+    body.rotation.x = Math.PI / 2;
+    var bore = add(new THREE.CylinderGeometry(0.212, 0.212, 0.80, 28, 1, true), nickelDark, 0, 0, 0.40);
+    bore.rotation.x = Math.PI / 2;
+    add(new THREE.RingGeometry(0.125, 0.215, 28), nickel, 0, 0, 0.80);
+    add(new THREE.CircleGeometry(0.125, 24), dark, 0, 0, 0.803);
+
+    var packing = add(polygonRing(48, 0.60, 0.40, 0.094, false), rubber, 0, 0, 0.606);
+    packing.castShadow = false;
+    var hex = add(polygonRing(6, 0.5774, 0.21, 0.40, false), nickel, 0, 0, 0.70);
+    addEdges(hex, hex.geometry, '#6b737c', 0.8, 25, clippingPlanes);
+
+    add(polygonRing(40, 0.36, 0.20, 0.08, false), rubber, 0, 0, 1.10);
+    var collar = add(new THREE.CylinderGeometry(0.33, 0.33, 0.13, 28), nickelDark, 0, 0, 1.235);
+    collar.rotation.x = Math.PI / 2;
+    var elbow = add(new THREE.BoxGeometry(0.80, 0.80, 0.74), nickel, 0, 0, 1.67);
+    addEdges(elbow, elbow.geometry, '#6b737c', 0.8, 25, clippingPlanes);
+    var top = add(new THREE.CylinderGeometry(0.33, 0.33, 0.06, 28), nickelDark, 0, 0, 2.07);
+    top.rotation.x = Math.PI / 2;
+    add(new THREE.BoxGeometry(0.56, 0.08, 0.012), dark, 0, 0, 2.098);
+
+    add(new THREE.CylinderGeometry(0.30, 0.34, 0.15, 28), nickelDark, 0, 0.475, 1.70);
+    var barb = add(new THREE.LatheGeometry([
+      new THREE.Vector2(0.125, 0.50), new THREE.Vector2(0.195, 0.50), new THREE.Vector2(0.195, 1.28),
+      new THREE.Vector2(0.175, 1.35), new THREE.Vector2(0.125, 1.35)
+    ], 28), nickel, 0, 0, 1.70);
+    barb.castShadow = false;
+    var nut = add(polygonRing(56, 0.425, 0.304, 0.80, true), nickel, 0, 1.35, 1.70);
+    nut.rotation.x = Math.PI / 2;
+    addEdges(nut, nut.geometry, '#7b848d', 0.35, 12, clippingPlanes);
+  }
+
+  function buildSdpMountBlock(item, group, clippingPlanes) {
+    var SX = 3.2, SY = 1.2, SZ = 3.05;
+    var root = new THREE.Group();
+    root.scale.set((Number(item.sx) || SX) / SX, (Number(item.sy) || SY) / SY, (Number(item.sz) || SZ) / SZ);
+    group.add(root);
+    var blockD = 1.0;
+    var back = -SZ / 2;
+    var holeY = Number(item.holeDy) || 0;
+    var steel = makeStandardMat('#c6ccd3', { metalness: 0.25, roughness: 0.32 }, clippingPlanes);
+    var slotMat = makeStandardMat('#1b1f24', { roughness: 0.9 }, clippingPlanes);
+
+    var shape = new THREE.Shape();
+    shape.moveTo(-SX / 2, -SY / 2);
+    shape.lineTo(SX / 2, -SY / 2);
+    shape.lineTo(SX / 2, SY / 2);
+    shape.lineTo(-SX / 2, SY / 2);
+    shape.closePath();
+    var block = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: blockD, bevelEnabled: false }),
+      makeStandardMat(item.color || '#7cc4ea', { opacity: item.opacity !== undefined ? item.opacity : 0.55, transparent: true, roughness: 0.18 }, clippingPlanes));
+    block.position.z = back;
+    root.add(block);
+    addEdges(block, block.geometry, '#2f7fae', 0.9, 25, clippingPlanes);
+
+    [-1.2, 1.2].forEach(function (hx) {
+      var shank = new THREE.Mesh(new THREE.CylinderGeometry(0.125, 0.125, 2.5, 18), steel);
+      shank.rotation.x = Math.PI / 2;
+      shank.position.set(hx, holeY, back + 2.85 - 1.25);
+      root.add(shank);
+      var washer = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.05, 24), steel);
+      washer.rotation.x = Math.PI / 2;
+      washer.position.set(hx, holeY, back + 2.825);
+      root.add(washer);
+      var head = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.235, 0.20, 24), steel);
+      head.rotation.x = Math.PI / 2;
+      head.position.set(hx, holeY, back + 2.95);
+      root.add(head);
+      [0, Math.PI / 2].forEach(function (rz) {
+        var slot = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.05, 0.02), slotMat);
+        slot.position.set(hx, holeY, back + 3.045);
+        slot.rotation.z = rz;
+        root.add(slot);
+      });
+    });
+  }
+
   function buildPipePath(item, group, clippingPlanes) {
     var pts = Array.isArray(item.points) ? item.points : [];
     if (pts.length < 2) return;
+    if (item.smooth) {
+      buildSweptTube(item, group, clippingPlanes);
+      return;
+    }
     var r = Math.max(0.15, (Number(item.diameter) || Number(item.sx) || 1.2) / 2);
     var mat = makeStandardMat(item.color || '#4dabf7', {
       opacity: item.opacity !== undefined ? item.opacity : 0.78,
@@ -8091,6 +8400,10 @@
       buildMQ135(item, group, clippingPlanes);
     } else if (item.kind === 'sdp810') {
       buildSDP810(item, group, clippingPlanes);
+    } else if (item.kind === 'bulkhead_tap_m5') {
+      buildBulkheadTap(item, group, clippingPlanes);
+    } else if (item.kind === 'sdp810_mount') {
+      buildSdpMountBlock(item, group, clippingPlanes);
     } else if (item.kind === 'dht11') {
       buildDHT11(item, group, clippingPlanes);
     } else if (item.kind === 'ov5647') {

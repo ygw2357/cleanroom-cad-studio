@@ -1805,6 +1805,7 @@
   var FAN_BOARD_UNO_VER = '20261229_3';
   var CLEANROOM_LAYOUT_VER = '20261229_240x200x200';
   var CLEAN_SENSOR_REMOVAL_VER = '20261230_bh1750';
+  var SDP_EXTERNAL_VER = '20261230_sdp_external';
   var LAYOUT_BACKUP_KEY = 'cr_studio_layout_backup_v1';
   var LAYOUT_BOARD_IDS = ['my_full_model', 'clean_zone'];
   var VALID_BOARD_IDS = ['colleague_sync', 'my_full_model', 'clean_zone', 'uno_fan_board', 'empty_workbench'];
@@ -1852,6 +1853,34 @@
     LAYOUT_BOARD_IDS.forEach(function (id) {
       if (!Array.isArray(boards[id])) return;
       boards[id] = boards[id].filter(function (it) { return !it || it.kind !== 'bh1750'; });
+    });
+  }
+
+  function moveSdpOutsideCleanZone(boards) {
+    if (!boards || typeof boards !== 'object') return;
+    var poseKeys = ['x', 'y', 'z', 'sx', 'sy', 'sz', 'rx', 'ry', 'rz', 'portSpec', 'wireCap', 'memo'];
+    [['my_full_model', 'w_front_b'], ['clean_zone', 'cw_front']].forEach(function (b) {
+      var list = boards[b[0]];
+      if (!Array.isArray(list)) return;
+      var tpl = CRStudio.Templates.get(b[0]);
+      var ref = tpl.filter(function (it) { return it.kind === 'sdp810'; })[0];
+      var sensor = ref && list.filter(function (it) { return it && it.id === ref.id && it.kind === 'sdp810'; })[0];
+      if (!sensor || sensor.portSpec === ref.portSpec) return;
+      poseKeys.forEach(function (k) { sensor[k] = ref[k]; });
+      var refPanel = tpl.filter(function (it) { return it.id === b[1]; })[0];
+      var panel = list.filter(function (it) { return it && it.id === b[1]; })[0];
+      if (refPanel && panel) {
+        var hole = Object.assign({}, refPanel.cutouts[0]);
+        hole.u = round(refPanel.x + hole.u - (Number(panel.x) || 0), 3);
+        hole.v = round(refPanel.y + hole.v - (Number(panel.y) || 0), 3);
+        panel.cutouts = (Array.isArray(panel.cutouts) ? panel.cutouts : []).filter(function (c) { return c && c.id !== hole.id; });
+        panel.cutouts.push(hole);
+      }
+      tpl.forEach(function (it) {
+        if (!it.sdpKit) return;
+        if (list.some(function (cur) { return cur && cur.id === it.id; })) return;
+        list.push(JSON.parse(JSON.stringify(it)));
+      });
     });
   }
 
@@ -1928,6 +1957,7 @@
       fanBoardUnoVer: FAN_BOARD_UNO_VER,
       layoutVer: CLEANROOM_LAYOUT_VER,
       cleanSensorRemovalVer: CLEAN_SENSOR_REMOVAL_VER,
+      sdpExternalVer: SDP_EXTERNAL_VER,
       colleagueVer: colVer,
       activeId: 'colleague_sync',
       emptyBoardName: '',
@@ -1963,6 +1993,13 @@
           }
           if (parsed.cleanSensorRemovalVer !== CLEAN_SENSOR_REMOVAL_VER) {
             removeRetiredCleanSensors(store.boards);
+          }
+          if (parsed.sdpExternalVer !== SDP_EXTERNAL_VER) {
+            if (backupLayoutBoards(store.boards, 'before_sdp_external')) {
+              moveSdpOutsideCleanZone(store.boards);
+            } else {
+              store.sdpExternalVer = parsed.sdpExternalVer || '';
+            }
           }
           if (parsed.p12ProEmptyCircuitVer !== P12PRO_EMPTY_CIRCUIT_VER) {
             store.circuits.empty_workbench = getDefaultCircuitForBoard('empty_workbench');
