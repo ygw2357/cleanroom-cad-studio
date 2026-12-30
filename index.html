@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>클린룸 3D 만들기 — 쉬운 클린룸 CAD</title>
-  <link rel="stylesheet" href="css/style.css?v=20261229_6">
+  <link rel="stylesheet" href="css/style.css?v=20261230_6">
 </head>
 <body class="ws-3d">
   <!-- ===== 2-Row Clean Tinkercad-style Top Chrome ===== -->
@@ -23,17 +23,27 @@
           <option value="my_full_model">내 모델 (전체)</option>
           <option value="clean_zone">청정 구역</option>
           <option value="uno_fan_board">12V 팬보드 · 우노 연결</option>
+          <option value="uno_dust_sensors">미세먼지 2종 · 우노 연결</option>
           <option value="empty_workbench">빈 작업판</option>
         </select>
         <button id="btn-board-manage" class="tc-btn sm tc-board-rename-btn" title="빈 작업판 이름 바꾸기 / 새로 시작" hidden>✎ 이름 설정</button>
         <span id="status-msg" class="tc-status">준비 완료</span>
       </div>
 
-      <nav class="tc-mode-tabs" aria-label="작업 모드 전환">
-        <button data-ws="3d" class="active">3D 만들기</button>
-        <button data-ws="circuit">회로 연결</button>
-        <button data-ws="bom">부품표 · 재단표</button>
-      </nav>
+      <div class="tc-h-right">
+        <div id="arduino-top-bar" class="arduino-top-bar">
+          <button id="btn-arduino-connect" class="tc-btn arduino-conn-btn" title="USB로 연결된 아두이노(Web Serial 9600 bps) 연결/해제">
+            <span id="arduino-conn-dot" class="conn-dot" aria-hidden="true"></span>
+            <span id="arduino-conn-lbl">🔌 아두이노 연결</span>
+          </button>
+          <button id="btn-serial-monitor" class="tc-btn sm serial-mon-btn" title="아두이노 실시간 시리얼 모니터 열기/닫기">📟 시리얼</button>
+        </div>
+        <nav class="tc-mode-tabs" aria-label="작업 모드 전환">
+          <button data-ws="3d" class="active">3D 만들기</button>
+          <button data-ws="circuit">회로 연결</button>
+          <button data-ws="bom">부품표 · 재단표</button>
+        </nav>
+      </div>
     </div>
 
     <!-- Row 2: Simple Icon Toolbar (Tinkercad style) -->
@@ -105,7 +115,7 @@
         <span class="sb-sep"></span>
         <button id="btn-c-guide" class="tc-btn" title="단계별 배선 가이드">배선 가이드</button>
         <button id="btn-c-drc" class="tc-btn" title="회로 안전 검사">배선 검사</button>
-        <button id="btn-c-fan" class="tc-btn primary-soft" title="P12 Pro 팬 강/중/하 실시간 제어">🌀 팬 제어</button>
+        <button id="btn-c-fan" class="tc-btn primary-soft" title="P12 Pro 팬 강/중/하 실시간 제어" hidden>🌀 팬 제어</button>
         <button id="btn-c-code" class="tc-btn" title="핀맵 · 코드 보기">&lt;/&gt; 핀맵/코드</button>
       </div>
 
@@ -125,6 +135,109 @@
       </div>
     </div>
   </header>
+
+  <!-- ===== Shared Top-Fixed Arduino Web Serial Monitor Popover ===== -->
+  <div id="popover-serial" class="tc-popover serial-mon-popover" hidden>
+    <div class="pop-head">
+      <strong>📟 시리얼 모니터 (9600 bps)</strong>
+      <div class="pop-head-right">
+        <span id="serial-mon-badge" class="fan-badge">미연결</span>
+        <button class="icon-btn" id="close-serial-mon" title="닫기">✕</button>
+      </div>
+    </div>
+    <div class="pop-body serial-mon-body">
+      <div class="seg-row serial-mode-tabs">
+        <button id="ser-tab-easy" class="tc-btn sm active" type="button" data-ser-tab="easy">✨ 쉽게 보기 (미세먼지 2종)</button>
+        <button id="ser-tab-raw" class="tc-btn sm" type="button" data-ser-tab="raw">⌨ 원본 로그</button>
+      </div>
+
+      <div id="serial-easy-view" class="serial-easy-view">
+        <div id="dust-easy-banner" class="dust-easy-banner info">
+          상단 <strong>[🔌 아두이노 연결]</strong>으로 COM6을 연결하면 두 센서를 쉬운 한글 카드로 보여 줍니다.
+        </div>
+
+        <div class="dust-easy-grid">
+          <!-- PM-G7 Card -->
+          <div class="dust-card dust-card-pm">
+            <div class="dust-card-head">
+              <strong>🔵 PM-G7 <small>레이저 · S7</small></strong>
+              <span id="ez-pm-badge" class="dust-status-pill idle">대기 중</span>
+            </div>
+            <div class="dust-pm-tiles">
+              <div class="dust-pm-tile primary">
+                <span class="dust-lbl">초미세 PM2.5</span>
+                <div class="dust-val-row"><strong id="ez-pm25">-</strong><small>µg/m³</small></div>
+                <span id="ez-pm25-grade" class="dust-grade-pill none">대기</span>
+              </div>
+              <div class="dust-pm-tile">
+                <span class="dust-lbl">미세 PM10</span>
+                <div class="dust-val-row"><strong id="ez-pm10">-</strong><small>µg/m³</small></div>
+              </div>
+              <div class="dust-pm-tile">
+                <span class="dust-lbl">극초미세 PM1.0</span>
+                <div class="dust-val-row"><strong id="ez-pm1">-</strong><small>µg/m³</small></div>
+              </div>
+            </div>
+            <div class="dust-iso-row">
+              <span>클린룸 ISO 등급 <small>(&gt;0.5µm)</small></span>
+              <strong id="ez-iso-grade" class="dust-iso-pill none">-</strong>
+            </div>
+            <div id="ez-iso-m3" class="dust-sub-note">1 m³ 환산 대기 중</div>
+            <div class="dust-cnt-row">
+              <span>&gt;0.3 <b id="ez-c03">-</b></span>
+              <span>&gt;0.5 <b id="ez-c05">-</b></span>
+              <span>&gt;1.0 <b id="ez-c10">-</b></span>
+              <span>&gt;2.5 <b id="ez-c25">-</b></span>
+            </div>
+            <div id="ez-pm-cnt" class="dust-foot">프레임 대기 · 약 1초마다 갱신</div>
+          </div>
+
+          <!-- PPD42NS Card -->
+          <div class="dust-card dust-card-ppd">
+            <div class="dust-card-head">
+              <strong>🟡 PPD42NS <small>교수님 · S8</small></strong>
+              <span id="ez-ppd-badge" class="dust-status-pill idle">대기 중</span>
+            </div>
+            <div class="dust-ppd-main">
+              <div class="dust-ppd-top">
+                <span class="dust-lbl">30초 공식 농도 (&gt;1µm)</span>
+                <span id="ez-ppd-grade" class="dust-grade-pill none">대기</span>
+              </div>
+              <div class="dust-val-row big"><strong id="ez-ppd-conc">-</strong><small>pcs/0.01cf</small></div>
+            </div>
+            <div id="ez-ppd-m3" class="dust-sub-note">1 m³ 환산 대기 중 (× 3,531.5)</div>
+            <div class="dust-ppd-bar-wrap">
+              <div class="dust-ppd-bar-lbl">
+                <span>30초 LOW 점유율</span>
+                <strong id="ez-ppd-r30">-</strong>
+              </div>
+              <div class="dust-ppd-bar-track">
+                <div id="ez-ppd-bar" class="dust-ppd-bar-fill" style="width:0%"></div>
+              </div>
+            </div>
+            <div class="dust-ppd-live">
+              <div><span>5초 빠른 확인</span><strong id="ez-ppd-r5">-</strong></div>
+              <div><span>핀 상태</span><strong id="ez-ppd-d2">-</strong></div>
+            </div>
+            <div id="ez-ppd-time" class="dust-foot">은색 덮개 위로 수직 · 30초마다 공식 농도 갱신</div>
+          </div>
+        </div>
+
+        <div id="dust-easy-last-raw" class="dust-easy-last-raw">최근 수신: 아직 없음</div>
+      </div>
+
+      <div id="serial-raw-view" hidden>
+        <div id="serial-mon-hint" class="serial-mon-hint">상단 <strong>[🔌 아두이노 연결]</strong> 버튼으로 COM 포트를 연결하세요. (Chrome / Edge 지원)</div>
+        <div id="serial-mon-log" class="fan-log serial-mon-log" aria-live="polite"></div>
+      </div>
+
+      <div class="serial-send-row">
+        <input id="inp-serial-cmd" type="text" placeholder="명령 입력 (예: STATUS, LOW, MID, OFF)">
+        <button id="btn-serial-send" class="tc-btn sm primary-soft">전송</button>
+        <button id="btn-serial-clear" class="tc-btn sm" title="로그 및 표시 초기화">지우기</button>
+      </div>
+    </div>
+  </div>
 
   <!-- ===== Workspace 1: 3D Design ===== -->
   <main id="view-3d" class="ws-view">
@@ -416,7 +529,7 @@
       <div class="pop-body fan-ctrl-body">
         <div class="fan-conn-row">
           <span id="fan-conn-badge" class="fan-badge">미연결 · 미리보기</span>
-          <button id="btn-fan-serial" class="tc-btn sm primary-soft" title="USB로 연결된 Arduino Uno와 통신">🔌 아두이노 연결</button>
+          <span class="fan-conn-note">상단 [🔌 아두이노 연결] 사용</span>
         </div>
         <div id="fan-serial-hint" class="fan-hint">배선 확인 후 12V 어댑터 전원을 켜고 조작하세요. (시작값: 정지 0%)</div>
 
@@ -679,11 +792,11 @@
   <script src="js/seed_v51.js?v=20261229_10"></script>
   <script src="js/geometry.js?v=20261230_1"></script>
   <script src="js/cleanroom_params.js?v=20261229_1"></script>
-  <script src="js/templates.js?v=20261230_2"></script>
+  <script src="js/templates.js?v=20261230_3"></script>
   <script src="js/cutsheet.js?v=20261230_1"></script>
   <script src="js/editor.js?v=20261229_6"></script>
-  <script src="js/circuit_parts.js?v=20261229_10"></script>
-  <script src="js/circuit.js?v=20261229_8"></script>
-  <script src="js/app.js?v=20261230_2"></script>
+  <script src="js/circuit_parts.js?v=20261230_7"></script>
+  <script src="js/circuit.js?v=20261230_7"></script>
+  <script src="js/app.js?v=20261230_8"></script>
 </body>
 </html>

@@ -147,6 +147,7 @@
     },
     onChange: function () {
       syncUndoRedo();
+      syncFanControlVisibility();
       if (state.ws === 'bom') renderBOMPage();
       if (typeof wsReady !== 'undefined' && wsReady && wsStore) {
         var exp = circuit.exportData();
@@ -205,7 +206,10 @@
     if (ws === '3d') {
       setTimeout(function () { editor.resize(); }, 20);
     } else if (ws === 'circuit') {
-      if ($('popover-c-fan') && $('popover-c-guide').hidden && $('popover-c-drc').hidden) {
+      syncFanControlVisibility();
+      var curBoardId = wsStore && wsStore.activeId;
+      if (circuitHasFan() && $('popover-c-fan') && $('popover-c-guide').hidden && $('popover-c-drc').hidden &&
+          curBoardId !== 'uno_fan_board' && curBoardId !== 'uno_dust_sensors') {
         $('popover-c-fan').hidden = false;
         $('btn-c-fan').classList.add('active');
       }
@@ -1252,6 +1256,10 @@
       circuit.guideIdx = 0;
       circuit.loadData(pr.build(), false);
       circuit.saveToLocal();
+      syncFanControlVisibility();
+      if (typeof serialEasyView !== 'undefined' && serialEasyView.syncDefaultTab) {
+        serialEasyView.syncDefaultTab(true);
+      }
       circuit.fitView();
       if (!$('popover-c-guide').hidden) renderGuideContent();
       setStatus('회로 프리셋 전환: ' + pr.label);
@@ -1395,12 +1403,556 @@
   });
   $('btn-c-drc-rerun').addEventListener('click', runCircuitDRCUI);
 
-  /* ===== Live P12 Pro Fan Control Panel (Web Serial -> Arduino Uno) ===== */
+  /* ===== Fan Presence Check (show Fan Control only when circuit has a fan) ===== */
+  var FAN_PART_KINDS = { fan_120: 1, fan_80: 1, fan_80_12v: 1, fan_board_12v: 1, fan_board_12v_perf: 1 };
+  function circuitHasFan() {
+    return Boolean(circuit && Array.isArray(circuit.nodes) && circuit.nodes.some(function (n) {
+      return n && Boolean(FAN_PART_KINDS[n.kind]);
+    }));
+  }
+  function circuitHasDust() {
+    return Boolean(circuit && Array.isArray(circuit.nodes) && circuit.nodes.some(function (n) {
+      return n && (n.kind === 'pm_g7' || n.kind === 'ppd42ns');
+    }));
+  }
+  function syncFanControlVisibility() {
+    var hasFan = circuitHasFan();
+    var btnFan = $('btn-c-fan');
+    var popFan = $('popover-c-fan');
+    if (btnFan) btnFan.hidden = !hasFan;
+    if (!hasFan && popFan && !popFan.hidden) {
+      popFan.hidden = true;
+      if (btnFan) btnFan.classList.remove('active');
+    }
+  }
+
+  /* ===== Shared Top-Fixed Arduino Web Serial Controller ===== */
+  var arduinoSerial = (function initArduinoSerial() {
+    var btnConnect = $('btn-arduino-connect');
+    var lblConnect = $('arduino-conn-lbl');
+    var btnMon = $('btn-serial-monitor');
+    var popMon = $('popover-serial');
+    var btnCloseMon = $('close-serial-mon');
+    var monBadge = $('serial-mon-badge');
+    var monHint = $('serial-mon-hint');
+    var monLog = $('serial-mon-log');
+    var inpCmd = $('inp-serial-cmd');
+    var btnSend = $('btn-serial-send');
+    var btnClear = $('btn-serial-clear');
+
+    var serialState = {
+      connected: false,
+      status: 'idle', // 'idle' | 'busy' | 'boot' | 'connected' | 'error'
+      port: null,
+      writer: null,
+      reader: null,
+      readDone: null,
+      writeDone: null
+    };
+    var lineListeners = [];
+    var stateListeners = [];
+    var clearListeners = [];
+
+    function appendLog(kind, text) {
+      if (!monLog) return;
+      var line = document.createElement('div');
+      line.className = kind;
+      line.textContent = text;
+      monLog.appendChild(line);
+      while (monLog.childNodes.length > 200) monLog.removeChild(monLog.firstChild);
+      monLog.scrollTop = monLog.scrollHeight;
+    }
+
+    function emitState(status, text) {
+      serialState.status = status;
+      if (btnConnect) {
+        btnConnect.classList.toggle('busy', status === 'busy' || status === 'boot');
+        btnConnect.classList.toggle('connected', status === 'connected');
+      }
+      if (lblConnect) {
+        if (status === 'connected') lblConnect.textContent = '연결됨 · 해제';
+        else if (status === 'busy') lblConnect.textContent = '포트 선택 중...';
+        else if (status === 'boot') lblConnect.textContent = '부팅 대기 중...';
+        else lblConnect.textContent = '🔌 아두이노 연결';
+      }
+      if (monBadge) {
+        monBadge.textContent = text;
+        monBadge.className = 'fan-badge' + (status === 'connected' ? ' connected' : ((status === 'busy' || status === 'boot') ? ' busy' : ''));
+      }
+      stateListeners.forEach(function (fn) {
+        try { fn(status, text, serialState.connected); } catch (e) {}
+      });
+    }
+
+    async function sendLine(line) {
+      if (!serialState.writer) return false;
+      try {
+        await serialState.writer.write(line + '\n');
+        appendLog('tx', 'TX> ' + line);
+        return true;
+      } catch (err) {
+        appendLog('sys', 'ERR 전송 실패: ' + (err && err.message ? err.message : err));
+        return false;
+      }
+    }
+
+    async function readLoop() {
+      var buf = '';
+      try {
+        while (serialState.reader) {
+          var res = await serialState.reader.read();
+          if (res.done) break;
+          buf += res.value;
+          var parts = buf.split(/\r?\n/);
+          buf = parts.pop();
+          for (var i = 0; i < parts.length; i++) {
+            var s = String(parts[i] || '').trim();
+            if (!s) continue;
+            appendLog('rx', 'RX< ' + s);
+            if (s.indexOf('READY,') === 0 && serialState.connected) {
+              emitState('connected', '연결됨 · Uno 9600');
+            }
+            lineListeners.forEach(function (fn) {
+              try { fn(s); } catch (e) {}
+            });
+          }
+        }
+      } catch (err) {
+        if (serialState.connected) {
+          appendLog('sys', '연결 종료: ' + (err && err.message ? err.message : err));
+        }
+      }
+    }
+
+    async function disconnect() {
+      serialState.connected = false;
+      try { if (serialState.reader) await serialState.reader.cancel(); } catch (e) {}
+      try { if (serialState.readDone) await serialState.readDone; } catch (e) {}
+      try { if (serialState.writer) serialState.writer.releaseLock(); } catch (e) {}
+      try { if (serialState.port) await serialState.port.close(); } catch (e) {}
+      serialState.reader = null;
+      serialState.writer = null;
+      serialState.readDone = null;
+      serialState.writeDone = null;
+      serialState.port = null;
+      emitState('idle', '미연결');
+      appendLog('sys', '시리얼 연결이 해제되었습니다.');
+    }
+
+    async function connect() {
+      if (!('serial' in navigator)) {
+        if (monHint) monHint.textContent = '이 브라우저는 Web Serial을 지원하지 않습니다. Chrome 또는 Edge에서 http://127.0.0.1:8790/ 로 열어 주세요.';
+        appendLog('sys', 'ERR Web Serial 미지원 브라우저');
+        if (popMon && btnMon) {
+          popMon.hidden = false;
+          btnMon.classList.add('active');
+        }
+        return;
+      }
+      try {
+        emitState('busy', '포트 선택 중...');
+        var port = await navigator.serial.requestPort();
+        await port.open({ baudRate: 9600 });
+        serialState.port = port;
+        serialState.connected = true;
+
+        var dec = new TextDecoderStream();
+        serialState.readDone = port.readable.pipeTo(dec.writable).catch(function () {});
+        serialState.reader = dec.readable.getReader();
+
+        var enc = new TextEncoderStream();
+        serialState.writeDone = enc.readable.pipeTo(port.writable).catch(function () {});
+        serialState.writer = enc.writable.getWriter();
+
+        emitState('boot', '부팅 대기 중...');
+        appendLog('sys', 'COM 포트 연결 성공 (9600 bps) — 아두이노 부팅 대기 중...');
+        if (!circuitHasFan() && popMon && btnMon) {
+          popMon.hidden = false;
+          btnMon.classList.add('active');
+        }
+        readLoop();
+        setTimeout(function () {
+          if (serialState.connected && serialState.status === 'boot') {
+            emitState('connected', '연결됨 · Uno 9600');
+            if (circuitHasFan()) sendLine('STATUS');
+          }
+        }, 2500);
+      } catch (err) {
+        if (err && err.name === 'NotFoundError') {
+          emitState('idle', '미연결');
+          return;
+        }
+        emitState('error', '연결 실패');
+        appendLog('sys', 'ERR 포트 열기 실패: ' + (err && err.message ? err.message : err));
+      }
+    }
+
+    function sendInputCmd() {
+      if (!inpCmd) return;
+      var cmd = inpCmd.value.trim();
+      if (!cmd) return;
+      if (!serialState.connected) {
+        appendLog('sys', '미연결 상태입니다. 상단 [🔌 아두이노 연결]로 먼저 연결하세요.');
+        return;
+      }
+      sendLine(cmd);
+      inpCmd.value = '';
+    }
+
+    if (btnConnect) {
+      btnConnect.addEventListener('click', function () {
+        if (serialState.connected) disconnect();
+        else connect();
+      });
+    }
+    if (btnMon && popMon) {
+      btnMon.addEventListener('click', function () {
+        var open = popMon.hidden;
+        popMon.hidden = !open;
+        btnMon.classList.toggle('active', open);
+      });
+    }
+    if (btnCloseMon && popMon && btnMon) {
+      btnCloseMon.addEventListener('click', function () {
+        popMon.hidden = true;
+        btnMon.classList.remove('active');
+      });
+    }
+    if (btnSend) btnSend.addEventListener('click', sendInputCmd);
+    if (inpCmd) {
+      inpCmd.addEventListener('keydown', function (ev) {
+        if (ev.key === 'Enter') {
+          ev.preventDefault();
+          sendInputCmd();
+        }
+      });
+    }
+    if (btnClear && monLog) {
+      btnClear.addEventListener('click', function () {
+        monLog.innerHTML = '';
+        clearListeners.forEach(function (fn) {
+          try { fn(); } catch (e) {}
+        });
+      });
+    }
+    if (!('serial' in navigator) && monHint) {
+      monHint.textContent = 'Web Serial 통신은 Chrome/Edge에서 지원됩니다.';
+    }
+    appendLog('sys', '준비 완료 — 상단 [🔌 아두이노 연결]로 COM 포트를 선택하세요.');
+
+    return {
+      connect: connect,
+      disconnect: disconnect,
+      sendLine: sendLine,
+      isConnected: function () { return serialState.connected; },
+      onLine: function (fn) { lineListeners.push(fn); },
+      onState: function (fn) { stateListeners.push(fn); },
+      onClear: function (fn) { clearListeners.push(fn); },
+      appendLog: appendLog
+    };
+  })();
+
+  /* ===== Serial Monitor Easy View (Dual Dust Sensors Dashboard) ===== */
+  var serialEasyView = (function initSerialEasyView() {
+    var tabEasy = $('ser-tab-easy');
+    var tabRaw = $('ser-tab-raw');
+    var easyWrap = $('serial-easy-view');
+    var rawWrap = $('serial-raw-view');
+    var banner = $('dust-easy-banner');
+    var lastRawEl = $('dust-easy-last-raw');
+
+    var pmBadge = $('ez-pm-badge');
+    var pm25El = $('ez-pm25');
+    var pm25GradeEl = $('ez-pm25-grade');
+    var pm10El = $('ez-pm10');
+    var pm1El = $('ez-pm1');
+    var isoGradeEl = $('ez-iso-grade');
+    var isoM3El = $('ez-iso-m3');
+    var c03El = $('ez-c03'), c05El = $('ez-c05'), c10El = $('ez-c10'), c25El = $('ez-c25');
+    var pmCntEl = $('ez-pm-cnt');
+
+    var ppdBadge = $('ez-ppd-badge');
+    var ppdConcEl = $('ez-ppd-conc');
+    var ppdGradeEl = $('ez-ppd-grade');
+    var ppdM3El = $('ez-ppd-m3');
+    var ppdR30El = $('ez-ppd-r30');
+    var ppdBarEl = $('ez-ppd-bar');
+    var ppdR5El = $('ez-ppd-r5');
+    var ppdD2El = $('ez-ppd-d2');
+    var ppdTimeEl = $('ez-ppd-time');
+
+    if (!tabEasy || !tabRaw || !easyWrap || !rawWrap) {
+      return { syncDefaultTab: function () {} };
+    }
+
+    var stateObj = {
+      activeTab: 'easy',
+      userPinnedTab: false,
+      pmOk: false,
+      pmWait: false,
+      pmWaitBytes: 0,
+      pmLastFrame: 0,
+      ppdHas5s: false,
+      ppdHas30s: false,
+      ppdLastR5: null,
+      ppdLastD2: null,
+      ppdLastR30: null,
+      ppdRippleStreak: 0
+    };
+
+    function setTab(mode, fromUser) {
+      var m = (mode === 'raw') ? 'raw' : 'easy';
+      stateObj.activeTab = m;
+      if (fromUser) stateObj.userPinnedTab = true;
+      tabEasy.classList.toggle('active', m === 'easy');
+      tabRaw.classList.toggle('active', m === 'raw');
+      easyWrap.hidden = (m !== 'easy');
+      rawWrap.hidden = (m !== 'raw');
+    }
+
+    function syncDefaultTab() {
+      if (stateObj.userPinnedTab) return;
+      setTab(circuitHasDust() ? 'easy' : 'raw', false);
+    }
+
+    function setBanner(cls, html) {
+      if (!banner) return;
+      banner.className = 'dust-easy-banner ' + cls;
+      banner.innerHTML = html;
+    }
+
+    function setPill(el, cls, text, baseCls) {
+      if (!el) return;
+      el.className = baseCls + ' ' + cls;
+      el.textContent = text;
+    }
+
+    function getPm25Grade(val) {
+      if (val <= 15) return { cls: 'good', label: '좋음' };
+      if (val <= 35) return { cls: 'moderate', label: '보통' };
+      if (val <= 75) return { cls: 'bad', label: '나쁨' };
+      return { cls: 'verybad', label: '매우 나쁨' };
+    }
+
+    function getIsoClass(cnt05Per01L) {
+      var perM3 = cnt05Per01L * 10000;
+      if (perM3 <= 3520) return { cls: 'good', label: 'ISO 5', m3: perM3 };
+      if (perM3 <= 35200) return { cls: 'good', label: 'ISO 6', m3: perM3 };
+      if (perM3 <= 352000) return { cls: 'good', label: 'ISO 7', m3: perM3 };
+      if (perM3 <= 3520000) return { cls: 'moderate', label: 'ISO 8 (목표)', m3: perM3 };
+      return { cls: 'bad', label: 'ISO 8 초과', m3: perM3 };
+    }
+
+    function getPpdGrade(ratioPct) {
+      if (ratioPct >= 95) return { cls: 'verybad', label: 'LOW 고정 경고' };
+      if (ratioPct >= 17 && ratioPct <= 23 && stateObj.pmOk) return { cls: 'bad', label: '리플 간섭 의심' };
+      if (ratioPct < 1) return { cls: 'good', label: '매우 맑음' };
+      if (ratioPct < 3) return { cls: 'moderate', label: '맑음 · 보통' };
+      if (ratioPct < 10) return { cls: 'bad', label: '먼지 많음' };
+      return { cls: 'verybad', label: '매우 많음' };
+    }
+
+    function fmtNum(n) {
+      return Number(n).toLocaleString('ko-KR');
+    }
+
+    function updateBanner() {
+      if (!arduinoSerial.isConnected() && !stateObj.pmOk && !stateObj.ppdHas5s && !stateObj.ppdHas30s) {
+        setBanner('info', '상단 <strong>[🔌 아두이노 연결]</strong>으로 COM6을 연결하면 두 센서를 쉬운 한글 카드로 보여 줍니다.');
+        return;
+      }
+      var curRatio = stateObj.ppdHas5s ? stateObj.ppdLastR5 : stateObj.ppdLastR30;
+      if (stateObj.ppdHas5s && curRatio >= 95 && stateObj.ppdLastD2 === 0) {
+        setBanner('danger', '⚠ <strong>PPD42 신호 100% LOW 고정!</strong> 배선(4핀 1·2·4번), 외부 5V 전원 처짐, 강한 빛 유입 여부를 확인하세요.');
+        return;
+      }
+      if (stateObj.pmOk && stateObj.ppdRippleStreak >= 2) {
+        setBanner('warn', '⚠ <strong>전원 리플 간섭 의심!</strong> PM-G7과 USB 5V 공유 시 매초 0.2초 전압 처짐으로 PPD42가 18~21% 오검출됩니다. <strong>5V 2A 외부 어댑터로 분기</strong>하세요.');
+        return;
+      }
+      if (stateObj.pmWait && stateObj.pmWaitBytes === 0 && (stateObj.ppdHas5s || stateObj.ppdHas30s)) {
+        setBanner('info', 'ℹ <strong>PPD42NS 단독 정상 계측 중</strong> · PM-G7은 전원 분리 또는 미수신 상태입니다.');
+        return;
+      }
+      if (stateObj.pmOk && (stateObj.ppdHas5s || stateObj.ppdHas30s)) {
+        setBanner('ok', '✓ <strong>두 센서 모두 정상 계측 중</strong> — PM-G7(1초) · PPD42NS(5초/30초) 실시간 갱신 중');
+        return;
+      }
+      if (stateObj.pmOk) {
+        setBanner('info', '🔵 <strong>PM-G7 정상 수신 중</strong> · PPD42NS 첫 5초 신호를 기다리는 중...');
+        return;
+      }
+      if (stateObj.pmWait) {
+        setBanner('warn', '⚠ <strong>PM-G7 미수신</strong> — P3-1(GND), P3-2(VCC 5V), P3-4(TX→D10 S) 배선을 확인하세요.');
+        return;
+      }
+      setBanner('info', '연결됨 · 센서 데이터 수신 대기 중... (예열: PM-G7 ~30초, PPD42NS 1~2분)');
+    }
+
+    function resetCards() {
+      stateObj.pmOk = false;
+      stateObj.pmWait = false;
+      stateObj.pmWaitBytes = 0;
+      stateObj.pmLastFrame = 0;
+      stateObj.ppdHas5s = false;
+      stateObj.ppdHas30s = false;
+      stateObj.ppdLastR5 = null;
+      stateObj.ppdLastD2 = null;
+      stateObj.ppdLastR30 = null;
+      stateObj.ppdRippleStreak = 0;
+
+      setPill(pmBadge, 'idle', '대기 중', 'dust-status-pill');
+      if (pm25El) pm25El.textContent = '-';
+      setPill(pm25GradeEl, 'none', '대기', 'dust-grade-pill');
+      if (pm10El) pm10El.textContent = '-';
+      if (pm1El) pm1El.textContent = '-';
+      setPill(isoGradeEl, 'none', '-', 'dust-iso-pill');
+      if (isoM3El) isoM3El.textContent = '1 m³ 환산 대기 중';
+      if (c03El) c03El.textContent = '-';
+      if (c05El) c05El.textContent = '-';
+      if (c10El) c10El.textContent = '-';
+      if (c25El) c25El.textContent = '-';
+      if (pmCntEl) pmCntEl.textContent = '프레임 대기 · 약 1초마다 갱신';
+
+      setPill(ppdBadge, 'idle', '대기 중', 'dust-status-pill');
+      if (ppdConcEl) ppdConcEl.textContent = '-';
+      setPill(ppdGradeEl, 'none', '대기', 'dust-grade-pill');
+      if (ppdM3El) ppdM3El.textContent = '1 m³ 환산 대기 중 (× 3,531.5)';
+      if (ppdR30El) ppdR30El.textContent = '-';
+      if (ppdBarEl) { ppdBarEl.style.width = '0%'; ppdBarEl.className = 'dust-ppd-bar-fill'; }
+      if (ppdR5El) ppdR5El.textContent = '-';
+      if (ppdD2El) ppdD2El.textContent = '-';
+      if (ppdTimeEl) ppdTimeEl.textContent = '은색 덮개 위로 수직 · 30초마다 공식 농도 갱신';
+      if (lastRawEl) lastRawEl.textContent = '최근 수신: 아직 없음';
+      updateBanner();
+    }
+
+    function handleLine(s) {
+      if (lastRawEl) lastRawEl.textContent = '최근 수신: ' + s;
+
+      var mPm = s.match(/^\[PM-G7 #(\d+)\]\s+ATM\(ug\/m3\)\s+1\.0=(\d+)\s+2\.5=(\d+)\s+10=(\d+).*?CNT\(\/0\.1L\)\s+>0\.3=(\d+)\s+>0\.5=(\d+)\s+>1\.0=(\d+)\s+>2\.5=(\d+)/);
+      if (mPm) {
+        var frameNo = Number(mPm[1]);
+        var pm1 = Number(mPm[2]);
+        var pm25 = Number(mPm[3]);
+        var pm10 = Number(mPm[4]);
+        var c03 = Number(mPm[5]);
+        var c05 = Number(mPm[6]);
+        var c10 = Number(mPm[7]);
+        var c25 = Number(mPm[8]);
+        stateObj.pmOk = true;
+        stateObj.pmWait = false;
+        stateObj.pmLastFrame = frameNo;
+
+        var pg = getPm25Grade(pm25);
+        var iso = getIsoClass(c05);
+        setPill(pmBadge, 'ok', '수신 중', 'dust-status-pill');
+        if (pm25El) pm25El.textContent = String(pm25);
+        setPill(pm25GradeEl, pg.cls, pg.label, 'dust-grade-pill');
+        if (pm10El) pm10El.textContent = String(pm10);
+        if (pm1El) pm1El.textContent = String(pm1);
+        setPill(isoGradeEl, iso.cls, iso.label, 'dust-iso-pill');
+        if (isoM3El) isoM3El.textContent = '≈ ' + fmtNum(iso.m3) + ' 개/m³ (0.1L × 10,000)';
+        if (c03El) c03El.textContent = fmtNum(c03);
+        if (c05El) c05El.textContent = fmtNum(c05);
+        if (c10El) c10El.textContent = fmtNum(c10);
+        if (c25El) c25El.textContent = fmtNum(c25);
+        if (pmCntEl) pmCntEl.textContent = '프레임 #' + frameNo + ' · 약 1초마다 갱신';
+        updateBanner();
+        return;
+      }
+
+      var mWait = s.match(/^\[PM-G7 WAIT\]\s+bytes=(\d+)\s+ok=(\d+).*?D10=(\d+)/);
+      if (mWait) {
+        stateObj.pmWait = true;
+        stateObj.pmWaitBytes = Number(mWait[1]);
+        stateObj.pmOk = false;
+        setPill(pmBadge, 'warn', stateObj.pmWaitBytes === 0 ? '신호 없음' : '대기/오류', 'dust-status-pill');
+        if (pmCntEl) pmCntEl.textContent = 'bytes=' + mWait[1] + ' · ok=' + mWait[2] + ' · D10=' + mWait[3];
+        updateBanner();
+        return;
+      }
+
+      var mPpd5 = s.match(/^\[PPD42 5s\]\s+lpo_us=(\d+)\s+ratio=([\d.]+)%\s+D2=(\d+)/);
+      if (mPpd5) {
+        var r5 = Number(mPpd5[2]);
+        var d2 = Number(mPpd5[3]);
+        stateObj.ppdHas5s = true;
+        stateObj.ppdLastR5 = r5;
+        stateObj.ppdLastD2 = d2;
+        if (r5 >= 17 && r5 <= 23) stateObj.ppdRippleStreak++;
+        else stateObj.ppdRippleStreak = 0;
+
+        if (ppdR5El) ppdR5El.textContent = r5.toFixed(2) + '%';
+        if (ppdD2El) ppdD2El.textContent = d2 === 1 ? 'HIGH(1) 정상' : 'LOW(0)';
+        if (r5 >= 95 && d2 === 0) {
+          setPill(ppdBadge, 'danger', 'LOW 고정', 'dust-status-pill');
+        } else if (stateObj.pmOk && stateObj.ppdRippleStreak >= 2) {
+          setPill(ppdBadge, 'warn', '간섭 주의', 'dust-status-pill');
+        } else if (d2 === 1) {
+          setPill(ppdBadge, 'ok', '정상 D2=1', 'dust-status-pill');
+        } else {
+          setPill(ppdBadge, 'warn', '펄스 감지', 'dust-status-pill');
+        }
+        if (!stateObj.ppdHas30s && ppdBarEl) {
+          ppdBarEl.style.width = Math.min(100, r5).toFixed(1) + '%';
+          ppdBarEl.className = 'dust-ppd-bar-fill' + (r5 >= 95 ? ' danger' : (r5 >= 10 ? ' warn' : ''));
+        }
+        updateBanner();
+        return;
+      }
+
+      var mPpd30 = s.match(/^\[PPD42 30s\]\s+lpo_ms=([\d.]+)\s+ratio=([\d.]+)%\s+conc=([\d.]+)/);
+      if (mPpd30) {
+        var lpoMs = Number(mPpd30[1]);
+        var r30 = Number(mPpd30[2]);
+        var conc = Number(mPpd30[3]);
+        stateObj.ppdHas30s = true;
+        stateObj.ppdLastR30 = r30;
+        if (r30 >= 17 && r30 <= 23) stateObj.ppdRippleStreak++;
+        else if (r30 < 10) stateObj.ppdRippleStreak = 0;
+
+        var ppdg = getPpdGrade(r30);
+        var perM3 = Math.round(conc * 3531.467);
+        var per01L = (conc * 0.3531467).toFixed(1);
+        if (ppdConcEl) ppdConcEl.textContent = conc.toFixed(1);
+        setPill(ppdGradeEl, ppdg.cls, ppdg.label, 'dust-grade-pill');
+        if (ppdM3El) ppdM3El.textContent = '≈ ' + fmtNum(perM3) + ' 개/m³ (0.1L≈' + per01L + '개 · ×3,531.5)';
+        if (ppdR30El) ppdR30El.textContent = r30.toFixed(2) + '%';
+        if (ppdBarEl) {
+          ppdBarEl.style.width = Math.min(100, r30).toFixed(1) + '%';
+          ppdBarEl.className = 'dust-ppd-bar-fill' + (r30 >= 95 ? ' danger' : (r30 >= 10 ? ' warn' : ''));
+        }
+        if (ppdTimeEl) ppdTimeEl.textContent = '30초 누적 LOW: ' + lpoMs.toFixed(1) + ' ms · 은색 덮개 위로 수직';
+        updateBanner();
+      }
+    }
+
+    tabEasy.addEventListener('click', function () { setTab('easy', true); });
+    tabRaw.addEventListener('click', function () { setTab('raw', true); });
+    arduinoSerial.onLine(handleLine);
+    arduinoSerial.onState(function (status) {
+      if (status === 'idle') updateBanner();
+      else if (status === 'connected') updateBanner();
+    });
+    arduinoSerial.onClear(resetCards);
+
+    syncDefaultTab();
+    return {
+      syncDefaultTab: function (resetPin) {
+        if (resetPin) stateObj.userPinnedTab = false;
+        syncDefaultTab();
+      },
+      resetCards: resetCards,
+      handleLine: handleLine
+    };
+  })();
+
+  /* ===== Live P12 Pro Fan Control Panel (uses shared arduinoSerial) ===== */
   (function initFanControl() {
     var pop = $('popover-c-fan');
     var btnToggle = $('btn-c-fan');
     var btnClose = $('close-c-fan');
-    var btnSerial = $('btn-fan-serial');
     var badge = $('fan-conn-badge');
     var hint = $('fan-serial-hint');
     var rotor = $('fan-rotor-svg');
@@ -1414,7 +1966,7 @@
     if (!pop || !btnToggle) return;
 
     var MODE_KR = { OFF: '정지', LOW: '하', MID: '중', HIGH: '강' };
-    var fanState = { mode: 'OFF', duty: 0, rpm: 0, port: null, writer: null, reader: null, readDone: null, writeDone: null, connected: false };
+    var fanState = { mode: 'OFF', duty: 0, rpm: 0 };
 
     function appendLog(kind, text) {
       if (!logBox) return;
@@ -1459,35 +2011,31 @@
       badge.className = 'fan-badge' + (cls ? ' ' + cls : '');
     }
 
-    async function sendRawLine(line) {
-      if (!fanState.writer) return false;
-      try {
-        await fanState.writer.write(line + '\n');
-        appendLog('tx', 'TX> ' + line);
-        return true;
-      } catch (err) {
-        appendLog('sys', 'ERR 전송 실패: ' + (err && err.message ? err.message : err));
-        return false;
-      }
-    }
-
     function sendFanCommand(cmd, previewDuty) {
       var mode = cmd === 'OFF' ? 'OFF' : (cmd === 'LOW' ? 'LOW' : (cmd === 'MID' ? 'MID' : (cmd === 'HIGH' ? 'HIGH' : null)));
       var estRpm = previewDuty <= 0 ? 0 : Math.round((previewDuty / 100) * 3000);
-      if (fanState.connected) {
+      if (arduinoSerial.isConnected()) {
         updateFanUI(mode || fanState.mode, previewDuty, fanState.rpm);
-        sendRawLine(cmd);
+        appendLog('tx', 'TX> ' + cmd);
+        arduinoSerial.sendLine(cmd);
       } else {
         updateFanUI(mode || fanState.mode, previewDuty, estRpm);
-        appendLog('sys', '[미리보기] ' + (MODE_KR[mode] || cmd) + ' ' + previewDuty + '% (아두이노 미연결)');
+        appendLog('sys', '[미리보기] ' + (MODE_KR[mode] || cmd) + ' ' + previewDuty + '% (상단 아두이노 미연결)');
       }
     }
 
-    function parseSerialLine(line) {
-      var s = String(line || '').trim();
-      if (!s) return;
+    arduinoSerial.onState(function (status, text) {
+      if (status === 'connected') setConnBadge('연결됨 · Uno 9600', 'connected');
+      else if (status === 'busy' || status === 'boot') setConnBadge(text, 'busy');
+      else if (status === 'error') setConnBadge('연결 실패', '');
+      else {
+        setConnBadge('미연결 · 미리보기', '');
+        updateFanUI(fanState.mode, fanState.duty, 0);
+      }
+    });
+
+    arduinoSerial.onLine(function (s) {
       if (s.indexOf('READY,') === 0) {
-        setConnBadge('연결됨 · Uno 9600', 'connected');
         appendLog('rx', 'RX< ' + s);
         updateFanUI('OFF', 0, 0);
         return;
@@ -1507,89 +2055,11 @@
         updateFanUI(mm ? mm[1] : fanState.mode, dm ? Number(dm[1]) : fanState.duty, rm ? Number(rm[1]) : fanState.rpm);
         return;
       }
-      appendLog('rx', 'RX< ' + s);
-    }
-
-    async function readLoop() {
-      var buf = '';
-      try {
-        while (fanState.reader) {
-          var res = await fanState.reader.read();
-          if (res.done) break;
-          buf += res.value;
-          var parts = buf.split(/\r?\n/);
-          buf = parts.pop();
-          for (var i = 0; i < parts.length; i++) {
-            parseSerialLine(parts[i]);
-          }
-        }
-      } catch (err) {
-        if (fanState.connected) appendLog('sys', '연결 종료: ' + (err && err.message ? err.message : err));
-      }
-    }
-
-    async function disconnectFanSerial() {
-      fanState.connected = false;
-      try { if (fanState.reader) await fanState.reader.cancel(); } catch (e) {}
-      try { if (fanState.readDone) await fanState.readDone; } catch (e) {}
-      try {
-        if (fanState.writer) {
-          fanState.writer.releaseLock();
-        }
-      } catch (e) {}
-      try { if (fanState.port) await fanState.port.close(); } catch (e) {}
-      fanState.reader = null;
-      fanState.writer = null;
-      fanState.readDone = null;
-      fanState.port = null;
-      btnSerial.textContent = '🔌 아두이노 연결';
-      setConnBadge('미연결 · 미리보기', '');
-      updateFanUI(fanState.mode, fanState.duty, 0);
-      appendLog('sys', '시리얼 연결이 해제되었습니다.');
-    }
-
-    async function connectFanSerial() {
-      if (!('serial' in navigator)) {
-        hint.textContent = '이 브라우저는 Web Serial을 지원하지 않습니다. Chrome 또는 Edge에서 http://127.0.0.1:8789/ 로 열어 주세요.';
-        appendLog('sys', 'ERR Web Serial 미지원 브라우저');
-        return;
-      }
-      try {
-        setConnBadge('포트 선택 중...', 'busy');
-        var port = await navigator.serial.requestPort();
-        await port.open({ baudRate: 9600 });
-        fanState.port = port;
-        fanState.connected = true;
-
-        var dec = new TextDecoderStream();
-        fanState.readDone = port.readable.pipeTo(dec.writable).catch(function () {});
-        fanState.reader = dec.readable.getReader();
-
-        var enc = new TextEncoderStream();
-        fanState.writeDone = enc.readable.pipeTo(port.writable).catch(function () {});
-        fanState.writer = enc.writable.getWriter();
-
-        btnSerial.textContent = '연결 해제';
-        setConnBadge('부팅 대기 중...', 'busy');
-        appendLog('sys', 'COM 포트 연결 성공 (9600 bps) — 아두이노 부팅 대기 중...');
-        readLoop();
-        setTimeout(function () {
-          if (fanState.connected && badge.textContent === '부팅 대기 중...') {
-            setConnBadge('연결됨 · Uno 9600', 'connected');
-            sendRawLine('STATUS');
-          }
-        }, 2500);
-      } catch (err) {
-        if (err && err.name === 'NotFoundError') {
-          setConnBadge('미연결 · 미리보기', '');
-          return;
-        }
-        setConnBadge('연결 실패', '');
-        appendLog('sys', 'ERR 포트 열기 실패: ' + (err && err.message ? err.message : err));
-      }
-    }
+      if (circuitHasFan()) appendLog('rx', 'RX< ' + s);
+    });
 
     btnToggle.addEventListener('click', function () {
+      if (!circuitHasFan()) return;
       var open = pop.hidden;
       pop.hidden = !open;
       $('popover-c-guide').hidden = true;
@@ -1603,10 +2073,6 @@
       pop.hidden = true;
       btnToggle.classList.remove('active');
     });
-    btnSerial.addEventListener('click', function () {
-      if (fanState.connected) disconnectFanSerial();
-      else connectFanSerial();
-    });
     spdBtns.forEach(function (b) {
       b.addEventListener('click', function () {
         sendFanCommand(b.dataset.fanCmd, Number(b.dataset.duty) || 0);
@@ -1615,7 +2081,7 @@
     slider.addEventListener('input', function () {
       var pct = Number(slider.value) || 0;
       var estRpm = pct <= 0 ? 0 : Math.round((pct / 100) * 3000);
-      updateFanUI(pct <= 0 ? 'OFF' : (pct < 45 ? 'LOW' : (pct < 80 ? 'MID' : 'HIGH')), pct, fanState.connected ? fanState.rpm : estRpm);
+      updateFanUI(pct <= 0 ? 'OFF' : (pct < 45 ? 'LOW' : (pct < 80 ? 'MID' : 'HIGH')), pct, arduinoSerial.isConnected() ? fanState.rpm : estRpm);
     });
     slider.addEventListener('change', function () {
       var pct = Number(slider.value) || 0;
@@ -1626,7 +2092,7 @@
       hint.textContent = 'Web Serial 제어는 Chrome/Edge에서 지원됩니다. (현재 미리보기 모드로 동작)';
     }
     updateFanUI('OFF', 0, 0);
-    appendLog('sys', '준비 완료 — [🔌 아두이노 연결]로 COM6 (Arduino Uno)을 선택하세요.');
+    appendLog('sys', '준비 완료 — 상단 [🔌 아두이노 연결]로 COM 포트를 선택하세요.');
   })();
 
   // Pinmap / Code Modal
@@ -1803,12 +2269,13 @@
   var PMG7_HOLE_FIX_VER = '20261229_1';
   var P12PRO_EMPTY_CIRCUIT_VER = '20261229_3';
   var FAN_BOARD_UNO_VER = '20261229_3';
+  var DUST_SENSORS_UNO_VER = '20261230_2';
   var CLEANROOM_LAYOUT_VER = '20261229_240x200x200';
   var CLEAN_SENSOR_REMOVAL_VER = '20261230_bh1750';
   var SDP_EXTERNAL_VER = '20261230_sdp_external';
   var LAYOUT_BACKUP_KEY = 'cr_studio_layout_backup_v1';
   var LAYOUT_BOARD_IDS = ['my_full_model', 'clean_zone'];
-  var VALID_BOARD_IDS = ['colleague_sync', 'my_full_model', 'clean_zone', 'uno_fan_board', 'empty_workbench'];
+  var VALID_BOARD_IDS = ['colleague_sync', 'my_full_model', 'clean_zone', 'uno_fan_board', 'uno_dust_sensors', 'empty_workbench'];
   var wsReady = false;
   var wsStore = null;
   var emptyModalMode = 'switch';
@@ -1885,6 +2352,15 @@
   }
 
   function getDefaultCircuitForBoard(boardId) {
+    if (boardId === 'uno_dust_sensors') {
+      var prDust = CP.getCircuitPreset && CP.getCircuitPreset('uno_dust_sensors');
+      var builtDust = prDust ? prDust.build() : CP.createDefaultCircuit();
+      return {
+        presetId: 'uno_dust_sensors',
+        nodes: JSON.parse(JSON.stringify(builtDust.nodes || [])),
+        wires: JSON.parse(JSON.stringify(builtDust.wires || []))
+      };
+    }
     if (boardId === 'uno_fan_board') {
       var prFb = CP.getCircuitPreset && CP.getCircuitPreset('uno_fan_board_12v');
       var builtFb = prFb ? prFb.build() : CP.createDefaultCircuit();
@@ -1904,7 +2380,7 @@
       };
     }
     var local = circuit.loadFromLocal && circuit.loadFromLocal();
-    if (local && Array.isArray(local.nodes) && local.nodes.length && local.presetId !== 'uno_p12pro_test' && local.presetId !== 'uno_fan_board_12v') {
+    if (local && Array.isArray(local.nodes) && local.nodes.length && local.presetId !== 'uno_p12pro_test' && local.presetId !== 'uno_fan_board_12v' && local.presetId !== 'uno_dust_sensors') {
       return {
         presetId: local.presetId || 'default_starter',
         nodes: JSON.parse(JSON.stringify(local.nodes)),
@@ -1955,6 +2431,7 @@
       pmg7HoleFixVer: PMG7_HOLE_FIX_VER,
       p12ProEmptyCircuitVer: P12PRO_EMPTY_CIRCUIT_VER,
       fanBoardUnoVer: FAN_BOARD_UNO_VER,
+      dustSensorsUnoVer: DUST_SENSORS_UNO_VER,
       layoutVer: CLEANROOM_LAYOUT_VER,
       cleanSensorRemovalVer: CLEAN_SENSOR_REMOVAL_VER,
       sdpExternalVer: SDP_EXTERNAL_VER,
@@ -2007,11 +2484,17 @@
           if (parsed.fanBoardUnoVer !== FAN_BOARD_UNO_VER) {
             store.circuits.uno_fan_board = getDefaultCircuitForBoard('uno_fan_board');
           }
+          if (parsed.dustSensorsUnoVer !== DUST_SENSORS_UNO_VER) {
+            store.circuits.uno_dust_sensors = getDefaultCircuitForBoard('uno_dust_sensors');
+          }
         }
       }
     } catch (e) { /* storage unavailable */ }
     if (!store.circuits.uno_fan_board) {
       store.circuits.uno_fan_board = getDefaultCircuitForBoard('uno_fan_board');
+    }
+    if (!store.circuits.uno_dust_sensors) {
+      store.circuits.uno_dust_sensors = getDefaultCircuitForBoard('uno_dust_sensors');
     }
     if (!store.circuits.empty_workbench) {
       store.circuits.empty_workbench = getDefaultCircuitForBoard('empty_workbench');
@@ -2020,6 +2503,7 @@
     store.pmg7HoleFixVer = PMG7_HOLE_FIX_VER;
     store.p12ProEmptyCircuitVer = P12PRO_EMPTY_CIRCUIT_VER;
     store.fanBoardUnoVer = FAN_BOARD_UNO_VER;
+    store.dustSensorsUnoVer = DUST_SENSORS_UNO_VER;
     store.colleagueVer = colVer;
     return store;
   }
@@ -2036,6 +2520,7 @@
     if (id === 'my_full_model') return '내 모델 (전체)';
     if (id === 'clean_zone') return '청정 구역';
     if (id === 'uno_fan_board') return '12V 팬보드 · 우노 연결';
+    if (id === 'uno_dust_sensors') return '미세먼지 2종 · 우노 연결';
     if (id === 'empty_workbench') {
       return wsStore && wsStore.emptyBoardName ? ('빈 작업판 · ' + wsStore.emptyBoardName) : '빈 작업판';
     }
@@ -2099,13 +2584,17 @@
     wsReady = true;
     saveWorkspaceStore();
     syncBoardSelectorUI();
-    if (!options.initial && id === 'uno_fan_board' && state.ws !== 'circuit') {
+    syncFanControlVisibility();
+    if (typeof serialEasyView !== 'undefined' && serialEasyView.syncDefaultTab) {
+      serialEasyView.syncDefaultTab(true);
+    }
+    if (!options.initial && (id === 'uno_fan_board' || id === 'uno_dust_sensors') && state.ws !== 'circuit') {
       setWorkspace('circuit');
     }
     if (state.ws === '3d') {
       editor.resize();
     } else if (state.ws === 'circuit') {
-      if (id === 'uno_fan_board' && $('popover-c-guide')) {
+      if ((id === 'uno_fan_board' || id === 'uno_dust_sensors') && $('popover-c-guide')) {
         if ($('popover-c-fan')) {
           $('popover-c-fan').hidden = true;
           $('btn-c-fan').classList.remove('active');
@@ -2118,7 +2607,7 @@
         $('btn-c-guide').classList.add('active');
         circuit.setGuideState(true, 'all', 0);
         renderGuideContent();
-      } else if (id === 'empty_workbench' && $('popover-c-fan') && $('popover-c-guide').hidden && $('popover-c-drc').hidden) {
+      } else if (id === 'empty_workbench' && circuitHasFan() && $('popover-c-fan') && $('popover-c-guide').hidden && $('popover-c-drc').hidden) {
         $('popover-c-fan').hidden = false;
         $('btn-c-fan').classList.add('active');
       }
@@ -2300,6 +2789,7 @@
   renderCatalog();
   wsStore = loadWorkspaceStore();
   switchToBoard(wsStore.activeId, { initial: true });
+  syncFanControlVisibility();
   syncViewCubeFromCamera(editor.camera);
   updateHintBar(editor.mode, null);
   syncUndoRedo();

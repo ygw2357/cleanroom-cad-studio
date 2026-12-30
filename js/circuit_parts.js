@@ -20,7 +20,7 @@
   CP.ORDER = [
     // 제어 보드 · 모듈 · 전원분배 (15)
     'arduino_mega', 'mega_sensor_shield_v2', 'arduino_uno', 'sensor_shield_v5', 'rpi4',
-    'mosfet_hw532', 'fan_board_12v', 'fan_board_12v_perf', 'servo_board_5v', 'sensor_rail_5v', 'mini_breadboard_170', 'fuse_block_12v', 'psu_12v', 'gnd_splitter_3', 'hc06',
+    'mosfet_hw532', 'fan_board_12v', 'fan_board_12v_perf', 'servo_board_5v', 'sensor_rail_5v', 'mini_breadboard_170', 'fuse_block_12v', 'psu_12v', 'gnd_splitter_3', 'ppd42_cable_4p', 'hc06',
     // 센서 (18)
     'aht20_bmp280', 'pm_g7', 'ppd42ns', 'sdp810', 'mq135', 'dht11', 'sht31',
     'ntc10k', 'bh1750', 'hcsr04', 'rc522', 'reed_sw', 'door_foil_contact', 'leak_copper', 'estop_button',
@@ -4271,6 +4271,101 @@
         ],
         svg: function () { return svgCache; }
       };
+    })(),
+
+    ppd42_cable_4p: (function () {
+      var w = 168, h = 124;
+      var pins = [
+        { id: 'OUT_GND', label: '1번 구멍 (검정 GND)', x: 14, y: 34, role: 'gnd',      voltage: '0V', side: 'left',  pinStyle: 'female_socket',
+          protocol: '전용 4핀 1번 구멍(검정 GND): 수-수(M-M) 점퍼선으로 5V 2A 센서 레일 −(GND)에 연결 (센서 레일 −는 쉴드 D2 [G]와 공통 연결)' },
+        { id: 'OUT_VCC', label: '2번 구멍 (빨강 5V)',  x: 14, y: 54, role: 'power_5v', voltage: '5V', side: 'left',  pinStyle: 'female_socket',
+          protocol: '전용 4핀 2번 구멍(빨강 +5V): 수-수(M-M) 점퍼선으로 5V 2A 센서 레일 +5V에 독립 연결 (쉴드 D2 [V] 연결 금지!)' },
+        { id: 'OUT_P1',  label: '4번 구멍 (노랑 P1)',  x: 14, y: 94, role: 'digital',  voltage: '5V', side: 'left',  pinStyle: 'female_socket',
+          protocol: '전용 4핀 4번 구멍(노랑 P1, 3번 빈칸 건너뜀): 수-암(M-F) 점퍼선 수핀을 꽂아 Sensor Shield V5.0 D2 [S](INT0)에 연결' },
+        { id: 'IN_GND',  label: 'CN1←1 (검정 GND)',     x: 154, y: 34, role: 'gnd',      voltage: '0V', side: 'right',
+          protocol: '전용 케이블 내부 연결(기장착): PPD42NS CN1 1번(▲) 검정선 → 4핀 1번' },
+        { id: 'IN_VCC',  label: 'CN1←3 (빨강 +5V)',     x: 154, y: 54, role: 'power_5v', voltage: '5V', side: 'right',
+          protocol: '전용 케이블 내부 연결(기장착): PPD42NS CN1 3번 빨강선 → 4핀 2번' },
+        { id: 'IN_P1',   label: 'CN1←4 (노랑 P1)',      x: 154, y: 94, role: 'digital',  voltage: '5V', side: 'right',
+          protocol: '전용 케이블 내부 연결(기장착): PPD42NS CN1 4번 노랑선 → 4핀 4번 (3번 빈칸 NC)' }
+      ];
+      var svgCache =
+        /* Wire leads exiting right (towards PPD42NS CN1) */
+        '<line x1="112" y1="34" x2="152" y2="34" stroke="#212529" stroke-width="3.6" stroke-linecap="round"/>' +
+        '<line x1="112" y1="54" x2="152" y2="54" stroke="#e03131" stroke-width="3.6" stroke-linecap="round"/>' +
+        '<line x1="112" y1="94" x2="152" y2="94" stroke="#f08c00" stroke-width="3.6" stroke-linecap="round"/>' +
+        /* Guide lines from left socket holes (M-F jumper entry) */
+        '<line x1="16" y1="34" x2="42" y2="34" stroke="#212529" stroke-width="2.0" stroke-dasharray="3 2" opacity="0.7"/>' +
+        '<line x1="16" y1="54" x2="42" y2="54" stroke="#e03131" stroke-width="2.0" stroke-dasharray="3 2" opacity="0.7"/>' +
+        '<line x1="16" y1="94" x2="42" y2="94" stroke="#f08c00" stroke-width="2.0" stroke-dasharray="3 2" opacity="0.7"/>' +
+        /* Top title & orientation hints */
+        '<text x="84" y="13" text-anchor="middle" font-size="6.4" font-weight="800" fill="#1e293b">PPD42 전용 4핀 (반대쪽)</text>' +
+        '<text x="27" y="21" text-anchor="middle" font-size="4.4" font-weight="700" fill="#495057">M-F 수핀</text>' +
+        '<text x="136" y="21" text-anchor="middle" font-size="4.4" font-weight="700" fill="#495057">센서 쪽</text>' +
+        /* White 4-pin female Grove-style housing (LHE / 1N) */
+        '<rect x="42" y="22" width="76" height="86" rx="4" fill="#f8f9fa" stroke="#adb5bd" stroke-width="1.6"/>' +
+        '<rect x="42" y="22" width="12" height="86" rx="2" fill="#e9ecef" stroke="#ced4da" stroke-width="0.9"/>' +
+        /* Molding rib dividers between the 4 slots */
+        '<line x1="42" y1="44" x2="118" y2="44" stroke="#ced4da" stroke-width="1.1"/>' +
+        '<line x1="42" y1="64" x2="118" y2="64" stroke="#ced4da" stroke-width="1.1"/>' +
+        '<line x1="42" y1="84" x2="118" y2="84" stroke="#ced4da" stroke-width="1.1"/>' +
+        /* Slot 1: Black GND with silver crimp terminal */
+        '<rect x="57" y="27" width="46" height="14" rx="2" fill="#dee2e6" stroke="#868e96" stroke-width="0.8"/>' +
+        '<rect x="61" y="29.5" width="22" height="9" rx="1" fill="#ced4da" stroke="#495057" stroke-width="0.7"/>' +
+        '<line x1="65" y1="30" x2="65" y2="38" stroke="#6c757d" stroke-width="0.6"/>' +
+        '<line x1="70" y1="30" x2="70" y2="38" stroke="#6c757d" stroke-width="0.6"/>' +
+        '<rect x="83" y="31.5" width="18" height="5" rx="0.8" fill="#212529"/>' +
+        '<text x="48" y="36.5" text-anchor="middle" font-size="6.0" font-weight="800" fill="#212529">1</text>' +
+        '<text x="110.5" y="36" text-anchor="middle" font-size="3.9" font-weight="700" fill="#212529">GND</text>' +
+        /* Slot 2: Red +5V with silver crimp terminal */
+        '<rect x="57" y="47" width="46" height="14" rx="2" fill="#dee2e6" stroke="#868e96" stroke-width="0.8"/>' +
+        '<rect x="61" y="49.5" width="22" height="9" rx="1" fill="#ced4da" stroke="#495057" stroke-width="0.7"/>' +
+        '<line x1="65" y1="50" x2="65" y2="58" stroke="#6c757d" stroke-width="0.6"/>' +
+        '<line x1="70" y1="50" x2="70" y2="58" stroke="#6c757d" stroke-width="0.6"/>' +
+        '<rect x="83" y="51.5" width="18" height="5" rx="0.8" fill="#e03131"/>' +
+        '<text x="48" y="56.5" text-anchor="middle" font-size="6.0" font-weight="800" fill="#c92a2a">2</text>' +
+        '<text x="110.5" y="56" text-anchor="middle" font-size="3.9" font-weight="700" fill="#c92a2a">5V</text>' +
+        /* Slot 3: EMPTY (no crimp pin / NC) */
+        '<rect x="57" y="67" width="46" height="14" rx="2" fill="#f1f3f5" stroke="#adb5bd" stroke-width="0.9" stroke-dasharray="2.5 2"/>' +
+        '<text x="80" y="76" text-anchor="middle" font-size="5.0" font-weight="700" fill="#868e96">빈칸 (NC)</text>' +
+        '<text x="48" y="76.5" text-anchor="middle" font-size="6.0" font-weight="800" fill="#868e96">3</text>' +
+        '<text x="110.5" y="76" text-anchor="middle" font-size="3.9" font-weight="700" fill="#868e96">비움</text>' +
+        /* Slot 4: Yellow P1 with silver crimp terminal */
+        '<rect x="57" y="87" width="46" height="14" rx="2" fill="#dee2e6" stroke="#868e96" stroke-width="0.8"/>' +
+        '<rect x="61" y="89.5" width="22" height="9" rx="1" fill="#ced4da" stroke="#495057" stroke-width="0.7"/>' +
+        '<line x1="65" y1="90" x2="65" y2="98" stroke="#6c757d" stroke-width="0.6"/>' +
+        '<line x1="70" y1="90" x2="70" y2="98" stroke="#6c757d" stroke-width="0.6"/>' +
+        '<rect x="83" y="91.5" width="18" height="5" rx="0.8" fill="#f08c00"/>' +
+        '<text x="48" y="96.5" text-anchor="middle" font-size="6.0" font-weight="800" fill="#d9480f">4</text>' +
+        '<text x="110.5" y="96" text-anchor="middle" font-size="3.9" font-weight="700" fill="#d9480f">P1</text>' +
+        /* Bottom embossed markings matching photo 3 */
+        '<text x="64" y="117" text-anchor="middle" font-size="5.0" font-weight="700" fill="#868e96" letter-spacing="0.4">LHE · 1N</text>' +
+        '<text x="108" y="117" text-anchor="middle" font-size="4.6" font-weight="700" fill="#495057">3번 건너뜀</text>';
+      return {
+        kind: 'ppd42_cable_4p',
+        name: 'PPD42NS 전용 4핀 커넥터 (LHE / 1N)',
+        shortName: 'PPD42 4핀',
+        category: 'control',
+        badge: '1:G · 2:5V · 3:NC · 4:P1',
+        w: w,
+        h: h,
+        pins: pins,
+        infoRegions: [
+          {
+            id: 'ppd_slot3_nc',
+            label: '3번 구멍 빈칸 (NC)',
+            x: 54, y: 65, w: 52, h: 18,
+            tooltip: '첨부 사진처럼 3번 칸에는 금속 단자(크림프)와 전선이 없습니다. 점퍼선을 꽂지 말고 4번(노랑 P1)으로 건너뛰세요.'
+          },
+          {
+            id: 'ppd_mf_tip',
+            label: '점퍼선 연결 방법 (5V 레일 분리)',
+            x: 16, y: 24, w: 28, h: 80,
+            tooltip: '1·2번(전원)은 수-수 점퍼선으로 5V 2A 센서 레일에 연결하고(쉴드 D2[V] 비움!), 4번(P1 신호)만 수-암 점퍼선으로 쉴드 D2[S]에 연결하세요.'
+          }
+        ],
+        svg: function () { return svgCache; }
+      };
     })()
   };
 
@@ -4935,10 +5030,50 @@
     { id: 'ufb10', wireId: 'ufb_10', title: '10단계 · F1~F3 4핀 팬 꽂기 & 54~57행 절연 확인', desc: '14행(F1)·24행(F2)·34행(F3) 헤더의 6열 검정 점에 팬 1번(GND)을 맞춰 꽂습니다. 하단 54~57행 가습실 팬 선 중 파랑(+12V)은 PCT-213에 꽂아 레버를 닫고 검정(−) 끝은 절연 테이프로 감아 두세요. Uno는 USB 5V + SEL 점퍼 유지!' }
   ];
 
+  function buildPresetUnoDustSensors() {
+    var nodes = [
+      { id: 'ud_pm',     kind: 'pm_g7',            x: 20,   y: 175, rot: 0, flipX: false, label: 'S7 PM-G7 레이저 먼지 (P3 4핀)',        memo: '우노 USB 5V 전원 · RX 3.3V 절대 미연결' },
+      { id: 'ud_shield', kind: 'sensor_shield_v5', x: 285,  y: 165, rot: 0, flipX: false, label: 'Arduino Uno R3 + Sensor Shield V5.0',    memo: 'USB 5V(PM-G7) · D2 [V] 비움! · D2 [G] 공통GND 필수' },
+      { id: 'ud_rail',   kind: 'sensor_rail_5v',   x: 555,  y: 70,  rot: 0, flipX: false, label: '5V 2A 센서 레일 (PPD42 전용 전원)',     memo: 'SRM05020 5V 2A · +5V는 PPD42만 / GND는 쉴드 D2[G]와 공통 연결' },
+      { id: 'ud_cable',  kind: 'ppd42_cable_4p',   x: 790,  y: 175, rot: 0, flipX: false, label: 'PPD42 전용 4핀 커넥터 (교수님 케이블)', memo: '1·2번←센서레일(수-수) · 3번 빈칸 · 4번→D2 [S](수-암)' },
+      { id: 'ud_ppd',    kind: 'ppd42ns',          x: 1020, y: 150, rot: 0, flipX: false, label: 'S8 PPD42NS 광학 먼지 (교수님 제공)',    memo: '은색 덮개 위로 수직 · 파란 VR 회전 금지' }
+    ];
+    var wires = [
+      // PM-G7 -> Sensor Shield V5.0 D10 (F-F jumpers, 3 wires, powered by Uno USB 5V)
+      { id: 'ud_01', from: { node: 'ud_pm',    pin: 'GND' },        to: { node: 'ud_shield', pin: 'D10_G' },   color: '#212529', style: 'curved', note: '암-암 점퍼선(검정) · PM-G7 P3-1 GND → 쉴드 D10 [G]' },
+      { id: 'ud_02', from: { node: 'ud_pm',    pin: 'VCC_5V' },     to: { node: 'ud_shield', pin: 'D10_V' },   color: '#e03131', style: 'curved', note: '암-암 점퍼선(빨강) · PM-G7 P3-2 VCC → 쉴드 D10 [V] (우노 USB 5V)' },
+      { id: 'ud_03', from: { node: 'ud_pm',    pin: 'TX_3V3' },     to: { node: 'ud_shield', pin: 'D10_S' },   color: '#2f9e44', style: 'curved', note: '암-암 점퍼선(초록) · PM-G7 P3-4 TX → 쉴드 D10 [S] (SoftwareSerial RX · P3-3 RX는 미연결!)' },
+      // PPD42NS CN1 -> Professor's dedicated 4-pin cable (pre-crimped, 3 wires)
+      { id: 'ud_04', from: { node: 'ud_ppd',   pin: 'GND' },        to: { node: 'ud_cable',  pin: 'IN_GND' },  color: '#212529', style: 'curved', note: '전용 케이블(검정 · 기장착) · CN1 1번(▲) → 4핀 1번' },
+      { id: 'ud_05', from: { node: 'ud_ppd',   pin: 'VCC_5V' },     to: { node: 'ud_cable',  pin: 'IN_VCC' },  color: '#e03131', style: 'curved', note: '전용 케이블(빨강 · 기장착) · CN1 3번 → 4핀 2번' },
+      { id: 'ud_06', from: { node: 'ud_ppd',   pin: 'P1' },         to: { node: 'ud_cable',  pin: 'IN_P1' },   color: '#f08c00', style: 'curved', note: '전용 케이블(노랑 · 기장착) · CN1 4번 → 4핀 4번 (CN1 2·5번 및 4핀 3번 빈칸)' },
+      // Dedicated 5V 2A Sensor Rail -> PPD42NS power (M-M jumpers, 2 wires)
+      { id: 'ud_07', from: { node: 'ud_rail',  pin: 'OUT_GND_1' },  to: { node: 'ud_cable',  pin: 'OUT_GND' }, color: '#212529', style: 'curved', note: '수-수 점퍼선(검정) · 5V 2A 센서 레일 −(GND) → 4핀 1번 구멍' },
+      { id: 'ud_08', from: { node: 'ud_rail',  pin: 'OUT_5V_1' },   to: { node: 'ud_cable',  pin: 'OUT_VCC' }, color: '#e03131', style: 'curved', note: '수-수 점퍼선(빨강) · 5V 2A 센서 레일 +5V → 4핀 2번 구멍 (쉴드 D2[V] 비움!)' },
+      // Common GND (REQUIRED) + P1 signal -> Sensor Shield V5.0 D2 (M-F jumpers, 2 wires)
+      { id: 'ud_09', from: { node: 'ud_rail',  pin: 'COMMON_GND' }, to: { node: 'ud_shield', pin: 'D2_G' },    color: '#212529', style: 'curved', note: '수-암 점퍼선(검정) · 5V 2A 센서 레일 공통GND → 쉴드 D2 [G] (필수!)' },
+      { id: 'ud_10', from: { node: 'ud_cable', pin: 'OUT_P1' },     to: { node: 'ud_shield', pin: 'D2_S' },    color: '#f08c00', style: 'curved', note: '수-암 점퍼선(노랑) · 4핀 4번 구멍(3번 빈칸 건너뜀) → 쉴드 D2 [S] (INT0)' }
+    ];
+    return { nodes: nodes, wires: wires };
+  }
+
+  var GUIDE_UNO_DUST_SENSORS = [
+    { id: 'ud1', wireId: 'ud_01', title: '1단계 · 전원 분리 원칙 (USB 5V vs 5V 2A 레일)', desc: '배선 전 USB와 5V 2A 어댑터를 모두 빼세요. PM-G7은 우노 USB 5V에서, PPD42NS는 동료의 5V 2A 센서 레일(SRM05020)에서 전원을 따로 받습니다. 두 +5V는 절대 직결하지 말고(쉴드 D2[V] 비움!), GND(−)만 반드시 공통 연결하세요.' },
+    { id: 'ud2', wireId: 'ud_01', title: '2단계 · PM-G7 P3-1 (GND) → 쉴드 D10 [G]', desc: '암-암(F-F) 점퍼선(검정)으로 PM-G7 P3-1(GND)을 쉴드 D10 맨 윗줄 [G]에 꽂습니다.' },
+    { id: 'ud3', wireId: 'ud_02', title: '3단계 · PM-G7 P3-2 (VCC) → 쉴드 D10 [V]', desc: '암-암(F-F) 점퍼선(빨강)으로 PM-G7 P3-2(VCC)를 쉴드 D10 가운데 [V](우노 USB 5V)에 꽂습니다.' },
+    { id: 'ud4', wireId: 'ud_03', title: '4단계 · PM-G7 P3-4 (TX) → 쉴드 D10 [S] (RX 미연결!)', desc: '암-암(F-F) 점퍼선(초록)으로 PM-G7 P3-4(TX)를 쉴드 D10 맨 아래 [S](SoftwareSerial RX)에 연결합니다. P3-3(RX)은 3.3V 전용이므로 미연결 유지! COM(UART) 단자도 비워 둡니다.' },
+    { id: 'ud5', wireId: 'ud_04', title: '5단계 · 교수님 PPD42NS 전용 케이블 색상 확인', desc: '센서 본체 CN1(5핀)은 1번(▲) 검정(GND) · 2번 빈칸 · 3번 빨강(+5V) · 4번 노랑(P1) · 5번 빈칸, 반대쪽 4핀(LHE/1N)은 1번 검정 · 2번 빨강 · 3번 빈칸(NC) · 4번 노랑입니다.' },
+    { id: 'ud6', wireId: 'ud_07', title: '6단계 · 5V 2A 센서 레일 −(GND) → 4핀 1번(검정)', desc: '수-수(M-M) 점퍼선(검정)으로 동료의 5V 2A 센서 레일(MB-102) 파란(−) 줄에서 전용 4핀 커넥터 1번 구멍(검정선)으로 연결합니다.' },
+    { id: 'ud7', wireId: 'ud_08', title: '7단계 · 5V 2A 센서 레일 +5V → 4핀 2번(빨강) · D2[V] 비움!', desc: '수-수(M-M) 점퍼선(빨강)으로 5V 2A 센서 레일 빨간(+) 줄에서 4핀 2번 구멍(빨강선)으로 연결합니다. 우노 쉴드 D2 가운데 [V](5V)는 반드시 비워 두세요! (+5V 충돌 방지)' },
+    { id: 'ud8', wireId: 'ud_09', title: '8단계 · 공통 GND 필수: 센서 레일 − → 쉴드 D2 [G]', desc: '수-암(M-F) 점퍼선(검정)으로 5V 2A 센서 레일 −(GND) 줄에서 쉴드 D2 맨 윗줄 [G]로 1가닥 연결합니다. 공통 GND가 없으면 D2 신호가 읽히지 않거나 100% LOW로 튈 수 있습니다.' },
+    { id: 'ud9', wireId: 'ud_10', title: '9단계 · 4핀 4번(노랑, 3번 건너뜀) → 쉴드 D2 [S] + 설치 주의', desc: '3번 빈칸(NC)을 건너뛰고 4번 구멍(노랑선)에 수-암 점퍼선(노랑) 수핀을 꽂아 쉴드 D2 맨 아래 [S](INT0)에 연결합니다. PPD42NS는 은색 덮개가 위를 향하게 수직으로 세우고 파란 VR 트리머는 돌리지 마세요. 전원 인가 후 PM-G7 30초, PPD42NS 1~2분 예열 후 확인!' }
+  ];
+
   CP.CIRCUIT_PRESETS = [
     { id: 'default_starter',            label: '기본 스타터 회로 (내 기존)',                     build: CP.createDefaultCircuit,   guideSteps: CP.GUIDE_STEPS },
     { id: 'uno_p12pro_test',            label: '빈 작업판 · Uno+Shield V5.0 ↔ P12 Pro 팬 구동',  build: buildPresetUnoP12Pro,      guideSteps: GUIDE_UNO_P12PRO },
     { id: 'uno_fan_board_12v',          label: '12V 팬보드(만능기판 #2) ↔ Uno+Shield V5.0',      build: buildPresetUnoFanBoard12V, guideSteps: GUIDE_UNO_FAN_BOARD_12V },
+    { id: 'uno_dust_sensors',           label: '미세먼지 2종 (PM-G7 + PPD42NS · 5V레일 분리) ↔ Uno+Shield V5.0', build: buildPresetUnoDustSensors, guideSteps: GUIDE_UNO_DUST_SENSORS },
     { id: 'empty_circuit',              label: '빈 회로판 (모두 비우고 직접 배선)',               build: function () { return { nodes: [], wires: [] }; }, guideSteps: [] },
     { id: 'colleague_v46_full',         label: '동료 v5.1 전체 통합 배선도',                      build: buildPresetV46Full,        guideSteps: V46_GUIDE_FULL },
     { id: 'colleague_v46_power12v',     label: 'v5.1 ①②③ 12V 키트·팬보드·NTC미니BB',              build: buildPresetPower12V,       guideSteps: V46_GUIDE_POWER },
