@@ -343,13 +343,15 @@
     group.add(cable);
 
     // Small cyan airflow arrow cone pointing downward (-Y)
-    var arrow = new THREE.Mesh(
-      new THREE.ConeGeometry(Math.max(0.45, dia * 0.08), Math.max(1.2, dia * 0.2), 12),
-      makeStandardMat('#22d3ee', { opacity: 0.85, transparent: true, emissive: '#0891b2', emissiveIntensity: 0.3 }, clippingPlanes)
-    );
-    arrow.rotation.x = Math.PI;
-    arrow.position.y = -h * 0.7 - Math.max(0.6, dia * 0.1);
-    group.add(arrow);
+    if (item.flowArrow !== false) {
+      var arrow = new THREE.Mesh(
+        new THREE.ConeGeometry(Math.max(0.45, dia * 0.08), Math.max(1.2, dia * 0.2), 12),
+        makeStandardMat('#22d3ee', { opacity: 0.85, transparent: true, emissive: '#0891b2', emissiveIntensity: 0.3 }, clippingPlanes)
+      );
+      arrow.rotation.x = Math.PI;
+      arrow.position.y = -h * 0.7 - Math.max(0.6, dia * 0.1);
+      group.add(arrow);
+    }
 
     // Invisible solid hitbox spanning the exact fan body so clicking anywhere on the fan selects/drags it
     var hitMesh = new THREE.Mesh(
@@ -2064,12 +2066,14 @@
     var gear = cylMesh(d * 0.44, d * 0.44, h * 0.20, 18, '#1864ab', { roughness: 0.38 }, clippingPlanes);
     gear.position.set(w * 0.22, h * 0.38, 0);
     group.add(gear);
-    var horn = boxMesh(w * 0.74, h * 0.08, d * 0.26, '#f8fafc', { roughness: 0.48 }, clippingPlanes);
-    horn.position.set(w * 0.46, h * 0.47, 0);
-    group.add(horn);
-    var scr = cylMesh(d * 0.10, d * 0.10, h * 0.10, 10, '#cbd5e1', { metalness: 0.85, roughness: 0.2 }, clippingPlanes);
-    scr.position.set(w * 0.22, h * 0.49, 0);
-    group.add(scr);
+    if (!item.hornless) {
+      var horn = boxMesh(w * 0.74, h * 0.08, d * 0.26, '#f8fafc', { roughness: 0.48 }, clippingPlanes);
+      horn.position.set(w * 0.46, h * 0.47, 0);
+      group.add(horn);
+      var scr = cylMesh(d * 0.10, d * 0.10, h * 0.10, 10, '#cbd5e1', { metalness: 0.85, roughness: 0.2 }, clippingPlanes);
+      scr.position.set(w * 0.22, h * 0.49, 0);
+      group.add(scr);
+    }
     [['#f97316', -0.09], ['#dc2626', 0], ['#78350f', 0.09]].forEach(function (wc) {
       var wr = boxMesh(0.42, 0.09, 0.08, wc[0], { roughness: 0.5 }, clippingPlanes);
       wr.position.set(-w / 2 - 0.18, -h * 0.32, wc[1]);
@@ -8254,6 +8258,18 @@
     });
   }
 
+  function applyGhost(group, ghostOpacity) {
+    group.traverse(function (node) {
+      if (!node.material || node.userData.isHitbox) return;
+      node.castShadow = false;
+      [].concat(node.material).forEach(function (m) {
+        m.opacity *= ghostOpacity;
+        m.transparent = true;
+        m.depthWrite = false;
+      });
+    });
+  }
+
   G.buildObject3D = function (item, clippingPlanes) {
     var group = new THREE.Group();
     group.name = item.name || item.id;
@@ -8440,9 +8456,11 @@
       var neck = cylMesh(bR * 0.38, bR * 0.85, item.sy * 0.16, 16, item.color || '#74c0fc', { opacity: item.opacity || 0.55, transparent: true }, clippingPlanes);
       neck.position.y = item.sy * 0.36;
       group.add(neck);
-      var cap = cylMesh(bR * 0.4, bR * 0.4, item.sy * 0.08, 16, '#1c7ed6', {}, clippingPlanes);
-      cap.position.y = item.sy * 0.46;
-      group.add(cap);
+      if (!item.capless) {
+        var cap = cylMesh(bR * 0.4, bR * 0.4, item.sy * 0.08, 16, '#1c7ed6', {}, clippingPlanes);
+        cap.position.y = item.sy * 0.46;
+        group.add(cap);
+      }
     } else if (item.kind === 'duct_cyl' || item.kind === 'cable_tube') {
       var cR = Math.min(item.sx, item.sz) / 2;
       var cMesh = cylMesh(cR, cR, item.sy, 18, item.color || '#4dabf7', {
@@ -8525,6 +8543,8 @@
       group.add(m);
       addEdges(group, m.geometry, props.transparent ? '#5db8ff' : '#2d3748', props.transparent ? 0.5 : 0.35, 25, clippingPlanes);
     }
+
+    if (item.ghostOpacity > 0 && item.ghostOpacity < 1) applyGhost(group, item.ghostOpacity);
 
     // Tag all descendants with itemId for easy raycasting
     group.traverse(function (node) {

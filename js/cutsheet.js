@@ -103,7 +103,7 @@
           memo: it.memo || ''
         };
       } else {
-        var specKey = (it.kind === 'v35_prim' ? (it.kind + '||' + it.name) : it.kind) + '||' + round(it.sx, 1) + 'x' + round(it.sy, 1) + 'x' + round(it.sz, 1);
+        var specKey = (it.kind === 'v35_prim' || it.ghostOpacity ? (it.kind + '||' + it.name) : it.kind) + '||' + round(it.sx, 1) + 'x' + round(it.sy, 1) + 'x' + round(it.sz, 1);
         if (!groups[specKey]) {
           groups[specKey] = {
             category: CRStudio.CATEGORY_META[cat] ? CRStudio.CATEGORY_META[cat].short : cat,

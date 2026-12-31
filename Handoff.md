@@ -10,7 +10,7 @@
 
 ## 1. 현재 상태 요약 (Latest Snapshot)
 
-* **최종 갱신일:** `2026-12-30`
+* **최종 갱신일:** `2026-12-31`
 * **프로젝트:** 반도체 클린룸(FAB) 미니어처 환경 모니터링 및 자동 제어 시스템
 * **현재 확인된 작업 축:**
   * **아두이노·센서 테스트:** `개인폴더/Arduino_Test/` (`UnoBlinkTest`, `RgbLedTest`, `SoundSensorTest`, `PmG7Test`, `P12ProFanTest`, `FanBoard12vUnoTest`, `DualDustUnoTest`), 오프라인 배선 가이드(`개인폴더/pm_g7_wiring_guide.html`)
@@ -18,6 +18,7 @@
     * **청정 구역 240×200×200mm(9.6L) 재설계(GitHub main 반영):** `내 모델 (전체)`과 `청정 구역` 작업판에 적용. 외곽 440×208×540mm(재순환 통로 포함, 뒤쪽 팬 상자·제어함 제외). 기준값은 `js/cleanroom_params.js`의 `BASE`. `동료분 동기화 모델`과 회로·팬 제어는 변경 없음. 풍량·양압·기류는 계산값이며 실측 전
     * **청정 구역 조도 센서 제거(GitHub main 반영):** `내 모델 (전체)`·`청정 구역`에서 BH1750 삭제. 저장된 작업판에서도 1회 자동 삭제(`js/app.js`의 `CLEAN_SENSOR_REMOVAL_VER`). RGB 색상 센서는 원래 없었고 RGB LED와 부품 라이브러리는 유지
     * **차압 센서 외부 설치(GitHub main 반영):** `내 모델 (전체)`·`청정 구역`의 SDP810을 앞 아크릴 바깥으로 이동. 측정구 1곳(왼쪽 안벽에서 50mm, 바닥 위 100mm)에 SMC `M-5E`+`M-5HL-6`을 6T(벽 3T+보강판 3T) M8×0.75 탭(하혈 Ø7.2)으로 체결, PVC 튜브 4×6mm 약 66mm로 High(+) 포트만 연결, Low(−)는 대기 개방. 저장 작업판은 백업 후 1회 이전(`SDP_EXTERNAL_VER`). 기밀성·측정 정확도는 실물 시험 전 미검증
+    * **동료분 동기화 모델 실물 3D화(GitHub main 반영):** v5.3 시드의 `shape` 63개를 실물 부품으로 표시하고 보조 도형 12개는 본체가 변환될 때만 숨김(`js/templates.js`의 `SHAPE_KIND_MAP`·`resolveShapePose`). `shape`가 있으면 그 자세가 기존 하드코딩 센서 좌표보다 우선, 없는 옛 시드(v4.2~v5.1)는 기존 방식 그대로. 버전이 바뀌면 이 작업판의 3D와 2D 회로를 함께 갱신(`js/app.js`의 `COLLEAGUE_SHAPE_VER`)하고 직전 상태는 `cr_studio_colleague_backup_v1`에 1개 보관. 동료 시드를 새로 넣을 때 `shape.k` 종류가 늘면 `SHAPE_KIND_MAP`에 추가할 것
   * **제어 코드 / 저장소:** `개인폴더/2026_27_CLEANROOM-ENV-CONTROL/` (`part/air-clean` PR #37 merge 완료 `c8746c2` → `origin/main` `9d8e6e8`(설계 v5.2) fast-forward 병합 후 `firmware/air-clean/ppd42ns/ppd42ns.ino` · `data/air-clean/` 샘플 2종 · `파트/공기청정/` 실기 시험 결과(5V 레일 분리 20% 간섭 해소, `C8 470µF`, 개방 `2.80%` vs 차광 `0.97%`) 커밋 `fd69501` push 및 [PR #42](https://github.com/Newvvi/2026_27_CLEANROOM-ENV-CONTROL/pull/42) 생성 완료·리뷰 대기)
   * **기획·발표·회의 자료:** `개인폴더/AI_창업_아이디어_도출서_작성완료.docx`, `개인폴더/클린룸_초안.pptx`, `개인폴더/녹음/`
 * **비고:** 각 하위 폴더 내부의 세부 진행 상황 및 검증 여부는 해당 영역을 작업하는 AI가 업데이트해 주세요.
@@ -62,6 +63,7 @@
 ## 4. 다음 할 일 (Next Actions)
 
 - [ ] GitHub Pages에서 CAD 새 배치를 `Ctrl+F5`로 확인
+- [ ] 루트 `Cleanroom_Project/Handoff.md`에 2026-12-31 CAD 작업 내용 옮기기(이번 작업은 `cleanroom_cad_studio/` 밖 수정 금지라 이 사본만 갱신)
 - [ ] 재단 전 실물 측정: 펠티어 키트 관통 치수(현재 6.4×5.4cm 임시), HEPA 실제 두께, 팬 나사 구멍, 문 경첩 여유
 - [ ] 차압 측정구 시험 가공: 아크릴 자투리(3T+3T)에 Ø7.2 → M8×0.75 탭, `M-5E` 끝면 평탄·와셔 두께, SDP810 포트와 PVC 튜브 끼움, 센서 나사 구멍 깊이 실측 후 본판 가공
 - [ ] 차압 측정구 누설 시험(비눗물·압력 유지)과 SDP810 영점·부호 확인, I2C 전선 약 44cm 통신 안정성 확인(권장 20cm 초과)
@@ -79,6 +81,7 @@
 
 | 날짜 | AI 도구 | 작업 내용 | 변경 파일 | 검증 여부 | 비고 / 남은 이슈 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
+| 2026-12-31 | Perplexity Computer | CAD `동료분 동기화 모델`을 동료 v5.3 `shape` 기준 실물 부품으로 표시(63개 변환, 보조 도형 12개 숨김), HC-SR04·RC522 #1·MQ-135·카메라 위치와 방향을 v5.3에 맞춤, 버전 갱신 시 3D와 2D 회로(`colleague_v46_full`) 동시 갱신 | `개인폴더/cleanroom_cad_studio/js/{templates,geometry,editor,cutsheet,app}.js`, `index.html`, `Handoff.md` | `node --check`·동료 3D 페이지와 월드 행렬 63개 일치·Chrome `file://` 콘솔 오류 0·NaN 0·옛 저장 데이터 3가지 갱신(개인 보드 5개 동일)·회로 9종 danger/warn 0·JSON 왕복 6개 보드 확인 완료 | NTC 2개는 v5.3에 `shape`가 없어 기존 모듈 모양 유지 · 금속 재질은 이 CAD가 동료 화면보다 어둡게 보임 · 루트 `Handoff.md` 미수정 |
 | 2026-12-30 | Antigravity | PPD42NS `1 m³`/`0.1 L` 환산 추가, 실기(`COM6`) 5V 2A 레일 분리(20.14% 간섭 해소)·`C8 470µF`·개방(`2.80%`, 9창) vs 차광(`0.97%`, 11창) 비교 완료, 개인 CAD(`ygw2357/cleanroom-cad-studio` `main`) + 팀 저장소(`part/air-clean` `fd69501`, [PR #42](https://github.com/Newvvi/2026_27_CLEANROOM-ENV-CONTROL/pull/42), `ppd42ns.ino`·`data/air-clean/`·`작업기록.md`) push 및 `Handoff.md`/`README.md` 동기화 | `개인폴더/cleanroom_cad_studio/*`, `개인폴더/2026_27_CLEANROOM-ENV-CONTROL/{firmware,data}/air-clean/*`, `파트/공기청정/{README,작업기록}.md`, `Handoff.md` | `arduino-cli`(Mega 3종)·`repo_check.py`(pins/design/files 0)·`guard.py` 통과·`node --check` 4파일 통과 | 팀 PR #42 리뷰 및 Actions 확인 대기 · `벤처창업동아리/` 미수정 |
 | 2026-12-30 | Antigravity | `미세먼지 2종 · 우노 연결`(`uno_dust_sensors`) 회로도에 동료 `5V 2A 센서 레일(MB-102 · SRM05020)` 추가해 PPD42NS `+5V/−` 독립 전원 분리(5부품·10배선·9단계 가이드, `D2[V]` 비움·`D2[G]` 공통 GND 필수), `DUST_SENSORS_UNO_VER` 갱신 및 `DualDustUnoTest.ino` 주석 동기화 | `개인폴더/cleanroom_cad_studio/js/circuit_parts.js`, `js/circuit.js`, `js/app.js`, `index.html`, `개인폴더/Arduino_Test/DualDustUnoTest/DualDustUnoTest.ino`, `Handoff.md` | `node --check`·핀/겹침 0·DRC 0·스니펫 일치·`arduino-cli` Uno 컴파일(9,114B/402B)·브라우저(`127.0.0.1:8790`) 콘솔 오류 0 확인 완료 | GitHub `main` 반영 완료 · `5V 2A` 실물 분리 구동 확인 완료 |
 | 2026-12-30 | Antigravity | 공용 시리얼 모니터에 `✨ 쉽게 보기 (미세먼지 2종)` / `⌨ 원본 로그` 탭 전환, PM-G7·PPD42NS 실시간 한글 카드(PM2.5 등급·ISO 14644-1·30s LPO 바·5s 빠른 확인), 자동 진단 배너(100% LOW 고정·USB 5V 18~21% 리플 간섭 의심·단독 계측) 및 로그 확대(`600px`) 추가. 실기 `COM6` `DualDustUnoTest.ino` 업로드로 양 센서 정상·USB 5V 공유 리플 원인 확정 | `개인폴더/cleanroom_cad_studio/index.html`, `css/style.css`, `js/app.js`, `Handoff.md` | `node --check`·실로그 정규식 `7/7`·브라우저(`127.0.0.1:8790`) 콘솔 오류 0·레이아웃(`600×408`, 잘림 없음)·`COM6` 실측 통과 | GitHub `main` 반영 완료 · 동시 계측 시 5V 2A 외부 어댑터 분기 필수 |
@@ -88,4 +91,3 @@
 | 2026-12-30 | Perplexity Computer | CAD `내 모델 (전체)`·`청정 구역`의 SDP810을 청정 구역 밖으로 옮기고 단일 기밀 측정구(M-5E 벌크헤드·보강판·EPDM 와셔·M-5HL-6), 속 빈 PVC 튜브, 외부 고정 블록, 외부 전선 추가. SDP810 포트 치수를 데이터시트 v1.1에 맞춤(두 작업판만). 저장 작업판은 백업 후 이전 | `개인폴더/cleanroom_cad_studio/js/geometry.js`, `js/templates.js`, `js/cutsheet.js`, `js/app.js`, `index.html`, `Handoff.md` | `node --check`·수정 전후 비교(다른 부품 변경 0)·Chrome 화면·관통 구멍·엄격 간섭 검사(의도한 접촉만)·저장 데이터 이전·회로 동일 확인 완료 | 사용자 요청으로 GitHub `main` 반영 · 기존 전용 구멍·브래킷은 원래 없음 · 뒷벽·왼벽 공용 그로밋은 다른 센서용으로 유지 · 회로·펌웨어 미변경 |
 | 2026-12-30 | Perplexity Computer | CAD `내 모델 (전체)`·`청정 구역`에서 BH1750 조도 센서 제거(`s_bh`, `cw_bh`). 기존 저장 작업판은 다른 편집을 유지한 채 BH1750만 1회 삭제. 전용 브래킷·구멍·배선과 RGB 색상 센서는 원래 없음 | `개인폴더/cleanroom_cad_studio/js/templates.js`, `js/app.js`, `index.html`, `Handoff.md` | `node --check`·수정 전후 데이터 비교(나머지 부품 변경 0)·Chrome 화면, BOM, 새로고침, 저장소 초기화 확인 완료 | 사용자 요청으로 GitHub `main` 반영 · 부품 라이브러리·회로·펌웨어 미변경 · `cleanroom_project_ai.md` 센서 목록의 BH1750은 사용자 결정으로 유지 |
 | 2026-12-29 | Perplexity Computer | CAD `내 모델 (전체)`·`청정 구역`을 순수 내부 240×200×200mm 기준으로 재설계하고 치수를 `cleanroom_params.js` 변수로 연동. 치수선·기류·간섭 검사(배관 구간별 비교)·벽 높이 칩 반영, 기존 저장 작업판은 `cr_studio_layout_backup_v1`에 백업 후 교체 | `개인폴더/cleanroom_cad_studio/js/cleanroom_params.js`(신규), `js/templates.js`, `js/editor.js`, `js/app.js`, `js/cutsheet.js`, `index.html`, `README.md`, `Handoff.md` | `node --check`·형상 측정(240×200×200)·Chrome 화면 확인 완료. 남은 간섭 표시 13건은 접촉·관통부와 팬 케이블 그림 | 사용자 요청으로 GitHub `main` 반영 · 유체 성능 미검증 · 이전 기록에 없던 v5.1 동기화 커밋 `12d5e40` 확인 |
-| 2026-12-29 | Antigravity | CAD 팬 제어 패널(`정지/하/중/강`·Web Serial), `12V 팬보드 · 우노 연결` 18×58 타공판·3팬 프리셋 및 `Handoff.md`를 GitHub `ygw2357/cleanroom-cad-studio` (`main`)에 커밋·push | `css/style.css`, `index.html`, `js/app.js`, `js/circuit.js`, `js/circuit_parts.js`, `js/templates.js`, `Handoff.md` | `node --check` 4파일 통과 · `ad28dd1` push 완료 | 팀 저장소(`2026_27_CLEANROOM-ENV-CONTROL`)·공유 폴더 미변경 |

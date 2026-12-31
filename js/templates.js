@@ -821,7 +821,148 @@
     return m ? m[1] : '';
   }
 
-  function buildLegacySensorItem(o, isHidden) {
+  var SHAPE_KIND_MAP = {
+    mega: 'arduino_mega',
+    mega_shield: 'mega_sensor_shield_v2',
+    rpi4: 'rpi4',
+    fan_board: 'fan_board_12v',
+    servo_board: 'servo_board_5v',
+    sensor_rail: 'sensor_rail_5v',
+    mini_breadboard: 'mini_breadboard_170',
+    fuse_block: 'fuse_block_12v',
+    aod4184: 'mosfet_hw532',
+    lcd1602: 'lcd1602_i2c',
+    sg90: 'servo_sg90',
+    sg90_cut: 'servo_sg90',
+    sf006c: 'servo_sf006c',
+    button_a2: 'estop_button',
+    rgb_led: 'rgb_led',
+    bottle: 'water_bottle',
+    bottle_open: 'water_bottle',
+    wick: 'humid_wick',
+    imx477: 'imx477_hq_cam',
+    hepa: 'hepa_filter',
+    fan_axial: 'fan_80_12v',
+    fan_120: 'fan_120',
+    rc522: 'rc522',
+    dht11: 'dht11',
+    mq135: 'mq135',
+    pm_g7: 'pm_g7',
+    ppd42ns: 'ppd42ns',
+    sdp810: 'sdp810',
+    hcsr04: 'hcsr04',
+    ov5647: 'ov5647',
+    aht20_bmp280: 'aht20_bmp280'
+  };
+
+  var SHAPE_VARIANT_PROPS = {
+    sg90_cut: { hornless: true },
+    bottle_open: { capless: true },
+    fan_axial: { flowArrow: false },
+    fan_120: { flowArrow: false }
+  };
+
+  function readVec3(v) {
+    if (!Array.isArray(v) || v.length < 3) return null;
+    var out = [Number(v[0]), Number(v[1]), Number(v[2])];
+    return out.every(isFinite) ? out : null;
+  }
+
+  function eulerQuat(rx, ry, rz, order) {
+    var k = Math.PI / 180;
+    return new THREE.Quaternion().setFromEuler(new THREE.Euler(
+      (Number(rx) || 0) * k, (Number(ry) || 0) * k, (Number(rz) || 0) * k, order
+    ));
+  }
+
+  function resolveShapePose(o) {
+    var s = o && o.shape;
+    if (!s || !s.k || !Object.prototype.hasOwnProperty.call(SHAPE_KIND_MAP, s.k)) return null;
+    var kind = SHAPE_KIND_MAP[s.k];
+    var size = readVec3(s.s);
+    var center = readVec3([o.x, o.y, o.z]);
+    if (!size || !center || Math.min(size[0], size[1], size[2]) <= 0 || !CRStudio.findCatalogItem(kind)) return null;
+
+    var rot = readVec3(s.r) || [0, 0, 0];
+    var off = readVec3(s.o) || [0, 0, 0];
+    var made = readVec3(s.b);
+    var now = readVec3([o.sx, o.sy, o.sz]);
+    var ratio = [0, 1, 2].map(function (i) {
+      return made && now && made[i] > 0 && now[i] > 0 ? now[i] / made[i] : 1;
+    });
+
+    var shapeQ = eulerQuat(rot[0], rot[1], rot[2], 'XYZ');
+    var objQ = eulerQuat(o.rx, o.ry, o.rz, 'XYZ');
+    var fitted = [[1, 0, 0], [0, 1, 0], [0, 0, 1]].map(function (a, i) {
+      var v = new THREE.Vector3(a[0], a[1], a[2]).applyQuaternion(shapeQ);
+      return size[i] * Math.hypot(v.x * ratio[0], v.y * ratio[1], v.z * ratio[2]);
+    });
+    var shift = new THREE.Vector3(off[0] * ratio[0], off[1] * ratio[1], off[2] * ratio[2]).applyQuaternion(objQ);
+
+    if (Number(o.rx) || Number(o.ry) || Number(o.rz)) {
+      var e = new THREE.Euler().setFromQuaternion(objQ.clone().multiply(shapeQ), 'XYZ');
+      rot = [e.x, e.y, e.z].map(function (v) { return v * 180 / Math.PI; });
+    }
+    return {
+      kind: kind,
+      key: s.k,
+      place: {
+        x: n2(center[0] + shift.x), y: n2(center[1] + shift.y), z: n2(center[2] + shift.z),
+        sx: n2(fitted[0]), sy: n2(fitted[1]), sz: n2(fitted[2]),
+        rx: n2(rot[0]), ry: n2(rot[1]), rz: n2(rot[2]),
+        rotOrder: 'XYZ'
+      },
+      extra: SHAPE_VARIANT_PROPS[s.k] || {}
+    };
+  }
+
+  function placeCovers(place, o) {
+    var p = new THREE.Vector3(Number(o.x) - place.x, Number(o.y) - place.y, Number(o.z) - place.z)
+      .applyQuaternion(eulerQuat(place.rx, place.ry, place.rz, place.rotOrder).invert());
+    return Math.abs(p.x) <= place.sx / 2 + 0.3 &&
+           Math.abs(p.y) <= place.sy / 2 + 0.3 &&
+           Math.abs(p.z) <= place.sz / 2 + 0.3;
+  }
+
+  function planShapes(objects) {
+    var poses = objects.map(resolveShapePose);
+    var absorbed = objects.map(function (o) {
+      if (!o || !o.shape || o.shape.k !== '') return false;
+      return poses.some(function (pose, i) {
+        return pose && objects[i].part === o.part && placeCovers(pose.place, o);
+      });
+    });
+    return { poses: poses, absorbed: absorbed };
+  }
+
+  function guessPinFromObject(o) {
+    return guessPinFromPart(o.badge) || guessPinFromPart(o.dim) || guessPinFromPart(o.part);
+  }
+
+  function buildShapeItem(o, pose, isHidden, idx) {
+    var name = o.name || ('부품 ' + (idx + 1));
+    var op = o.op !== undefined ? Number(o.op) : 1;
+    var item = C(pose.kind, Object.assign({
+      id: o.id || ('shape_' + idx),
+      name: name,
+      part: o.part || '',
+      pin: guessPinFromObject(o),
+      visible: !isHidden,
+      memo: [o.dim, o.part].filter(Boolean).join(' · ')
+    }, pose.place, pose.extra));
+    if (CRStudio.isNonSensorAccessoryName(name)) item.category = 'structure';
+    if (op > 0 && op < 0.4) item.ghostOpacity = op;
+    return item;
+  }
+
+  function sameFacing(spec, place) {
+    var dist = Math.hypot(spec.x - place.x, spec.y - place.y, spec.z - place.z);
+    var turn = eulerQuat(spec.rx, spec.ry, spec.rz, spec.rotOrder || 'YXZ')
+      .angleTo(eulerQuat(place.rx, place.ry, place.rz, place.rotOrder));
+    return dist < 1 && turn < 0.05;
+  }
+
+  function buildLegacySensorItem(o, isHidden, pose) {
     if (!o || CRStudio.isNonSensorAccessoryName(o.name)) return null;
     var part = o.part || '';
     var rawName = o.name || '';
@@ -866,6 +1007,9 @@
     }
 
     if (!spec) return null;
+    if (pose && pose.kind === spec.kind) {
+      spec = Object.assign({}, spec, pose.place, { note: sameFacing(spec, pose.place) ? spec.note : '' });
+    }
     var displayName = CRStudio.formatSensorDisplayName(rawName, spec.kind, part);
     var memoParts = [];
     if (displayName !== rawName) memoParts.push(rawName);
@@ -910,10 +1054,13 @@
     var airFanId = isV51 ? 'o361' : (isV50 ? 'o357' : (isV42 ? 'o322' : 'o167'));
     var humidFanId = (isV51 || isV50) ? 'o168' : (isV42 ? 'o153' : 'o115');
 
+    var plan = planShapes(jsonData.objects);
     var out = [];
     jsonData.objects.forEach(function (o, idx) {
-      if (skipIds[o.id]) return;
+      if (plan.absorbed[idx] || (skipIds[o.id] && !o.shape)) return;
       var isHidden = Boolean(hiddenSet[o.part]);
+      var pose = plan.poses[idx];
+      var posed = pose ? Object.assign({}, pose.place, pose.extra) : {};
 
       // Replace FFU fan plate with real cutout-editable panel matching the two flush 12x12cm fans
       if (o.id === fanPlateId) {
@@ -942,7 +1089,7 @@
 
       // FFU P12 Pro #1 & #2 -> two flush 12x12cm fans touching at X=12 (total 24cm), directly draggable
       if (o.id === ffu1Id) {
-        out.push(C('fan_120', {
+        out.push(C('fan_120', Object.assign({
           id: 'fan_ffu_1',
           name: 'P12 Pro #1 (FFU 좌 · 12×12cm)',
           x: Number(o.x) || 6, y: Number(o.y) || 36.25, z: Number(o.z) || 0,
@@ -953,11 +1100,11 @@
           part: o.part || '',
           visible: !isHidden,
           memo: 'FFU P12 Pro #1 (12×12cm · #2와 밀착) · 클릭/드래그로 위치 이동 가능'
-        }));
+        }, posed)));
         return;
       }
       if (o.id === ffu2Id) {
-        out.push(C('fan_120', {
+        out.push(C('fan_120', Object.assign({
           id: 'fan_ffu_2',
           name: 'P12 Pro #2 (FFU 우 · 12×12cm)',
           x: Number(o.x) || 18, y: Number(o.y) || 36.25, z: Number(o.z) || 0,
@@ -968,13 +1115,13 @@
           part: o.part || '',
           visible: !isHidden,
           memo: 'FFU P12 Pro #2 (12×12cm · #1과 밀착) · 클릭/드래그로 위치 이동 가능'
-        }));
+        }, posed)));
         return;
       }
 
       // Airshower vertical wall-mounted P12 Pro fan (exact v4.2 / v3.6 position)
       if (o.id === airFanId) {
-        out.push(C('fan_120', {
+        out.push(C('fan_120', Object.assign({
           id: 'fan_airshower',
           name: '에어샤워 측면 팬 P12 Pro (12×12cm · 전신 분사)',
           x: Number(o.x) || 31, y: Number(o.y) || 14.5, z: Number(o.z) || -18.25,
@@ -987,13 +1134,13 @@
           part: o.part || '',
           visible: !isHidden,
           memo: (o.part || '20 에어샤워 팬 상자 P12 Pro') + ' (뒷벽 측면 부착 · 서 있는 사람 전신 수평 분사)'
-        }));
+        }, posed)));
         return;
       }
 
       // Humidifier 80mm vertical fan
       if (o.id === humidFanId) {
-        out.push(C('fan_80', {
+        out.push(C(pose ? pose.kind : 'fan_80', Object.assign({
           id: 'fan_humid',
           name: '가습실 12V 팬 (80×80mm)',
           x: Number(o.x) || 1.5, y: Number(o.y) || 53.5, z: Number(o.z) || 0,
@@ -1005,13 +1152,18 @@
           part: o.part || '',
           visible: !isHidden,
           memo: o.part || '10 가습실 팬 (80mm)'
-        }));
+        }, posed, pose ? { directDrag: true } : {})));
         return;
       }
 
-      var upgradedSensor = buildLegacySensorItem(o, isHidden);
+      var upgradedSensor = buildLegacySensorItem(o, isHidden, pose);
       if (upgradedSensor) {
         out.push(upgradedSensor);
+        return;
+      }
+
+      if (pose) {
+        out.push(buildShapeItem(o, pose, isHidden, idx));
         return;
       }
 

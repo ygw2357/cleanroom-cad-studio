@@ -2273,6 +2273,8 @@
   var CLEANROOM_LAYOUT_VER = '20261229_240x200x200';
   var CLEAN_SENSOR_REMOVAL_VER = '20261230_bh1750';
   var SDP_EXTERNAL_VER = '20261230_sdp_external';
+  var COLLEAGUE_SHAPE_VER = '20261231_shape_v53';
+  var COLLEAGUE_BACKUP_KEY = 'cr_studio_colleague_backup_v1';
   var LAYOUT_BACKUP_KEY = 'cr_studio_layout_backup_v1';
   var LAYOUT_BOARD_IDS = ['my_full_model', 'clean_zone'];
   var VALID_BOARD_IDS = ['colleague_sync', 'my_full_model', 'clean_zone', 'uno_fan_board', 'uno_dust_sensors', 'empty_workbench'];
@@ -2352,6 +2354,15 @@
   }
 
   function getDefaultCircuitForBoard(boardId) {
+    if (boardId === 'colleague_sync') {
+      var prCol = CP.getCircuitPreset && CP.getCircuitPreset('colleague_v46_full');
+      var builtCol = prCol ? prCol.build() : CP.createDefaultCircuit();
+      return {
+        presetId: prCol ? prCol.id : 'default_starter',
+        nodes: JSON.parse(JSON.stringify(builtCol.nodes || [])),
+        wires: JSON.parse(JSON.stringify(builtCol.wires || []))
+      };
+    }
     if (boardId === 'uno_dust_sensors') {
       var prDust = CP.getCircuitPreset && CP.getCircuitPreset('uno_dust_sensors');
       var builtDust = prDust ? prDust.build() : CP.createDefaultCircuit();
@@ -2380,7 +2391,7 @@
       };
     }
     var local = circuit.loadFromLocal && circuit.loadFromLocal();
-    if (local && Array.isArray(local.nodes) && local.nodes.length && local.presetId !== 'uno_p12pro_test' && local.presetId !== 'uno_fan_board_12v' && local.presetId !== 'uno_dust_sensors') {
+    if (local && Array.isArray(local.nodes) && local.nodes.length && local.presetId !== 'uno_p12pro_test' && local.presetId !== 'uno_fan_board_12v' && local.presetId !== 'uno_dust_sensors' && !/^colleague_/.test(local.presetId || '')) {
       return {
         presetId: local.presetId || 'default_starter',
         nodes: JSON.parse(JSON.stringify(local.nodes)),
@@ -2412,6 +2423,20 @@
     }
   }
 
+  function refreshColleagueBoard(store, fromVer, toVer) {
+    try {
+      localStorage.setItem(COLLEAGUE_BACKUP_KEY, JSON.stringify({
+        savedAt: new Date().toISOString(),
+        fromVer: fromVer || 'before',
+        toVer: toVer,
+        board: store.boards.colleague_sync || null,
+        circuit: store.circuits.colleague_sync || null
+      }));
+    } catch (e) { /* storage quota ignore */ }
+    delete store.boards.colleague_sync;
+    store.circuits.colleague_sync = getDefaultCircuitForBoard('colleague_sync');
+  }
+
   function syncWallElevChips(boardId) {
     var levels = LAYOUT_BOARD_IDS.indexOf(boardId) !== -1 ? CRStudio.CleanroomDesign.elevations() : [0, 6, 28, 35];
     document.querySelectorAll('#wall-elev-chips button').forEach(function (b, i) {
@@ -2436,6 +2461,7 @@
       cleanSensorRemovalVer: CLEAN_SENSOR_REMOVAL_VER,
       sdpExternalVer: SDP_EXTERNAL_VER,
       colleagueVer: colVer,
+      colleagueShapeVer: COLLEAGUE_SHAPE_VER,
       activeId: 'colleague_sync',
       emptyBoardName: '',
       boards: {},
@@ -2457,8 +2483,8 @@
               store.layoutVer = parsed.layoutVer || '';
             }
           }
-          if (parsed.colleagueVer !== colVer) {
-            delete store.boards.colleague_sync;
+          if (parsed.colleagueVer !== colVer || parsed.colleagueShapeVer !== COLLEAGUE_SHAPE_VER) {
+            refreshColleagueBoard(store, parsed.colleagueVer, colVer);
           }
           if (parsed.tplVer !== WS_TPL_VER) {
             delete store.boards.colleague_sync;
@@ -2505,6 +2531,7 @@
     store.fanBoardUnoVer = FAN_BOARD_UNO_VER;
     store.dustSensorsUnoVer = DUST_SENSORS_UNO_VER;
     store.colleagueVer = colVer;
+    store.colleagueShapeVer = COLLEAGUE_SHAPE_VER;
     return store;
   }
 

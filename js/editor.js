@@ -747,7 +747,8 @@
           var allowDirect = hitItem && hitItem.kind !== 'pipe_path' && (
             self.gizmoStyle === 'tinker' ||
             hitItem.kind === 'fan_120' ||
-            hitItem.kind === 'fan_80'
+            hitItem.kind === 'fan_80' ||
+            hitItem.directDrag === true
           );
           if (allowDirect) {
             if (e.altKey) {
@@ -987,7 +988,7 @@
     if (nonZone) {
       var fanHit = filtered.find(function (h) {
         var it = this.getItemById(h.object.userData.itemId);
-        return it && (it.kind === 'fan_120' || it.kind === 'fan_80') && (h.distance - nonZone.distance < 0.8);
+        return it && (it.kind === 'fan_120' || it.kind === 'fan_80' || it.directDrag === true) && (h.distance - nonZone.distance < 0.8);
       }, this);
       if (fanHit) return fanHit;
     }
@@ -1925,7 +1926,7 @@
     item.rz = round(THREE.MathUtils.radToDeg(g.rotation.z), 1);
     this._updateSelectionBox();
     if (this.cb.onSelect) this.cb.onSelect(item);
-    if (this.mode === 'select' && (item.kind === 'fan_120' || item.kind === 'fan_80')) {
+    if (this.mode === 'select' && (item.kind === 'fan_120' || item.kind === 'fan_80' || item.directDrag === true)) {
       this._status('"' + item.name + '" 선택됨 — 팬을 그대로 끌어 이동(X/Z)하거나 화살표로 높이(Y)까지 조절할 수 있습니다.');
     }
   };
