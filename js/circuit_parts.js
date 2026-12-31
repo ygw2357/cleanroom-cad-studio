@@ -19,7 +19,7 @@
   // Exact 42 electronic/actuator items from CRStudio.CATALOG (non-electrical humid_wick & mechanical parts excluded)
   CP.ORDER = [
     // 제어 보드 · 모듈 · 전원분배 (15)
-    'arduino_mega', 'mega_sensor_shield_v2', 'arduino_uno', 'sensor_shield_v5', 'rpi4',
+    'arduino_mega', 'mega_sensor_shield_v2', 'arduino_uno', 'sensor_shield_v5', 'rpi4', 'pc_laptop',
     'mosfet_hw532', 'fan_board_12v', 'fan_board_12v_perf', 'servo_board_5v', 'sensor_rail_5v', 'mini_breadboard_170', 'fuse_block_12v', 'psu_12v', 'gnd_splitter_3', 'ppd42_cable_4p', 'hc06',
     // 센서 (18)
     'aht20_bmp280', 'pm_g7', 'ppd42ns', 'sdp810', 'mq135', 'dht11', 'sht31',
@@ -951,6 +951,12 @@
         id: 'EXT_GND', label: 'EXT_GND -', x: 31.0, y: 185.8,
         role: 'gnd', voltage: '0V', protocol: EXT_TOOLTIP, side: 'left', pinStyle: 'male_pin'
       });
+      allPins.push({
+        id: 'USB_SER', label: 'Uno USB-B', x: 6.0, y: 45.0,
+        role: 'uart_tx', voltage: '5V USB',
+        protocol: '하단 Arduino Uno R3 USB-B 단자 — USB A-B 케이블로 라즈베리파이 4 USB-A(또는 PC)에 연결 (5V 전원 + 공통 GND + 시리얼 통신 1줄)',
+        side: 'left', pinStyle: 'male_pin', optional: true
+      });
 
       // Right-angle pin visuals (APC220 6-pin, SD 6-pin, URF 01 4-pin)
       var raPinsSvg = '<rect x="199.0" y="98.0" width="7.5" height="38.5" rx="0.8" fill="#1b1f24" stroke="#0c0e12" stroke-width="0.6"/>';
@@ -985,6 +991,10 @@
       }
 
       var shieldSvgCache =
+        /* Subtle Uno R3 USB-B metal port peeking from beneath top-left edge of shield */
+        '<rect x="2.0" y="28.0" width="13.5" height="34.0" rx="1.6" fill="#d5dce2" stroke="#64748b" stroke-width="1.0"/>' +
+        '<rect x="2.5" y="30.5" width="5.0" height="29.0" rx="0.6" fill="#bcc6d0" opacity="0.75"/>' +
+        '<text x="8.2" y="45.0" transform="rotate(-90 8.2 45.0)" text-anchor="middle" dominant-baseline="central" font-size="3.8" font-weight="800" font-family="sans-serif" fill="#495057">USB-B</text>' +
         /* Contoured cobalt navy PCB (54/57 × 57 mm, 45° right notch matching Uno R3) */
         '<path d="M' + OX + ' ' + OY +
           ' H' + xBase +
@@ -1384,6 +1394,88 @@
         pins: pins,
         infoRegions: infoRegions,
         svg: function () { return rpiSvgCache; }
+      };
+    })(),
+    pc_laptop: (function () {
+      var pins = [
+        {
+          id: 'USB_SER', label: 'USB-A (COM)', x: 244.0, y: 158.0,
+          role: 'uart_rx', voltage: '5V USB', side: 'right', pinStyle: 'male_pin', optional: true,
+          protocol: '노트북 USB-A 포트 — USB A-B 케이블로 아두이노 우노 연결 (5V 전원 공급 + 9600 bps 시리얼 모니터 / Web Serial)'
+        }
+      ];
+      var laptopSvgCache =
+        '<defs>' +
+          '<linearGradient id="pc-alu-grad" x1="0%" y1="0%" x2="0%" y2="100%">' +
+            '<stop offset="0%" stop-color="#e5e9f0"/>' +
+            '<stop offset="55%" stop-color="#cfd6e0"/>' +
+            '<stop offset="100%" stop-color="#adb7c4"/>' +
+          '</linearGradient>' +
+          '<linearGradient id="pc-scr-grad" x1="0%" y1="0%" x2="100%" y2="100%">' +
+            '<stop offset="0%" stop-color="#0b1f33"/>' +
+            '<stop offset="100%" stop-color="#123047"/>' +
+          '</linearGradient>' +
+        '</defs>' +
+        /* Outer display lid bezel */
+        '<rect x="24" y="12" width="194" height="118" rx="9" fill="#1e242b" stroke="#0d1117" stroke-width="1.6"/>' +
+        /* Screen viewport */
+        '<rect x="33" y="21" width="176" height="98" rx="4" fill="url(#pc-scr-grad)" stroke="#334155" stroke-width="0.8"/>' +
+        /* Webcam dot */
+        '<circle cx="121" cy="16.5" r="1.6" fill="#475569"/>' +
+        /* Screen content: cleanroom pressure monitor preview */
+        '<rect x="42" y="29" width="158" height="14" rx="3" fill="#0f2940" stroke="#1e4976" stroke-width="0.6"/>' +
+        '<circle cx="49" cy="36" r="2.6" fill="#20c997"/>' +
+        '<text x="56" y="36.2" dominant-baseline="central" font-size="6.4" font-weight="700" font-family="sans-serif" fill="#cbd5e1">SDP810 · 양압 모니터</text>' +
+        '<text x="193" y="36.2" text-anchor="end" dominant-baseline="central" font-size="5.6" font-weight="600" font-family="monospace" fill="#74c0fc">9600 bps</text>' +
+        /* Big pressure readout */
+        '<text x="121" y="62" text-anchor="middle" dominant-baseline="central" font-size="16" font-weight="800" font-family="monospace" fill="#63e6be">+12.4 Pa</text>' +
+        /* Mini gauge bar */
+        '<rect x="48" y="79" width="146" height="8" rx="4" fill="#1e293b" stroke="#334155" stroke-width="0.6"/>' +
+        '<rect x="150" y="79" width="15" height="8" fill="#20c997" opacity="0.5"/>' +
+        '<line x1="121" y1="77" x2="121" y2="89" stroke="#94a3b8" stroke-width="1"/>' +
+        '<circle cx="157" cy="83" r="4.2" fill="#e6fcf5" stroke="#12b886" stroke-width="1.4"/>' +
+        '<text x="48" y="96" font-size="5.0" font-weight="600" font-family="monospace" fill="#64748b">-25</text>' +
+        '<text x="121" y="96" text-anchor="middle" font-size="5.0" font-weight="600" font-family="monospace" fill="#94a3b8">0</text>' +
+        '<text x="157" y="96" text-anchor="middle" font-size="4.8" font-weight="700" font-family="sans-serif" fill="#63e6be">목표</text>' +
+        '<text x="194" y="96" text-anchor="end" font-size="5.0" font-weight="600" font-family="monospace" fill="#64748b">+25</text>' +
+        '<text x="121" y="109" text-anchor="middle" dominant-baseline="central" font-size="5.4" font-weight="600" font-family="monospace" fill="#94a3b8">Web Serial · COM</text>' +
+        /* Aluminum hinge bar */
+        '<rect x="46" y="129" width="150" height="5" rx="1.5" fill="#475569"/>' +
+        /* Aluminum laptop base deck */
+        '<path d="M22,134 H220 L236,184 Q237,189 231,189 H11 Q5,189 6,184 Z" fill="url(#pc-alu-grad)" stroke="#64748b" stroke-width="1.3" stroke-linejoin="round"/>' +
+        /* Subtle keyboard recess */
+        '<path d="M36,140 H206 L212,163 H30 Z" fill="#2c333d" stroke="#1e242b" stroke-width="0.8"/>' +
+        /* Keyboard row strips */
+        '<line x1="39" y1="145.5" x2="203" y2="145.5" stroke="#4b5563" stroke-width="2.2" stroke-dasharray="8 2.2"/>' +
+        '<line x1="37" y1="151.0" x2="205" y2="151.0" stroke="#4b5563" stroke-width="2.2" stroke-dasharray="8 2.2"/>' +
+        '<line x1="35" y1="156.5" x2="207" y2="156.5" stroke="#4b5563" stroke-width="2.2" stroke-dasharray="10 2.5"/>' +
+        /* Trackpad */
+        '<rect x="92" y="168" width="58" height="15" rx="3" fill="#c2cad6" stroke="#8592a6" stroke-width="0.8"/>' +
+        /* Right-side protruding USB-A 3.0 port */
+        '<rect x="228" y="146" width="22" height="24" rx="2.5" fill="#dce3ea" stroke="#475569" stroke-width="1.0"/>' +
+        '<rect x="242" y="149" width="5" height="18" rx="0.8" fill="#1971c2"/>' +
+        '<text x="235" y="158" transform="rotate(-90 235 158)" text-anchor="middle" dominant-baseline="central" font-size="4.4" font-weight="800" font-family="sans-serif" fill="#1e293b">USB-A</text>';
+
+      var infoRegions = [
+        {
+          id: 'pc_screen',
+          label: '내 노트북 (Web Serial / Arduino IDE)',
+          x: 24, y: 12, w: 194, h: 118,
+          tooltip: '우노에 Sdp810UnoTest.ino 업로드 후, 상단 [🔌 아두이노 연결] → [📟 시리얼]에서 실시간 차압(Pa)을 확인합니다. (집에서는 같은 USB 케이블을 라즈베리파이 4에 그대로 연결)'
+        }
+      ];
+
+      return {
+        kind: 'pc_laptop',
+        name: '내 노트북 (PC · USB 시리얼)',
+        shortName: '내 노트북',
+        category: 'control',
+        badge: 'USB 5V · 9600bps',
+        w: 256,
+        h: 196,
+        pins: pins,
+        infoRegions: infoRegions,
+        svg: function () { return laptopSvgCache; }
       };
     })(),
     mosfet_hw532: (function () {
@@ -1879,106 +1971,144 @@
       };
     })(),
     sdp810: (function () {
-      // Sensirion SDP810-125Pa (3.4 px/mm) — Front view: barb nozzles up, laser engraving front, 2.0 mm pitch pins down
-      // Front left → right: SDA (4) · GND (3) · VDD (2) · SCL (1) — matches legacy IDs for starter wires w_11 & w_12
+      // Sensirion SDP810-125Pa — Bottom pin-cavity view matching real hardware photo
+      // Orientation: SENSIRION upright at top, 1230319 vertically on left, gold "1" on right, 4 pins along bottom
+      // Left → Right: Pin 4 SDA · Pin 3 GND · Pin 2 VDD (2.7~5.5V) · Pin 1 SCL
+      // Keeps legacy pin IDs (SDA, GND, VDD, SCL) so all 4 presets stay 100% compatible.
       var pins = [
         {
-          id: 'SDA', label: 'SDA (4)', x: 43.2, y: 89.5,
+          id: 'SDA', label: 'SDA (4)', x: 42.5, y: 68.5,
           role: 'i2c_sda', voltage: '2.7~5.5V', side: 'bottom', pinStyle: 'male_pin',
-          protocol: 'Pin 4 (SDA): I2C 데이터 — 고정 주소 0x25 (Arduino Uno A4 / Mega D20 / Raspberry Pi GPIO2)'
+          protocol: 'Pin 4 (SDA · 왼쪽 끝, 1230319 옆): I2C 데이터 — 고정 주소 0x25 (Uno A4 / 쉴드 IIC SDA / Mega D20)'
         },
         {
-          id: 'GND', label: 'GND (3)', x: 50.4, y: 89.5,
+          id: 'GND', label: 'GND (3)', x: 52.5, y: 68.5,
           role: 'gnd', voltage: '0V', side: 'bottom', pinStyle: 'male_pin',
-          protocol: 'Pin 3 (GND): 0V 공통 접지'
+          protocol: 'Pin 3 (GND · 왼쪽 2번째, 콘덴서 왼쪽): 0V 공통 접지'
         },
         {
-          id: 'VDD', label: 'VDD (2)', x: 57.6, y: 89.5,
+          id: 'VDD', label: 'VDD (2)', x: 62.5, y: 68.5,
           role: 'power_5v', voltage: '2.7~5.5V', side: 'bottom', pinStyle: 'male_pin',
-          protocol: 'Pin 2 (VDD): DC 2.7V ~ 5.5V 전원 입력 (3.3V·5V 모두 직결 가능)'
+          protocol: 'Pin 2 (VDD/VCC · 오른쪽 2번째, 콘덴서 오른쪽): DC 2.7~5.5V 전원 입력 (3.3V·5V 직결 가능)'
         },
         {
-          id: 'SCL', label: 'SCL (1)', x: 64.8, y: 89.5,
+          id: 'SCL', label: 'SCL (1)', x: 72.5, y: 68.5,
           role: 'i2c_scl', voltage: '2.7~5.5V', side: 'bottom', pinStyle: 'male_pin',
-          protocol: 'Pin 1 (SCL): I2C 클럭 — 고정 주소 0x25 (Arduino Uno A5 / Mega D21 / Raspberry Pi GPIO3)'
+          protocol: 'Pin 1 (SCL · 오른쪽 끝, 숫자 1 바로 아래): I2C 클럭 — 고정 주소 0x25 (Uno A5 / 쉴드 IIC SCL / Mega D21)'
         }
       ];
 
-      function renderBarbNozzle(cx) {
+      var legendSpecs = [
+        { x: 9.0,  w: 24.0, color: '#2f9e44', text: '4·SDA', targetX: 42.5 },
+        { x: 34.5, w: 24.0, color: '#212529', text: '3·GND', targetX: 52.5 },
+        { x: 60.0, w: 24.0, color: '#e03131', text: '2·VDD', targetX: 62.5 },
+        { x: 85.5, w: 24.0, color: '#e67700', text: '1·SCL', targetX: 72.5 }
+      ];
+      var legendSvg = legendSpecs.map(function (lg) {
+        var cx = +(lg.x + lg.w / 2).toFixed(2);
         return '' +
-          /* Lower neck (y: 44.0 → 37.0, w = 12.6) */
-          '<rect x="' + (cx - 6.3).toFixed(2) + '" y="36.8" width="12.6" height="7.6" fill="url(#sdp810-body-grad)" stroke="#0B0C0F" stroke-width="0.6"/>' +
-          /* Mid neck (y: 32.5 → 27.5, w = 10.2) */
-          '<rect x="' + (cx - 5.1).toFixed(2) + '" y="27.2" width="10.2" height="5.6" fill="url(#sdp810-body-grad)" stroke="#0B0C0F" stroke-width="0.55"/>' +
-          /* Wide flat stopper collar flange (y: 37.0 → 32.5, w = 17.6) */
-          '<rect x="' + (cx - 8.8).toFixed(2) + '" y="32.5" width="17.6" height="4.5" rx="1.1" fill="url(#sdp810-body-grad)" stroke="#2E333D" stroke-width="0.5"/>' +
-          /* Tapered hose-retention barb cone (y: 27.5 → 13.5, w = 14.6 → 9.6) */
-          '<polygon points="' + (cx - 7.3).toFixed(2) + ',27.5 ' + (cx + 7.3).toFixed(2) + ',27.5 ' + (cx + 4.8).toFixed(2) + ',13.5 ' + (cx - 4.8).toFixed(2) + ',13.5" fill="url(#sdp810-body-grad)" stroke="#0B0C0F" stroke-width="0.6" stroke-linejoin="round"/>' +
-          /* Upper rounded tube tip (y: 13.5 → 6.5, w = 9.6) */
-          '<rect x="' + (cx - 4.8).toFixed(2) + '" y="6.5" width="9.6" height="7.2" rx="1.0" fill="url(#sdp810-body-grad)" stroke="#0B0C0F" stroke-width="0.55"/>' +
-          /* Top hollow Ø 2.0 mm air passage bore */
-          '<ellipse cx="' + cx + '" cy="6.8" rx="4.2" ry="1.8" fill="#2E333D" stroke="#0B0C0F" stroke-width="0.5"/>' +
-          '<ellipse cx="' + cx + '" cy="6.8" rx="2.7" ry="1.0" fill="#07080a"/>' +
-          /* Subtle vertical specular highlight strokes on left flank */
-          '<line x1="' + (cx - 2.6).toFixed(2) + '" y1="9.2" x2="' + (cx - 3.6).toFixed(2) + '" y2="26.5" stroke="#4a5260" stroke-width="0.9" stroke-linecap="round" opacity="0.55"/>' +
-          '<line x1="' + (cx - 5.2).toFixed(2) + '" y1="33.4" x2="' + (cx + 3.2).toFixed(2) + '" y2="33.4" stroke="#535c6b" stroke-width="0.7" stroke-linecap="round" opacity="0.6"/>';
-      }
+          '<rect x="' + lg.x + '" y="1.0" width="' + lg.w + '" height="12.5" rx="3.2" fill="' + lg.color + '" stroke="#ffffff" stroke-width="0.6"/>' +
+          '<text x="' + cx + '" y="7.4" text-anchor="middle" dominant-baseline="central" font-size="5.6" font-weight="800" font-family="sans-serif" fill="#ffffff">' + lg.text + '</text>' +
+          '<line x1="' + cx + '" y1="13.5" x2="' + lg.targetX + '" y2="18.2" stroke="' + lg.color + '" stroke-width="0.9" stroke-dasharray="1.6 1.4" opacity="0.8"/>';
+      }).join('');
 
       var pinsSvg = pins.map(function (p) {
-        var shortLbl = p.id;
         return '' +
-          '<rect x="' + (p.x - 0.95).toFixed(2) + '" y="78.8" width="1.9" height="13.4" rx="0.4" fill="url(#sdp810-pin-grad)" stroke="#64748b" stroke-width="0.35"/>' +
-          '<text x="' + p.x + '" y="95.8" transform="rotate(-90 ' + p.x + ' 95.8)" text-anchor="end" dominant-baseline="central" font-size="4.4" font-weight="800" font-family="sans-serif" fill="#1e293b">' + shortLbl + '</text>';
+          '<rect x="' + (p.x - 1.35).toFixed(2) + '" y="65.6" width="2.7" height="6.0" rx="0.4" fill="url(#sdp810-pin-grad)" stroke="#475569" stroke-width="0.45"/>' +
+          '<rect x="' + (p.x - 0.65).toFixed(2) + '" y="66.2" width="1.1" height="4.8" rx="0.2" fill="#f8fafc" opacity="0.85"/>';
       }).join('');
 
       var sdpSvgCache =
         '<defs>' +
-          '<linearGradient id="sdp810-body-grad" x1="0%" y1="0%" x2="100%" y2="0%">' +
-            '<stop offset="0%" stop-color="#2E333D"/>' +
-            '<stop offset="28%" stop-color="#23272f"/>' +
-            '<stop offset="68%" stop-color="#17191E"/>' +
-            '<stop offset="100%" stop-color="#0B0C0F"/>' +
+          '<linearGradient id="sdp810-body-grad" x1="0%" y1="0%" x2="100%" y2="100%">' +
+            '<stop offset="0%" stop-color="#2b3038"/>' +
+            '<stop offset="52%" stop-color="#1a1d23"/>' +
+            '<stop offset="100%" stop-color="#0f1115"/>' +
           '</linearGradient>' +
-          '<linearGradient id="sdp810-pin-grad" x1="0%" y1="0%" x2="100%" y2="0%">' +
+          '<linearGradient id="sdp810-pcb-grad" x1="0%" y1="0%" x2="100%" y2="100%">' +
+            '<stop offset="0%" stop-color="#187a3e"/>' +
+            '<stop offset="55%" stop-color="#105e2e"/>' +
+            '<stop offset="100%" stop-color="#0c4923"/>' +
+          '</linearGradient>' +
+          '<linearGradient id="sdp810-pin-grad" x1="0%" y1="0%" x2="0%" y2="100%">' +
             '<stop offset="0%" stop-color="#f1f5f9"/>' +
-            '<stop offset="50%" stop-color="#cbd5e1"/>' +
+            '<stop offset="55%" stop-color="#cbd5e1"/>' +
             '<stop offset="100%" stop-color="#64748b"/>' +
           '</linearGradient>' +
         '</defs>' +
-        /* 1. Bottom 4 narrow silver pins (2.0 mm pitch) & vertical labels */
-        pinsSvg +
-        /* 2. Bottom left & right corner snap-fit fixing legs with outward barb catches */
-        '<path d="M18.6,78.6 H23.0 V84.2 L24.6,86.0 L22.0,87.4 H18.8 V84.6 L16.2,85.6 L17.6,83.2 V78.6 Z" fill="#17191E" stroke="#0B0C0F" stroke-width="0.6" stroke-linejoin="round"/>' +
-        '<path d="M89.4,78.6 H85.0 V84.2 L83.4,86.0 L86.0,87.4 H89.2 V84.6 L91.8,85.6 L90.4,83.2 V78.6 Z" fill="#17191E" stroke="#0B0C0F" stroke-width="0.6" stroke-linejoin="round"/>' +
-        /* 3. Upper dual barb hose nozzles (10 mm spacing) */
-        renderBarbNozzle(37.0) +
-        renderBarbNozzle(71.0) +
-        /* 4. Left & right semicircular mounting ears (total width 28 mm) + circular screw holes */
-        '<path d="M16.6,47.8 A10.2,10.2 0 1,0 16.6,68.2 Z" fill="#17191E" stroke="#2E333D" stroke-width="0.8"/>' +
-        '<circle cx="15.0" cy="58.0" r="5.3" fill="#f8fafc" stroke="#3c434f" stroke-width="1.0"/>' +
-        '<path d="M91.4,47.8 A10.2,10.2 0 1,1 91.4,68.2 Z" fill="#17191E" stroke="#2E333D" stroke-width="0.8"/>' +
-        '<circle cx="93.0" cy="58.0" r="5.3" fill="#f8fafc" stroke="#3c434f" stroke-width="1.0"/>' +
-        /* 5. Main rectangular engineering black housing (22 × 10.3 mm) */
-        '<rect x="16.6" y="44.0" width="74.8" height="35.0" rx="2.0" fill="url(#sdp810-body-grad)" stroke="#0B0C0F" stroke-width="1.2"/>' +
-        '<rect x="17.8" y="45.2" width="72.4" height="32.6" rx="1.4" fill="none" stroke="#2E333D" stroke-width="0.65" opacity="0.85"/>' +
-        /* 6. Front 4-line laser engraving (silver-gray #9AA3AE) */
-        '<text x="54.0" y="51.0" text-anchor="middle" dominant-baseline="central" font-size="6.4" font-weight="800" font-family="sans-serif" letter-spacing="0.6" fill="#9AA3AE">SENSIRION</text>' +
-        '<text x="54.0" y="59.5" text-anchor="middle" dominant-baseline="central" font-size="4.8" font-weight="700" font-family="sans-serif" fill="#9AA3AE">SDP810 - 125Pa</text>' +
-        '<text x="54.0" y="66.8" text-anchor="middle" dominant-baseline="central" font-size="3.6" font-weight="600" font-family="monospace" fill="#8b949e">PN:1-101597-01</text>' +
-        '<text x="54.0" y="73.2" text-anchor="middle" dominant-baseline="central" font-size="3.6" font-weight="600" font-family="monospace" fill="#8b949e">SN:2604514640</text>';
+        /* 1. Top color-coded pin legend strip (unobstructed above downward wires) */
+        legendSvg +
+        /* 2. Outer matte black molded housing with mounting ears & screw holes */
+        /* Left & right mounting ears */
+        '<path d="M16.0,39.5 H9.5 A13.5,13.5 0 0,0 9.5,66.5 H16.0 Z" fill="#17191f" stroke="#090a0d" stroke-width="0.9"/>' +
+        '<path d="M102.0,39.5 H108.5 A13.5,13.5 0 0,1 108.5,66.5 H102.0 Z" fill="#17191f" stroke="#090a0d" stroke-width="0.9"/>' +
+        /* Snap-fit corner retaining tabs (top/bottom on left & right flanks) */
+        '<path d="M15.0,22.0 L5.0,23.2 L4.5,27.0 L15.0,28.5 Z" fill="#1b1e24" stroke="#090a0d" stroke-width="0.7"/>' +
+        '<path d="M15.0,77.5 L5.0,78.8 L4.5,82.6 L15.0,84.0 Z" fill="#1b1e24" stroke="#090a0d" stroke-width="0.7"/>' +
+        '<path d="M103.0,22.0 L113.0,23.2 L113.5,27.0 L103.0,28.5 Z" fill="#1b1e24" stroke="#090a0d" stroke-width="0.7"/>' +
+        '<path d="M103.0,77.5 L113.0,78.8 L113.5,82.6 L103.0,84.0 Z" fill="#1b1e24" stroke="#090a0d" stroke-width="0.7"/>' +
+        /* Mounting screw holes */
+        '<circle cx="9.5" cy="53.0" r="5.2" fill="#f8fafc" stroke="#3c434f" stroke-width="1.0"/>' +
+        '<circle cx="108.5" cy="53.0" r="5.2" fill="#f8fafc" stroke="#3c434f" stroke-width="1.0"/>' +
+        /* Bottom-center molded lip protrusion */
+        '<rect x="34.0" y="85.0" width="50.0" height="5.2" rx="1.6" fill="#1a1d23" stroke="#090a0d" stroke-width="0.8"/>' +
+        /* Main rectangular dark housing */
+        '<rect x="15.0" y="18.0" width="88.0" height="69.0" rx="3.5" fill="url(#sdp810-body-grad)" stroke="#090a0d" stroke-width="1.15"/>' +
+        '<rect x="17.2" y="20.2" width="83.6" height="64.6" rx="2.8" fill="none" stroke="#343a44" stroke-width="0.65" opacity="0.85"/>' +
+        /* Recessed inner cavity frame */
+        '<rect x="21.0" y="23.0" width="76.0" height="58.0" rx="4.5" fill="#111317" stroke="#2d333c" stroke-width="1.1"/>' +
+        '<rect x="22.8" y="24.8" width="72.4" height="54.4" rx="3.2" fill="none" stroke="#07080a" stroke-width="0.9"/>' +
+        /* Tiny circular (6) mold mark at top-right rim */
+        '<circle cx="92.0" cy="26.0" r="2.1" fill="none" stroke="#474f5c" stroke-width="0.45"/>' +
+        '<text x="92.0" y="26.1" text-anchor="middle" dominant-baseline="central" font-size="2.6" font-weight="700" font-family="sans-serif" fill="#596270">6</text>' +
+        /* 3. Recessed green PCB inside cavity */
+        '<rect x="25.0" y="27.0" width="68.0" height="51.0" rx="2.2" fill="url(#sdp810-pcb-grad)" stroke="#092d17" stroke-width="0.9"/>' +
+        /* Subtle copper traces under solder mask matching photo */
+        '<g fill="none" stroke="#259950" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" opacity="0.72">' +
+          '<path d="M52.5,42.5 V54.5 H54.0"/>' +
+          '<path d="M57.5,41.2 V51.2"/>' +
+          '<path d="M62.5,42.5 H75.5 L85.2,52.0 V61.5"/>' +
+          '<path d="M62.5,54.5 H66.0 L72.5,61.5"/>' +
+          '<path d="M42.5,62.0 V54.5 L48.0,49.0 V42.5 H52.5"/>' +
+        '</g>' +
+        /* Top silkscreen: SENSIRION */
+        '<text x="61.0" y="34.5" text-anchor="middle" dominant-baseline="central" font-size="8.4" font-weight="800" font-family="sans-serif" letter-spacing="0.45" fill="#cfc596">SENSIRION</text>' +
+        /* Left vertical silkscreen: 1230319 */
+        '<text x="30.5" y="53.5" transform="rotate(90 30.5 53.5)" text-anchor="middle" dominant-baseline="central" font-size="6.8" font-weight="800" font-family="monospace, sans-serif" letter-spacing="0.35" fill="#cfc596">1230319</text>' +
+        /* 3 gold-rimmed test vias near upper center */
+        '<circle cx="52.5" cy="42.5" r="2.0" fill="#d9be63" stroke="#856e23" stroke-width="0.35"/><circle cx="52.5" cy="42.5" r="0.85" fill="#0b2e19"/>' +
+        '<circle cx="57.5" cy="41.2" r="2.0" fill="#d9be63" stroke="#856e23" stroke-width="0.35"/><circle cx="57.5" cy="41.2" r="0.85" fill="#0b2e19"/>' +
+        '<circle cx="62.5" cy="42.5" r="2.0" fill="#d9be63" stroke="#856e23" stroke-width="0.35"/><circle cx="62.5" cy="42.5" r="0.85" fill="#0b2e19"/>' +
+        /* Beige SMD MLCC decoupling capacitor between Pin 3 (GND) & Pin 2 (VDD) */
+        '<rect x="52.8" y="51.4" width="9.4" height="6.2" rx="0.9" fill="#9ca3af" opacity="0.55"/>' +
+        '<rect x="53.0" y="51.5" width="2.2" height="6.0" rx="0.4" fill="#dfe4ea" stroke="#64748b" stroke-width="0.35"/>' +
+        '<rect x="59.8" y="51.5" width="2.2" height="6.0" rx="0.4" fill="#dfe4ea" stroke="#64748b" stroke-width="0.35"/>' +
+        '<rect x="55.0" y="51.5" width="5.0" height="6.0" rx="0.3" fill="#c7b58d" stroke="#8c7a53" stroke-width="0.35"/>' +
+        /* Big gold "1" directly above Pin 1 (SCL) */
+        '<text x="72.5" y="53.0" text-anchor="middle" dominant-baseline="central" font-size="11.5" font-weight="900" font-family="sans-serif" fill="#dfd084">1</text>' +
+        /* Gold square test pad at bottom-right */
+        '<rect x="80.5" y="61.5" width="9.5" height="10.5" rx="0.8" fill="#c8b367" stroke="#85712b" stroke-width="0.5"/>' +
+        '<rect x="81.6" y="62.6" width="7.3" height="8.3" rx="0.4" fill="#d9c67c" opacity="0.55"/>' +
+        /* 4. Black 4-pin header block with scalloped dividers & 4 metallic pins */
+        '<rect x="37.5" y="62.0" width="40.0" height="13.0" rx="1.5" fill="#181b20" stroke="#080a0c" stroke-width="0.8"/>' +
+        '<line x1="47.5" y1="62.2" x2="47.5" y2="74.8" stroke="#080a0c" stroke-width="0.7"/>' +
+        '<line x1="57.5" y1="62.2" x2="57.5" y2="74.8" stroke="#080a0c" stroke-width="0.7"/>' +
+        '<line x1="67.5" y1="62.2" x2="67.5" y2="74.8" stroke="#080a0c" stroke-width="0.7"/>' +
+        '<path d="M40.5,62.0 Q42.5,64.2 44.5,62.0 M50.5,62.0 Q52.5,64.2 54.5,62.0 M60.5,62.0 Q62.5,64.2 64.5,62.0 M70.5,62.0 Q72.5,64.2 74.5,62.0" fill="none" stroke="#2c313a" stroke-width="0.55"/>' +
+        pinsSvg;
 
       var infoRegions = [
         {
-          id: 'sdp_nozzles',
-          label: '차압 바브 노즐 (±125Pa)',
-          x: 26.0, y: 6.0, w: 56.0, h: 37.5,
-          tooltip: '양방향 차압 측정 범위: -125 Pa ~ +125 Pa (클린룸 양압 +5~15 Pa 정밀 계측용, 호스를 반대로 꽂아도 부호만 반전)'
+          id: 'sdp_pcb_bottom',
+          label: 'SDP810 밑면 핀 쪽 (실물 사진 기준)',
+          x: 24.0, y: 26.0, w: 70.0, h: 35.0,
+          tooltip: 'SENSIRION 위 · 1230319 왼쪽 · 숫자 1 오른쪽 기준 좌→우: 4번(SDA) · 3번(GND) · 2번(VDD, +5V) · 1번(SCL) | 2·3번 사이 SMD 콘덴서 = VDD↔GND 디커플링 | 핀 간격 2.0mm라 2.54mm 점퍼선 삽입 시 접촉 불량·간섭 주의'
         },
         {
-          id: 'sdp_body',
-          label: 'SDP810 핀 배열 · 2.0mm 피치 주의',
-          x: 16.5, y: 44.0, w: 75.0, h: 35.0,
-          tooltip: '물리 핀 간격이 2.0 mm로 일반 점퍼선(2.54 mm)보다 좁음 — 개별 암 점퍼선 연결 시 간섭·접촉 불량 주의 (2.0 mm 4핀 커넥터 또는 정밀 연결 권장) | 앞면(SENSIRION 글자 쪽, 노즐 위) 좌→우: SDA-GND-VDD-SCL / 뒷면(컷아웃 쪽, 노즐 위) 좌→우: SCL-VDD-GND-SDA'
+          id: 'sdp_pin1_mark',
+          label: 'Pin 1 기준 표시 (SCL)',
+          x: 68.0, y: 45.5, w: 9.0, h: 14.0,
+          tooltip: '노란 숫자 "1" 바로 아래 오른쪽 끝 핀이 1번(SCL)입니다. (오른쪽 금색 사각 패드는 미연결)'
         }
       ];
 
@@ -1988,8 +2118,8 @@
         shortName: 'SDP810',
         category: 'sensor',
         badge: 'I2C 0x25 · ±125Pa',
-        w: 108,
-        h: 112,
+        w: 118,
+        h: 94,
         pins: pins,
         infoRegions: infoRegions,
         svg: function () { return sdpSvgCache; }
@@ -5085,11 +5215,37 @@
     { id: 'ud9', wireId: 'ud_10', title: '9단계 · 4핀 4번(노랑, 3번 건너뜀) → 쉴드 D2 [S] + 설치 주의', desc: '3번 빈칸(NC)을 건너뛰고 4번 구멍(노랑선)에 수-암 점퍼선(노랑) 수핀을 꽂아 쉴드 D2 맨 아래 [S](INT0)에 연결합니다. PPD42NS는 은색 덮개가 위를 향하게 수직으로 세우고 파란 VR 트리머는 돌리지 마세요. 전원 인가 후 PM-G7 30초, PPD42NS 1~2분 예열 후 확인!' }
   ];
 
+  function buildPresetUnoSdp810Pi() {
+    var nodes = [
+      { id: 'usp_pc',     kind: 'pc_laptop',        x: 35,  y: 120, rot: 0, flipX: false, label: '내 노트북 (PC · USB 시리얼)',              memo: 'USB-A ↔ 우노 USB-B (5V 전원 + 9600bps 시리얼 · 집에서는 라즈베리파이 4에 동일 연결)' },
+      { id: 'usp_shield', kind: 'sensor_shield_v5', x: 380, y: 125, rot: 0, flipX: false, label: 'Arduino Uno R3 + Sensor Shield V5.0',       memo: '노트북 USB 5V 전원 · SEL 점퍼 유지 · IIC=A4/A5 공유 · COM 비움' },
+      { id: 'usp_sdp',    kind: 'sdp810',           x: 685, y: 115, rot: 0, flipX: false, label: 'S9 SDP810-125Pa 차압 센서 (양압 측정)',      memo: 'I2C 0x25 · 2.7~5.5V · 밑면(핀 쪽 · 숫자 1 오른쪽) 좌→우: SDA(4)-GND(3)-VDD(2)-SCL(1) · 2.0mm 피치' }
+    ];
+    var wires = [
+      { id: 'usp_01', from: { node: 'usp_shield', pin: 'IIC_GND' }, to: { node: 'usp_sdp', pin: 'GND' },     color: '#212529', style: 'curved', note: '암-암 점퍼선(검정) · 쉴드 IIC −(GND) → SDP810 3번(GND)' },
+      { id: 'usp_02', from: { node: 'usp_shield', pin: 'IIC_5V' },  to: { node: 'usp_sdp', pin: 'VDD' },     color: '#e03131', style: 'curved', note: '암-암 점퍼선(빨강) · 쉴드 IIC +(5V) → SDP810 2번(VDD, 2.7~5.5V 직결)' },
+      { id: 'usp_03', from: { node: 'usp_shield', pin: 'IIC_SDA' }, to: { node: 'usp_sdp', pin: 'SDA' },     color: '#2f9e44', style: 'curved', note: '암-암 점퍼선(초록) · 쉴드 IIC SDA(A4 공유) → SDP810 4번(SDA, I2C 0x25)' },
+      { id: 'usp_04', from: { node: 'usp_shield', pin: 'IIC_SCL' }, to: { node: 'usp_sdp', pin: 'SCL' },     color: '#f08c00', style: 'curved', note: '암-암 점퍼선(노랑) · 쉴드 IIC SCL(A5 공유) → SDP810 1번(SCL, I2C 0x25)' },
+      { id: 'usp_05', from: { node: 'usp_shield', pin: 'USB_SER' }, to: { node: 'usp_pc',  pin: 'USB_SER' }, color: '#0c8599', style: 'curved', note: 'USB A-B 케이블 1줄 · 하단 우노 USB-B ↔ 내 노트북 USB-A (5V 전원 + 9600bps 시리얼 통신)' }
+    ];
+    return { nodes: nodes, wires: wires };
+  }
+
+  var GUIDE_UNO_SDP810_PI = [
+    { id: 'usp1', wireId: 'usp_01', title: '1단계 · 전원 분리 & 밑면 핀 배열 확인 (실물 사진 기준)', desc: '배선 전 모든 전원을 분리하세요. 초록 PCB의 SENSIRION 글자가 위, 1230319가 왼쪽, 숫자 1이 오른쪽에 보이도록 밑면 핀 쪽을 볼 때 좌→우 [4:SDA · 3:GND · 2:VDD · 1:SCL]입니다. 가운데 콘덴서 양쪽이 GND(3)와 VDD(2)입니다. Sensor Shield V5.0 IIC 헤더는 [SCL · SDA · −(GND) · +(5V)]로 순서가 다르므로 일자 4핀 케이블 직결 금지! (핀 피치 2.0mm라 2.54mm 점퍼선 간섭 주의)' },
+    { id: 'usp2', wireId: 'usp_01', title: '2단계 · 쉴드 IIC −(GND) → SDP810 3번 (GND)', desc: '검정 암-암(F-F) 점퍼선으로 쉴드 IIC 헤더의 −(GND) 핀을 SDP810 밑면 사진 기준 왼쪽에서 2번째(가운데 콘덴서 왼쪽)인 3번(GND) 핀에 연결합니다.' },
+    { id: 'usp3', wireId: 'usp_02', title: '3단계 · 쉴드 IIC +(5V) → SDP810 2번 (VDD)', desc: '빨강 암-암(F-F) 점퍼선으로 쉴드 IIC 헤더의 +(5V) 핀을 SDP810 밑면 사진 기준 오른쪽에서 2번째(가운데 콘덴서 오른쪽)인 2번(VDD) 핀에 연결합니다. (2.7~5.5V 지원 · 약 5mA, SEL 점퍼 유지, 파란 EXT_5V 비움)' },
+    { id: 'usp4', wireId: 'usp_03', title: '4단계 · 쉴드 IIC SDA → SDP810 4번 (SDA)', desc: '초록 암-암(F-F) 점퍼선으로 쉴드 IIC 헤더의 SDA 핀을 SDP810 밑면 사진 기준 왼쪽 끝(1230319 옆)인 4번(SDA) 핀에 연결합니다. A4[S]와 내부 공유되므로 A4[S]는 비워 둡니다.' },
+    { id: 'usp5', wireId: 'usp_04', title: '5단계 · 쉴드 IIC SCL → SDP810 1번 (SCL) · I2C 0x25', desc: '노랑 암-암(F-F) 점퍼선으로 쉴드 IIC 헤더의 SCL 핀을 SDP810 밑면 사진 기준 오른쪽 끝(숫자 1 바로 아래, 금색 사각 패드 왼쪽)인 1번(SCL) 핀에 연결합니다. A5[S]와 내부 공유되므로 A5[S]는 비워 둡니다. (장거리 30cm+ 끊김 시 4.7k~10kΩ 풀업 참고)' },
+    { id: 'usp6', wireId: 'usp_05', title: '6단계 · 우노 USB-B ↔ 내 노트북 USB-A (시리얼 확인)', desc: 'USB A-B 케이블 1줄로 하단 우노의 USB-B와 내 노트북 USB-A를 연결합니다. Arduino IDE에서 Sdp810UnoTest.ino를 업로드한 뒤, 상단 [🔌 아두이노 연결] → [📟 시리얼](✨ 쉽게 보기 · 차압 센서)에서 실시간 Pa 값과 영점(ZERO)을 바로 확인하세요! (쉴드 COM 단자는 비움 · 집에서는 같은 USB 케이블을 라즈베리파이 4 USB-A에 그대로 꽂아 사용)' }
+  ];
+
   CP.CIRCUIT_PRESETS = [
     { id: 'default_starter',            label: '기본 스타터 회로 (내 기존)',                     build: CP.createDefaultCircuit,   guideSteps: CP.GUIDE_STEPS },
     { id: 'uno_p12pro_test',            label: '빈 작업판 · Uno+Shield V5.0 ↔ P12 Pro 팬 구동',  build: buildPresetUnoP12Pro,      guideSteps: GUIDE_UNO_P12PRO },
     { id: 'uno_fan_board_12v',          label: '12V 팬보드(만능기판 #2) ↔ Uno+Shield V5.0',      build: buildPresetUnoFanBoard12V, guideSteps: GUIDE_UNO_FAN_BOARD_12V },
     { id: 'uno_dust_sensors',           label: '미세먼지 2종 (PM-G7 + PPD42NS · 5V레일 분리) ↔ Uno+Shield V5.0', build: buildPresetUnoDustSensors, guideSteps: GUIDE_UNO_DUST_SENSORS },
+    { id: 'uno_sdp810_pi',              label: '차압 센서 (SDP810-125Pa) ↔ Uno+Shield V5.0 ↔ 내 노트북 (USB)', build: buildPresetUnoSdp810Pi, guideSteps: GUIDE_UNO_SDP810_PI },
     { id: 'empty_circuit',              label: '빈 회로판 (모두 비우고 직접 배선)',               build: function () { return { nodes: [], wires: [] }; }, guideSteps: [] },
     { id: 'colleague_v46_full',         label: '동료 v5.3 전체 통합 배선도',                      build: buildPresetV46Full,        guideSteps: V46_GUIDE_FULL },
     { id: 'colleague_v46_power12v',     label: 'v5.3 ①②③ 12V 키트·팬보드·NTC미니BB',              build: buildPresetPower12V,       guideSteps: V46_GUIDE_POWER },

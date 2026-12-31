@@ -209,7 +209,7 @@
       syncFanControlVisibility();
       var curBoardId = wsStore && wsStore.activeId;
       if (circuitHasFan() && $('popover-c-fan') && $('popover-c-guide').hidden && $('popover-c-drc').hidden &&
-          curBoardId !== 'uno_fan_board' && curBoardId !== 'uno_dust_sensors') {
+          curBoardId !== 'uno_fan_board' && curBoardId !== 'uno_dust_sensors' && curBoardId !== 'uno_sdp810_pi') {
         $('popover-c-fan').hidden = false;
         $('btn-c-fan').classList.add('active');
       }
@@ -1415,6 +1415,11 @@
       return n && (n.kind === 'pm_g7' || n.kind === 'ppd42ns');
     }));
   }
+  function circuitHasSdp810() {
+    return Boolean(circuit && Array.isArray(circuit.nodes) && circuit.nodes.some(function (n) {
+      return n && n.kind === 'sdp810';
+    }));
+  }
   function syncFanControlVisibility() {
     var hasFan = circuitHasFan();
     var btnFan = $('btn-c-fan');
@@ -1528,7 +1533,8 @@
       serialState.connected = false;
       try { if (serialState.reader) await serialState.reader.cancel(); } catch (e) {}
       try { if (serialState.readDone) await serialState.readDone; } catch (e) {}
-      try { if (serialState.writer) serialState.writer.releaseLock(); } catch (e) {}
+      try { if (serialState.writer) await serialState.writer.close(); } catch (e) {}
+      try { if (serialState.writeDone) await serialState.writeDone; } catch (e) {}
       try { if (serialState.port) await serialState.port.close(); } catch (e) {}
       serialState.reader = null;
       serialState.writer = null;
@@ -1658,8 +1664,25 @@
     var tabRaw = $('ser-tab-raw');
     var easyWrap = $('serial-easy-view');
     var rawWrap = $('serial-raw-view');
+    var dustModeWrap = $('easy-mode-dust');
+    var sdpModeWrap = $('easy-mode-sdp');
     var banner = $('dust-easy-banner');
     var lastRawEl = $('dust-easy-last-raw');
+
+    var sdpBanner = $('sdp-easy-banner');
+    var sdpLastRawEl = $('sdp-easy-last-raw');
+    var sdpBadge = $('ez-sdp-badge');
+    var sdpPaEl = $('ez-sdp-pa');
+    var sdpGradeEl = $('ez-sdp-grade');
+    var sdpFillEl = $('ez-sdp-fill');
+    var sdpMarkerEl = $('ez-sdp-marker');
+    var sdpRawEl = $('ez-sdp-raw');
+    var sdpTempEl = $('ez-sdp-temp');
+    var sdpZeroEl = $('ez-sdp-zero');
+    var sdpFootEl = $('ez-sdp-foot');
+    var btnSdpZero = $('btn-sdp-zero');
+    var btnSdpReset = $('btn-sdp-reset');
+    var btnSdpStatus = $('btn-sdp-status');
 
     var pmBadge = $('ez-pm-badge');
     var pm25El = $('ez-pm25');
@@ -1687,6 +1710,7 @@
 
     var stateObj = {
       activeTab: 'easy',
+      easyKind: 'dust',
       userPinnedTab: false,
       pmOk: false,
       pmWait: false,
@@ -1697,8 +1721,21 @@
       ppdLastR5: null,
       ppdLastD2: null,
       ppdLastR30: null,
-      ppdRippleStreak: 0
+      ppdRippleStreak: 0,
+      sdpOk: false,
+      sdpErrCode: '',
+      sdpSampleNo: 0
     };
+
+    function applyEasyKind(kind) {
+      var k = (kind === 'sdp') ? 'sdp' : 'dust';
+      stateObj.easyKind = k;
+      if (dustModeWrap) dustModeWrap.hidden = (k !== 'dust');
+      if (sdpModeWrap) sdpModeWrap.hidden = (k !== 'sdp');
+      if (tabEasy) {
+        tabEasy.textContent = (k === 'sdp') ? '✨ 쉽게 보기 (차압 센서)' : '✨ 쉽게 보기 (미세먼지 2종)';
+      }
+    }
 
     function setTab(mode, fromUser) {
       var m = (mode === 'raw') ? 'raw' : 'easy';
@@ -1712,7 +1749,56 @@
 
     function syncDefaultTab() {
       if (stateObj.userPinnedTab) return;
-      setTab(circuitHasDust() ? 'easy' : 'raw', false);
+      if (circuitHasSdp810() && !circuitHasDust()) {
+        applyEasyKind('sdp');
+        setTab('easy', false);
+      } else if (circuitHasDust()) {
+        applyEasyKind('dust');
+        setTab('easy', false);
+      } else {
+        setTab('raw', false);
+      }
+    }
+
+    function setSdpBanner(cls, html) {
+      if (!sdpBanner) return;
+      sdpBanner.className = 'dust-easy-banner ' + cls;
+      sdpBanner.innerHTML = html;
+    }
+
+    function fmtSignedPa(val, dec) {
+      var n = Number(val);
+      if (isNaN(n)) return '-';
+      return (n >= 0 ? '+' : '') + n.toFixed(dec);
+    }
+
+    function getSdpGrade(dp) {
+      if (dp < 0) return { cls: 'verybad', state: 'neg', label: '음압 (외부보다 낮음)' };
+      if (dp < 5) return { cls: 'bad', state: 'low', label: '양압 부족' };
+      if (dp < 10) return { cls: 'bad', state: 'low', label: '약한 양압' };
+      if (dp <= 15) return { cls: 'moderate', state: 'target', label: '목표 양압 정상' };
+      return { cls: 'bad', state: 'high', label: '고양압 (과다)' };
+    }
+
+    function updateSdpBanner() {
+      if (!sdpBanner) return;
+      if (!arduinoSerial.isConnected() && !stateObj.sdpOk && !stateObj.sdpErrCode) {
+        setSdpBanner('info', '상단 <strong>[🔌 아두이노 연결]</strong>으로 우노를 연결하면 차압(양압)을 한눈에 보여 줍니다.');
+        return;
+      }
+      if (stateObj.sdpErrCode === 'NO_SENSOR') {
+        setSdpBanner('danger', '⚠ <strong>SDP810 미응답 (0x25)!</strong> 밑면 배선(<code>4:SDA</code>, <code>3:GND</code>, <code>2:VDD</code>, <code>1:SCL</code>)과 2.0mm 핀 접촉을 확인하세요.');
+        return;
+      }
+      if (stateObj.sdpErrCode === 'CRC_FAIL') {
+        setSdpBanner('warn', '⚠ <strong>I2C CRC 통신 오류!</strong> 2.0mm 핀 흔들림·접촉 불량 또는 배선 길이를 확인하세요.');
+        return;
+      }
+      if (stateObj.sdpOk) {
+        setSdpBanner('ok', '✓ <strong>SDP810 정상 계측 중</strong> — 목표 양압 구간은 <strong>+10 ~ +15 Pa</strong> (초록 영역)입니다.');
+        return;
+      }
+      setSdpBanner('info', '연결됨 · SDP810 첫 측정값을 기다리는 중... (0.5초마다 갱신)');
     }
 
     function setBanner(cls, html) {
@@ -1825,9 +1911,106 @@
       if (ppdTimeEl) ppdTimeEl.textContent = '은색 덮개 위로 수직 · 30초마다 공식 농도 갱신';
       if (lastRawEl) lastRawEl.textContent = '최근 수신: 아직 없음';
       updateBanner();
+
+      stateObj.sdpOk = false;
+      stateObj.sdpErrCode = '';
+      stateObj.sdpSampleNo = 0;
+      setPill(sdpBadge, 'idle', '대기 중', 'dust-status-pill');
+      if (sdpPaEl) { sdpPaEl.textContent = '-'; sdpPaEl.className = 'sdp-pa-val'; }
+      setPill(sdpGradeEl, 'none', '대기', 'dust-grade-pill');
+      if (sdpFillEl) { sdpFillEl.style.left = '50%'; sdpFillEl.style.width = '0%'; sdpFillEl.className = 'sdp-gauge-fill'; }
+      if (sdpMarkerEl) { sdpMarkerEl.style.left = '50%'; sdpMarkerEl.className = 'sdp-gauge-marker'; }
+      if (sdpRawEl) sdpRawEl.textContent = '-';
+      if (sdpTempEl) sdpTempEl.textContent = '-';
+      if (sdpZeroEl) sdpZeroEl.textContent = '-';
+      if (sdpFootEl) sdpFootEl.textContent = '샘플 대기 · 0.5초마다 갱신 · 범위 ±125 Pa';
+      if (sdpLastRawEl) sdpLastRawEl.textContent = '최근 수신: 아직 없음';
+      updateSdpBanner();
     }
 
     function handleLine(s) {
+      if (s.indexOf('[SDP810') === 0) {
+        if (stateObj.easyKind !== 'sdp') applyEasyKind('sdp');
+        if (sdpLastRawEl) sdpLastRawEl.textContent = '최근 수신: ' + s;
+
+        var mSdp = s.match(/^\[SDP810 #(\d+)\]\s+dp=([+-]?[\d.]+)\s+Pa\s+\|\s+raw=([+-]?[\d.]+)\s+Pa\s+\|\s+temp=([+-]?[\d.]+)\s+C\s+\|\s+zero=([+-]?[\d.]+)\s+Pa\s+\|\s+scale=(\d+)/);
+        if (mSdp) {
+          var no = Number(mSdp[1]);
+          var dp = Number(mSdp[2]);
+          var rawPa = Number(mSdp[3]);
+          var tempC = Number(mSdp[4]);
+          var zeroPa = Number(mSdp[5]);
+          var scale = Number(mSdp[6]);
+          stateObj.sdpOk = true;
+          stateObj.sdpErrCode = '';
+          stateObj.sdpSampleNo = no;
+
+          var sg = getSdpGrade(dp);
+          setPill(sdpBadge, 'ok', '수신 중', 'dust-status-pill');
+          if (sdpPaEl) {
+            sdpPaEl.textContent = fmtSignedPa(dp, 2);
+            sdpPaEl.className = 'sdp-pa-val ' + sg.state;
+          }
+          setPill(sdpGradeEl, sg.cls, sg.label, 'dust-grade-pill');
+          if (sdpRawEl) sdpRawEl.textContent = fmtSignedPa(rawPa, 2);
+          if (sdpTempEl) sdpTempEl.textContent = tempC.toFixed(1);
+          if (sdpZeroEl) sdpZeroEl.textContent = fmtSignedPa(zeroPa, 2);
+
+          var pct = Math.max(2, Math.min(98, ((dp + 25) / 50) * 100));
+          if (sdpMarkerEl) {
+            sdpMarkerEl.style.left = pct.toFixed(1) + '%';
+            sdpMarkerEl.className = 'sdp-gauge-marker ' + sg.state;
+          }
+          if (sdpFillEl) {
+            var leftPct = Math.min(50, pct);
+            var widthPct = Math.abs(pct - 50);
+            sdpFillEl.style.left = leftPct.toFixed(1) + '%';
+            sdpFillEl.style.width = widthPct.toFixed(1) + '%';
+            sdpFillEl.className = 'sdp-gauge-fill ' + sg.state;
+          }
+          if (sdpFootEl) sdpFootEl.textContent = '샘플 #' + no + ' · 스케일 ' + scale + ' · 0.5초마다 갱신 · 범위 ±125 Pa';
+          updateSdpBanner();
+          return;
+        }
+
+        var mSdpErr = s.match(/^\[SDP810 ERR\]\s+code=(\S+)/);
+        if (mSdpErr) {
+          var code = mSdpErr[1];
+          if (code === 'NO_SENSOR' || code === 'CRC_FAIL') {
+            stateObj.sdpOk = false;
+            stateObj.sdpErrCode = code;
+            setPill(sdpBadge, code === 'NO_SENSOR' ? 'danger' : 'warn', code === 'NO_SENSOR' ? '미응답' : 'CRC 오류', 'dust-status-pill');
+          }
+          updateSdpBanner();
+          if (code === 'NO_DATA') {
+            setSdpBanner('warn', '⚠ 유효 측정값이 아직 없어 <strong>ZERO</strong>를 실행할 수 없습니다. 센서 연결을 먼저 확인하세요.');
+          }
+          return;
+        }
+
+        var mSdpAck = s.match(/^\[SDP810 ACK\]\s+cmd=(\S+)(?:\s+offset=([+-]?[\d.]+)\s+Pa)?/);
+        if (mSdpAck) {
+          if (mSdpAck[1] === 'ZERO' && mSdpAck[2] !== undefined) {
+            if (sdpZeroEl) sdpZeroEl.textContent = fmtSignedPa(Number(mSdpAck[2]), 2);
+            setSdpBanner('ok', '✓ 영점 맞춤 완료 (오프셋: <strong>' + fmtSignedPa(Number(mSdpAck[2]), 2) + ' Pa</strong>)');
+          } else if (mSdpAck[1] === 'RESET') {
+            if (sdpZeroEl) sdpZeroEl.textContent = '+0.00';
+            setSdpBanner('info', '↺ 영점 오프셋을 <strong>0.00 Pa</strong>로 초기화했습니다.');
+          } else if (mSdpAck[1] === 'RECOVER') {
+            stateObj.sdpErrCode = '';
+            setSdpBanner('ok', '✓ SDP810 I2C 연결이 복구되었습니다.');
+          }
+          return;
+        }
+
+        var mSdpStat = s.match(/^\[SDP810 STAT\]\s+ok=(\d+)\s+err=(\d+)\s+zero=([+-]?[\d.]+)\s+scale=(\d+)\s+ready=(\d+)/);
+        if (mSdpStat) {
+          if (sdpZeroEl) sdpZeroEl.textContent = fmtSignedPa(Number(mSdpStat[3]), 2);
+          if (sdpFootEl) sdpFootEl.textContent = '누적 성공 ' + mSdpStat[1] + ' · 오류 ' + mSdpStat[2] + ' · 스케일 ' + mSdpStat[4] + ' · ready=' + mSdpStat[5];
+        }
+        return;
+      }
+
       if (lastRawEl) lastRawEl.textContent = '최근 수신: ' + s;
 
       var mPm = s.match(/^\[PM-G7 #(\d+)\]\s+ATM\(ug\/m3\)\s+1\.0=(\d+)\s+2\.5=(\d+)\s+10=(\d+).*?CNT\(\/0\.1L\)\s+>0\.3=(\d+)\s+>0\.5=(\d+)\s+>1\.0=(\d+)\s+>2\.5=(\d+)/);
@@ -1930,10 +2113,24 @@
 
     tabEasy.addEventListener('click', function () { setTab('easy', true); });
     tabRaw.addEventListener('click', function () { setTab('raw', true); });
+
+    function sendSdpCmd(cmd) {
+      if (!arduinoSerial.isConnected()) {
+        setSdpBanner('warn', '미연결 상태입니다. 상단 <strong>[🔌 아두이노 연결]</strong>로 먼저 연결하세요.');
+        return;
+      }
+      arduinoSerial.sendLine(cmd);
+    }
+    if (btnSdpZero) btnSdpZero.addEventListener('click', function () { sendSdpCmd('ZERO'); });
+    if (btnSdpReset) btnSdpReset.addEventListener('click', function () { sendSdpCmd('RESET'); });
+    if (btnSdpStatus) btnSdpStatus.addEventListener('click', function () { sendSdpCmd('STATUS'); });
+
     arduinoSerial.onLine(handleLine);
     arduinoSerial.onState(function (status) {
-      if (status === 'idle') updateBanner();
-      else if (status === 'connected') updateBanner();
+      if (status === 'idle' || status === 'connected') {
+        updateBanner();
+        updateSdpBanner();
+      }
     });
     arduinoSerial.onClear(resetCards);
 
@@ -2270,6 +2467,7 @@
   var P12PRO_EMPTY_CIRCUIT_VER = '20261229_3';
   var FAN_BOARD_UNO_VER = '20261229_3';
   var DUST_SENSORS_UNO_VER = '20261230_2';
+  var SDP810_PI_UNO_VER = '20261231_3';
   var CLEANROOM_LAYOUT_VER = '20261229_240x200x200';
   var CLEAN_SENSOR_REMOVAL_VER = '20261230_bh1750';
   var SDP_EXTERNAL_VER = '20261230_sdp_external';
@@ -2277,7 +2475,7 @@
   var COLLEAGUE_BACKUP_KEY = 'cr_studio_colleague_backup_v1';
   var LAYOUT_BACKUP_KEY = 'cr_studio_layout_backup_v1';
   var LAYOUT_BOARD_IDS = ['my_full_model', 'clean_zone'];
-  var VALID_BOARD_IDS = ['colleague_sync', 'my_full_model', 'clean_zone', 'uno_fan_board', 'uno_dust_sensors', 'empty_workbench'];
+  var VALID_BOARD_IDS = ['colleague_sync', 'my_full_model', 'clean_zone', 'uno_fan_board', 'uno_dust_sensors', 'uno_sdp810_pi', 'empty_workbench'];
   var wsReady = false;
   var wsStore = null;
   var emptyModalMode = 'switch';
@@ -2363,6 +2561,15 @@
         wires: JSON.parse(JSON.stringify(builtCol.wires || []))
       };
     }
+    if (boardId === 'uno_sdp810_pi') {
+      var prSdp = CP.getCircuitPreset && CP.getCircuitPreset('uno_sdp810_pi');
+      var builtSdp = prSdp ? prSdp.build() : CP.createDefaultCircuit();
+      return {
+        presetId: 'uno_sdp810_pi',
+        nodes: JSON.parse(JSON.stringify(builtSdp.nodes || [])),
+        wires: JSON.parse(JSON.stringify(builtSdp.wires || []))
+      };
+    }
     if (boardId === 'uno_dust_sensors') {
       var prDust = CP.getCircuitPreset && CP.getCircuitPreset('uno_dust_sensors');
       var builtDust = prDust ? prDust.build() : CP.createDefaultCircuit();
@@ -2391,7 +2598,7 @@
       };
     }
     var local = circuit.loadFromLocal && circuit.loadFromLocal();
-    if (local && Array.isArray(local.nodes) && local.nodes.length && local.presetId !== 'uno_p12pro_test' && local.presetId !== 'uno_fan_board_12v' && local.presetId !== 'uno_dust_sensors' && !/^colleague_/.test(local.presetId || '')) {
+    if (local && Array.isArray(local.nodes) && local.nodes.length && local.presetId !== 'uno_p12pro_test' && local.presetId !== 'uno_fan_board_12v' && local.presetId !== 'uno_dust_sensors' && local.presetId !== 'uno_sdp810_pi' && !/^colleague_/.test(local.presetId || '')) {
       return {
         presetId: local.presetId || 'default_starter',
         nodes: JSON.parse(JSON.stringify(local.nodes)),
@@ -2457,6 +2664,7 @@
       p12ProEmptyCircuitVer: P12PRO_EMPTY_CIRCUIT_VER,
       fanBoardUnoVer: FAN_BOARD_UNO_VER,
       dustSensorsUnoVer: DUST_SENSORS_UNO_VER,
+      sdp810PiUnoVer: SDP810_PI_UNO_VER,
       layoutVer: CLEANROOM_LAYOUT_VER,
       cleanSensorRemovalVer: CLEAN_SENSOR_REMOVAL_VER,
       sdpExternalVer: SDP_EXTERNAL_VER,
@@ -2513,6 +2721,9 @@
           if (parsed.dustSensorsUnoVer !== DUST_SENSORS_UNO_VER) {
             store.circuits.uno_dust_sensors = getDefaultCircuitForBoard('uno_dust_sensors');
           }
+          if (parsed.sdp810PiUnoVer !== SDP810_PI_UNO_VER) {
+            store.circuits.uno_sdp810_pi = getDefaultCircuitForBoard('uno_sdp810_pi');
+          }
         }
       }
     } catch (e) { /* storage unavailable */ }
@@ -2522,6 +2733,9 @@
     if (!store.circuits.uno_dust_sensors) {
       store.circuits.uno_dust_sensors = getDefaultCircuitForBoard('uno_dust_sensors');
     }
+    if (!store.circuits.uno_sdp810_pi) {
+      store.circuits.uno_sdp810_pi = getDefaultCircuitForBoard('uno_sdp810_pi');
+    }
     if (!store.circuits.empty_workbench) {
       store.circuits.empty_workbench = getDefaultCircuitForBoard('empty_workbench');
     }
@@ -2530,6 +2744,7 @@
     store.p12ProEmptyCircuitVer = P12PRO_EMPTY_CIRCUIT_VER;
     store.fanBoardUnoVer = FAN_BOARD_UNO_VER;
     store.dustSensorsUnoVer = DUST_SENSORS_UNO_VER;
+    store.sdp810PiUnoVer = SDP810_PI_UNO_VER;
     store.colleagueVer = colVer;
     store.colleagueShapeVer = COLLEAGUE_SHAPE_VER;
     return store;
@@ -2548,6 +2763,7 @@
     if (id === 'clean_zone') return '청정 구역';
     if (id === 'uno_fan_board') return '12V 팬보드 · 우노 연결';
     if (id === 'uno_dust_sensors') return '미세먼지 2종 · 우노 연결';
+    if (id === 'uno_sdp810_pi') return '차압 센서(SDP810) · 우노 연결';
     if (id === 'empty_workbench') {
       return wsStore && wsStore.emptyBoardName ? ('빈 작업판 · ' + wsStore.emptyBoardName) : '빈 작업판';
     }
@@ -2615,13 +2831,13 @@
     if (typeof serialEasyView !== 'undefined' && serialEasyView.syncDefaultTab) {
       serialEasyView.syncDefaultTab(true);
     }
-    if (!options.initial && (id === 'uno_fan_board' || id === 'uno_dust_sensors') && state.ws !== 'circuit') {
+    if (!options.initial && (id === 'uno_fan_board' || id === 'uno_dust_sensors' || id === 'uno_sdp810_pi') && state.ws !== 'circuit') {
       setWorkspace('circuit');
     }
     if (state.ws === '3d') {
       editor.resize();
     } else if (state.ws === 'circuit') {
-      if ((id === 'uno_fan_board' || id === 'uno_dust_sensors') && $('popover-c-guide')) {
+      if ((id === 'uno_fan_board' || id === 'uno_dust_sensors' || id === 'uno_sdp810_pi') && $('popover-c-guide')) {
         if ($('popover-c-fan')) {
           $('popover-c-fan').hidden = true;
           $('btn-c-fan').classList.remove('active');
@@ -2634,6 +2850,10 @@
         $('btn-c-guide').classList.add('active');
         circuit.setGuideState(true, 'all', 0);
         renderGuideContent();
+      }
+      if (!options.initial && id === 'uno_sdp810_pi' && window.innerWidth >= 1120 && $('popover-serial') && $('btn-serial-monitor')) {
+        $('popover-serial').hidden = false;
+        $('btn-serial-monitor').classList.add('active');
       } else if (id === 'empty_workbench' && circuitHasFan() && $('popover-c-fan') && $('popover-c-guide').hidden && $('popover-c-drc').hidden) {
         $('popover-c-fan').hidden = false;
         $('btn-c-fan').classList.add('active');

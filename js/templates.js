@@ -1259,6 +1259,7 @@
       { id: 'clean_zone',      label: '청정 구역' },
       { id: 'uno_fan_board',   label: '12V 팬보드 · 우노 연결' },
       { id: 'uno_dust_sensors', label: '미세먼지 2종 · 우노 연결' },
+      { id: 'uno_sdp810_pi',    label: '차압 센서(SDP810) · 우노 연결' },
       { id: 'empty_workbench', label: '빈 작업판' }
     ],
     getColleagueVersion: function () {
@@ -1272,7 +1273,7 @@
       if (id === 'v50_colleague') return buildV50Colleague();
       if (id === 'my_full_model' || id === 'modular_cleanroom') return buildModularCleanroom();
       if (id === 'clean_zone' || id === 'compact_chamber') return buildCompactChamber();
-      if (id === 'uno_fan_board' || id === 'uno_dust_sensors' || id === 'empty_workbench') return buildEmptyWorkbench();
+      if (id === 'uno_fan_board' || id === 'uno_dust_sensors' || id === 'uno_sdp810_pi' || id === 'empty_workbench') return buildEmptyWorkbench();
       if (id === 'v47_colleague') return buildV47Colleague();
       if (id === 'v46_colleague') return buildV46Colleague();
       if (id === 'v42_exact') return buildV42Exact();
