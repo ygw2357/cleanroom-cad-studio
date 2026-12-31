@@ -15,32 +15,33 @@
   var SPEC = {
     wallT: 0.5,
     acrylicT: 0.3,
-    perfT: 0.3,
+    perfT: 0.5,
     fitGap: 0.1,
     fan: { w: 12, h: 2.5, d: 12, bore: 11.0 },
     hepaT: 1.0,
     hepaStockW: 40,
     hepaStockD: 30,
     hepaLip: 1.0,
-    gasketT: 0.3,
-    returnH: 6.0,
+    gasketT: 0.25,
+    returnH: 7.0,
     distMinH: 5.0,
+    upperH: 37.0,
     fanKitGap: 2.0,
     kitTopGap: 0.9,
     mixH: 5.5,
     prefilterT: 2.0,
-    peltier: { w: 10, h: 8, d: 10, openW: 6.4, openH: 5.4 },
-    humidifier: { w: 12, h: 10, d: 10 },
+    peltier: { w: 10, h: 8, d: 10, openW: 7.9, openH: 7.4 },
+    humidifier: { w: 13.5, h: 12, d: 18 },
     humidFanH: 2.0,
     intake: 12,
     airshowerW: 14,
     doorW: 10,
-    doorH: 16,
+    doorH: 14,
     doorLap: 0.3,
     ductW: 14,
     ductD: 4,
     shower: { nozzleGap: 1.0, filterT: 1.0, fanGap: 1.5, inner: 12.2 },
-    controlBox: { w: 22, h: 18, d: 12 },
+    controlBox: { w: 20, h: 11, d: 12 },
     assumedFlow: 30,
     targetDp: 12
   };
@@ -101,16 +102,24 @@
     L.deckTop = r(L.cleanTop + t);
     L.hepaBot = r(L.deckTop + s.gasketT);
     L.hepaTop = r(L.hepaBot + s.hepaT);
+    L.hepaPackTop = r(L.hepaTop + s.gasketT);
     L.distH = r(Math.max(s.distMinH, (L.D - s.fan.d) / 2 * 1.25));
-    L.plateBot = r(L.hepaTop + L.distH);
+    L.plateBot = r(L.hepaPackTop + L.distH);
     L.plateTop = r(L.plateBot + t);
     L.fanTop = r(L.plateTop + s.fan.h);
-    L.kitHeatY = r(L.fanTop + s.fanKitGap + s.peltier.h / 2);
-    L.dividerBot = r(L.kitHeatY + s.peltier.h / 2 + s.kitTopGap);
-    L.dividerTop = r(L.dividerBot + t);
-    L.roofBot = r(L.dividerTop + s.mixH);
+    L.roofBot = r(L.plateTop + s.upperH);
     L.roofTop = r(L.roofBot + t);
     L.outH = L.roofTop;
+
+    /* 동료 v5.3 상류 챔버 내부 기준 높이 */
+    L.prefilterY = r(L.roofBot - 4.0);
+    L.dividerBot = r(L.prefilterY - s.prefilterT / 2);
+    L.dividerTop = r(L.prefilterY + s.prefilterT / 2);
+    L.kitDryY = r(L.plateTop + 24.5);
+    L.kitHeatY = r(L.plateTop + 9.5);
+    L.humidFloorY = r(L.plateTop + 12.0);
+    L.humidY = r(L.humidFloorY + 7.5);
+    L.dehumTrayY = r(L.plateTop + 19.0);
 
     /* 앞판 이음선은 모두 판 옆면 위에 놓습니다. */
     L.seamFloor = r(L.floorBot - 0.1);
@@ -131,8 +140,8 @@
     L.ductX = r(L.outL - s.ductD / 2);
     L.ductOutX = r(L.outL - s.ductD - t / 2);
     L.ductMinX = r(L.outL - s.ductD - t);
-    L.ductLowY = r(L.baseTop + s.returnH / 2);
-    L.ductHighY = r(L.dividerTop + s.mixH / 2);
+    L.ductLowY = r(L.baseTop + 2.5);
+    L.ductHighY = r(L.roofBot - 1.7);
 
     /* 에어샤워 팬 상자 */
     var sh = s.shower;
@@ -142,10 +151,9 @@
     L.showerFanZ = r(L.outB - L.showerDepth + s.fan.h / 2);
     L.showerBoxZ = r(L.outB - L.showerDepth / 2);
 
-    L.doorY = r(L.floorTop + 0.1 + s.doorH / 2);
+    L.doorY = r(L.floorTop + s.doorH / 2);
     L.senseY = r(L.floorTop + L.H / 2);
     L.trayTop = r(L.deckTop + t);
-    L.kitDryY = r(L.trayTop + 1.5 + s.peltier.h / 2);
     L.totalMinX = r(L.ductMinX);
 
     L.air = computeAir(L, s);
@@ -165,7 +173,7 @@
     derive: derive,
     elevations: function () {
       var L = derive();
-      return [0, L.floorTop, L.deckTop, L.plateTop];
+      return [0, L.floorTop, L.cleanTop, L.plateTop];
     }
   };
 })(window);

@@ -1786,6 +1786,10 @@
         setSdpBanner('info', '상단 <strong>[🔌 아두이노 연결]</strong>으로 우노를 연결하면 차압(양압)을 한눈에 보여 줍니다.');
         return;
       }
+      if (stateObj.sdpErrCode === 'BUS_LOW') {
+        setSdpBanner('danger', '⚠ <strong>I2C 버스 LOW 고정!</strong> (SDA/SCL 쇼트 또는 오배선 확인 — 2.0mm 핀 접촉·역연결 점검)');
+        return;
+      }
       if (stateObj.sdpErrCode === 'NO_SENSOR') {
         setSdpBanner('danger', '⚠ <strong>SDP810 미응답 (0x25)!</strong> 밑면 배선(<code>4:SDA</code>, <code>3:GND</code>, <code>2:VDD</code>, <code>1:SCL</code>)과 2.0mm 핀 접촉을 확인하세요.');
         return;
@@ -1976,10 +1980,12 @@
         var mSdpErr = s.match(/^\[SDP810 ERR\]\s+code=(\S+)/);
         if (mSdpErr) {
           var code = mSdpErr[1];
-          if (code === 'NO_SENSOR' || code === 'CRC_FAIL') {
+          if (code === 'NO_SENSOR' || code === 'CRC_FAIL' || code === 'BUS_LOW') {
             stateObj.sdpOk = false;
             stateObj.sdpErrCode = code;
-            setPill(sdpBadge, code === 'NO_SENSOR' ? 'danger' : 'warn', code === 'NO_SENSOR' ? '미응답' : 'CRC 오류', 'dust-status-pill');
+            if (code === 'BUS_LOW') setPill(sdpBadge, 'danger', '버스 쇼트', 'dust-status-pill');
+            else if (code === 'NO_SENSOR') setPill(sdpBadge, 'danger', '미응답', 'dust-status-pill');
+            else setPill(sdpBadge, 'warn', 'CRC 오류', 'dust-status-pill');
           }
           updateSdpBanner();
           if (code === 'NO_DATA') {
@@ -2468,9 +2474,10 @@
   var FAN_BOARD_UNO_VER = '20261229_3';
   var DUST_SENSORS_UNO_VER = '20261230_2';
   var SDP810_PI_UNO_VER = '20261231_3';
-  var CLEANROOM_LAYOUT_VER = '20261229_240x200x200';
+  var CLEANROOM_LAYOUT_VER = '20261231_v53_3tier_walls';
   var CLEAN_SENSOR_REMOVAL_VER = '20261230_bh1750';
   var SDP_EXTERNAL_VER = '20261230_sdp_external';
+  var SENSOR_SYNC_VER = '20261231_colleague_struct_v53';
   var COLLEAGUE_SHAPE_VER = '20261231_shape_v53';
   var COLLEAGUE_BACKUP_KEY = 'cr_studio_colleague_backup_v1';
   var LAYOUT_BACKUP_KEY = 'cr_studio_layout_backup_v1';
@@ -2536,7 +2543,7 @@
       poseKeys.forEach(function (k) { sensor[k] = ref[k]; });
       var refPanel = tpl.filter(function (it) { return it.id === b[1]; })[0];
       var panel = list.filter(function (it) { return it && it.id === b[1]; })[0];
-      if (refPanel && panel) {
+      if (refPanel && panel && Array.isArray(refPanel.cutouts) && refPanel.cutouts[0]) {
         var hole = Object.assign({}, refPanel.cutouts[0]);
         hole.u = round(refPanel.x + hole.u - (Number(panel.x) || 0), 3);
         hole.v = round(refPanel.y + hole.v - (Number(panel.y) || 0), 3);
@@ -2668,6 +2675,7 @@
       layoutVer: CLEANROOM_LAYOUT_VER,
       cleanSensorRemovalVer: CLEAN_SENSOR_REMOVAL_VER,
       sdpExternalVer: SDP_EXTERNAL_VER,
+      sensorSyncVer: SENSOR_SYNC_VER,
       colleagueVer: colVer,
       colleagueShapeVer: COLLEAGUE_SHAPE_VER,
       activeId: 'colleague_sync',
@@ -2705,7 +2713,17 @@
           if (parsed.cleanSensorRemovalVer !== CLEAN_SENSOR_REMOVAL_VER) {
             removeRetiredCleanSensors(store.boards);
           }
-          if (parsed.sdpExternalVer !== SDP_EXTERNAL_VER) {
+          var refreshedSensors = false;
+          if (parsed.sensorSyncVer !== SENSOR_SYNC_VER) {
+            if (backupLayoutBoards(store.boards, 'before_sensor_sync')) {
+              delete store.boards.my_full_model;
+              delete store.boards.clean_zone;
+              refreshedSensors = true;
+            } else {
+              store.sensorSyncVer = parsed.sensorSyncVer || '';
+            }
+          }
+          if (!refreshedSensors && parsed.sdpExternalVer !== SDP_EXTERNAL_VER) {
             if (backupLayoutBoards(store.boards, 'before_sdp_external')) {
               moveSdpOutsideCleanZone(store.boards);
             } else {
