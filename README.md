@@ -18,7 +18,7 @@
 | **단면 절개 · 기류 · 간섭 검사** | 상단 툴바 | `X/Y/Z` 단면 절개 슬라이더, 수직 층류 기류 화살표, 부품 간섭(충돌) 자동 검출 |
 | **재단표(Cut-Sheet) & BOM** | `BOM / 재단표` | 아크릴·포맥스 패널별 가로×세로×두께(cm/mm)·타공 내역·순면적과 부품/핀맵 CSV 내보내기 |
 | **회로 연결 · 배선 가이드** | `회로 연결` | Arduino Uno/Mega 센서·팬 보드 배선도, DRC(전압·역방향 오배선) 검사, 단계별 배선 가이드 및 코드 스니펫 |
-| **아두이노 시리얼 & 쉽게 보기** | 상단 `🔌 아두이노 연결` · `📟 시리얼` | Web Serial(9600 bps) 상단 고정 연결, 공용 시리얼 모니터 **`✨ 쉽게 보기`**(PM-G7·PPD42NS 실시간 카드, `1 m³`/`0.1 L` 환산, 자동 진단 배너) 및 원본 로그 탭. 팬 부품이 배치된 경우에만 `🌀 팬 제어` 패널 표시 |
+| **아두이노 시리얼 & 쉽게 보기** | 상단 `🔌 아두이노 연결` · `📟 시리얼` | Web Serial(9600 bps) 상단 고정 연결, 공용 시리얼 모니터 **`✨ 쉽게 보기`**(미세먼지 2종 `PM-G7`·`PPD42NS` `1 m³`/`0.1 L` 환산 + 차압 센서 `SDP810` `+10~15 Pa` 게이지·`ZERO`/`RESET`/`STATUS`·`BUS_LOW` 진단) 및 원본 로그 탭. 팬 부품이 배치된 경우에만 `🌀 팬 제어` 패널 표시 |
 
 ---
 
@@ -31,6 +31,8 @@
 | **빈 작업판** | `60 × 60` | 처음부터 벽체와 센서를 직접 배치할 수 있는 빈 작업대 (Uno↔P12 Pro 제어 회로 포함) |
 | **12V 팬보드 · 우노 연결** | 회로 프리셋 | 18×58 타공판 기반 3팬 PWM/TACH 배선도, 10단계 가이드, `FanBoard12vUnoTest.ino` 스니펫 |
 | **미세먼지 2종 · 우노 연결** | 회로 프리셋 | `PM-G7`(Uno USB 5V, `D10`) + `PPD42NS`(`5V 2A 센서 레일` 분리 전원, 전용 4핀 커넥터 `ppd42_cable_4p`, 공통 GND, `D2 INT0`) — 5부품·10배선·9단계 가이드 |
+| **차압 센서(SDP810) · 우노 연결** | 회로 프리셋 | 내 노트북 USB-A ↔ Uno R3 + Sensor Shield V5.0 `IIC` ↔ `SDP810-125Pa` 밑면 실물 뷰, `Sdp810UnoTest.ino` 스니펫 일치, `BUS_LOW` 사전 진단 포함 |
+| **동료분 동기화 모델 (v5.3 실물 3D)** | 동기화 템플릿 | 동료 `design.json` v5.3 `shape` 63개를 실물 3D 부품으로 렌더링하고 2D 회로(`colleague_v46_full`)와 동기화 |
 
 ### 청정 구역 크기 바꾸기
 
@@ -56,6 +58,7 @@
 - [`js/geometry.js`](js/geometry.js) — 3D 타공 패널(`ExtrudeGeometry`) 및 하드웨어 프로시저럴 모델 빌더
 - [`js/cleanroom_params.js`](js/cleanroom_params.js) — 청정 구역 기준 치수, 부품 규격, 연동 좌표 계산
 - [`js/templates.js`](js/templates.js) — 3종 기본 템플릿 및 기존 `v3.5` JSON 호환 불러오기
+- [`js/seed_v53.js`](js/seed_v53.js) — 동료 설계 v5.3 `shape` 동기화 시드 데이터
 - [`js/circuit.js`](js/circuit.js) — 회로 연결 편집기, DRC(전기 검사), 배선 가이드 및 코드 스니펫 생성
 - [`js/circuit_parts.js`](js/circuit_parts.js) — 회로 부품 SVG(`pm_g7`, `ppd42ns`, `ppd42_cable_4p`, `sensor_rail_5v`, `fan_board_12v_perf` 등) 및 프리셋 정의
 - [`js/cutsheet.js`](js/cutsheet.js) — 재단표 · BOM · 간섭 검사 · CSV 내보내기
