@@ -5,11 +5,42 @@
 ---
 
 ## 최신 동기화 상태
-- **Last Synced Commit:** `5f61a67665506eb029b2290b8e8851e4ac0ec74e` (`5f61a67`)
-- **Colleague Design Version:** `v5.1` (2026-12-29)
-- **Last Synced Date:** `2026-12-29`
+- **Last Synced Commit:** `1a5337947529e5baa6d3c1151c4c7dbbe180cb46` (`1a53379`)
+- **Colleague Design Version:** `v5.3` (2026-12-30)
+- **Last Synced Date:** `2026-12-31`
 - **Colleague Repo (Read-Only):** `https://github.com/Newvvi/2026_27_CLEANROOM-ENV-CONTROL`
-- **Commit Summary:** `PR #35, #36 (9 commits) — 설계 v5.1: 전선 16AWG 실물 통일(결정 109), 팬 보드 PWM 점퍼핀(결정 110), 44행 공통 GND 4핀(결정 111), 청정 구역 황색등 ×2(결정 112), NTC 10kΩ 미니 브레드보드 170구(결정 113), 가습실 팬 1N4007 위치/재단(결정 114), 팬 보드 입력 PCT-212(결정 115)`
+- **Commit Summary:** `PR #37~#44 (19 commits) — 설계 v5.2~v5.3: 정면 창 0.2mm 필름(결정 116), 회의 요일 유동(결정 117), 3D 실물 모양·S1/S2 받침판 4×7.6cm·SDP810 B 뒷벽 호스 상향(결정 118), MB-102 25구멍 브레드보드 핀맵, 먼지 센서 2종 5V 전원 분리(결정 119: PM-G7→쉴드 D17 V/G, PPD42NS→센서 레일 5V)`
+
+---
+
+## [2026-12-31] 증분 동기화 (`5f61a67` → `1a53379` / 설계 v5.2 ~ v5.3)
+
+### 1. 복사/갱신된 파일 목록 (`colleague_sync/`, 총 34개, `.git` 없음 · 동료 HTML CAD/도면 생성코드/펌웨어/파이/데이터/파트 문서/시험 방법 제외)
+- **루트 (2):** `CHANGELOG.md`, `부품_목록.md`
+- **설계 문서 (3):** `docs/결정_기록.md`, `docs/메가_라즈베리파이_메시지_형식.md`, `docs/3d/design_latest.json`
+- **구조 (7):** `구조/센서_자리와_보정.md`, `구조/재단표.md`, 도면 PNG 5장(`리턴플랩_도면.png`, `상자_전체_도면.png`, `센서_자리_도면.png`, `에어샤워실_도면.png`, `전시카메라_배치도.png`)
+- **전기 문서 (7):** `전기/README.md`, `전기/5V2A_센서레일.md`, `전기/5V3A_서보보드.md`, `전기/선_길이.md`, `전기/전기_작업순서.md`, `전기/전원과_배선.md`, `전기/전체_핀맵.md`
+- **전기 그림 (12 — 11장 갱신 + 1장 신규):** `12V10A_재가열키트_배선도.png`, `12V10A_제습키트_배선도.png`, `12V5A_팬보드_납땜배치도.png`, `12V5A_팬보드_배선도.png`, `5V2A_센서레일_배선도.png`, **`5V2A_센서레일_브레드보드_핀맵.png` (신규)**, `5V3A_라즈베리파이_메가_배선도.png`, `5V3A_서보보드_납땜배치도.png`, `5V3A_서보보드_배선도.png`, `라즈베리파이_핀맵.png`, `메가쉴드_핀맵.png`, `전기_전체_배선도.png`
+- **인쇄용 PDF (3):** `전기/납땜배치도_모음_인쇄용.pdf`, `전기/배선도_모음_인쇄용.pdf`, `전기/핀맵_모음_인쇄용.pdf`
+
+### 2. 내 CAD(`cleanroom_cad_studio`) 반영 항목
+- **3D 카탈로그 (`js/catalog.js`):**
+  - 신규 물리 카탈로그 부품 추가 없음 (`YFROBOT Sensor Shield V3.1`은 설계 외 예비품이므로 제외)
+  - 동료 동기화 부품 `sensor_rail_5v` 메모 갱신 (v5.3 25구멍 핀맵, 5V 센서 8개[S7 PM-G7 제외·S8 PPD42NS 5번 구멍] + LCD×2 + 황색등×2, 총 ~0.6A, 4번 구멍 공통 GND)
+- **3D `colleague_sync` 보드 갱신 (`js/seed_v53.js`, `js/templates.js`, `index.html`):**
+  - 기존 6개 보드(`colleague_sync`, `my_full_model`, `clean_zone`, `uno_fan_board`, `uno_dust_sensors`, `empty_workbench`) 및 기존 `v42`/`v46`/`v47`/`v50`/`v51` 시드 보존
+  - `getColleagueVersion()` → `v5.3` (469개 원본 파츠 → 465개 렌더링 항목, 날개 스킵 `o169/o198/o200/o362` 동일, SDP810 `o442` B 뒷벽 밖 호스 상향 `(18.5, 15.85, -11.4)`, 비전 Pi 4 `o468`·촬영 범위 `o469` 포함)
+- **2D 회로 (`js/circuit_parts.js` — 기존 정교화 부품·개인 프리셋·ID 미수정):**
+  - `sensor_rail_5v`: SVG 문구(`센서 8개(PM-G7 제외) + LCD×2 + 황색등×2 (~0.6A)`), `COMMON_GND`(4번 구멍), `infoRegions`(MB-102 25구멍 핀맵·결정 119 안내) 갱신
+  - 동료 프리셋 4종 라벨 `v5.3` 갱신 (ID 보존: `colleague_v46_full`, `colleague_v46_power12v`, `colleague_v46_servo_sensor`, `colleague_v46_pi_mega`):
+    - `colleague_v46_servo_sensor` (19노드/55배선) 및 `colleague_v46_full` (37노드/115배선): **결정 119** 반영 — `S7 PM-G7` 전원(`VCC_5V`/`GND`)을 `sensor_rail_5v` → **`mega_sensor_shield_v2` `D17_V`/`D17_G`**로 분리 이동, **`S8 PPD42NS`**를 센서 레일 5V 단독 + `D25` 신호로 추가, `SDP810` 선 길이 75cm 주석 및 가이드 단계 추가
+
+### 3. 충돌 / 보류 항목 (내 정교화 모델·개인 보드/프리셋 보호 유지)
+- **신규 v5.2~v5.3 차이점:**
+  - **`SDP810` 배치 차이:** 내 개인 보드(`my_full_model`, `clean_zone`, 커밋 `653ce7a`)는 **앞 투명 아크릴 외부 설치(포트 하향)**인 반면, 동료 v5.2/v5.3(`colleague_sync`)은 **B 뒷벽 밖 호스 구멍 바로 아래(호스 포트 상향)**로 배치됨 → 내 개인 보드를 덮어쓰지 않고 각각 보존.
+  - **`YFROBOT Sensor Shield V3.1 (Arduino Uno R3용)`:** 동료 부품 목록에 예비품으로 추가되었으나 설계 미사용 품목이므로 내 CAD에 미추가, 내 정교화 `sensor_shield_v5` 보존.
+- **기존 정교화 부품 보호 유지 (변경 없음):**
+  - `ntc10k` (S11/S12 4핀 vs 동료 2핀+미니BB `LEAD_A`/`LEAD_B` 참조 8건 보류), `rgb_led` (상태 LED #1 공통 양극 vs 공통 음극, 신규 황색등 ×2는 일치하여 그대로 활용), `fan_80`(5V 블로워) vs `fan_80_12v`, `sdp810` 핀 순서(`SDA/GND/VDD/SCL` vs `VDD/GND/SCL/SDA`), `fan_board_12v_perf`/`uno_fan_board_12v`(v5.0 테스트 레이아웃), `uno_dust_sensors`/`ppd42_cable_4p`, `mega_sensor_shield_v2` 218핀 허브 등 보호 유지.
 
 ---
 

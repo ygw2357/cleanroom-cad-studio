@@ -4019,7 +4019,7 @@
       var pins = [
         { id: 'IN_5V',      label: '+5V IN', x: 10,  y: 26, role: 'power_5v', voltage: '5V (SRM05020)', side: 'left',   protocol: 'SRM05020 5V 2A 빨강(+)' },
         { id: 'IN_GND',     label: '− IN',   x: 10,  y: 52, role: 'gnd',      voltage: '0V',            side: 'left',   protocol: 'SRM05020 검정(−)' },
-        { id: 'COMMON_GND', label: '공통GND', x: 10,  y: 80, role: 'gnd',      voltage: '0V',            side: 'left',   protocol: '센서 레일 − ↔ 팬 보드 44행 3번 핀 암-수 점퍼선 연결 (결정 111)' },
+        { id: 'COMMON_GND', label: '공통GND', x: 10,  y: 80, role: 'gnd',      voltage: '0V',            side: 'left',   protocol: '센서 레일 − (4번 구멍) ↔ 팬 보드 44행 3번 핀 암-수 점퍼선 연결 (결정 111 · +5V는 쉴드 V와 절대 잇지 않음)' },
         { id: 'OUT_5V_1',   label: '5V ①',  x: 166, y: 20, role: 'power_5v', voltage: '5V', side: 'right', protocol: '센서 레일 +5V (센서·LCD 분배)' },
         { id: 'OUT_5V_2',   label: '5V ②',  x: 166, y: 40, role: 'power_5v', voltage: '5V', side: 'right', protocol: '센서 레일 +5V (센서·LCD 분배)' },
         { id: 'OUT_5V_3',   label: '5V ③',  x: 166, y: 60, role: 'power_5v', voltage: '5V', side: 'right', protocol: '센서 레일 +5V (센서·LCD 분배)' },
@@ -4034,10 +4034,14 @@
         '<rect x="24" y="48" width="128" height="14" rx="2" fill="#cbd5e1"/>' +
         '<text x="88" y="38" text-anchor="middle" font-size="8.6" font-weight="800" fill="#1e293b">5V 2A 센서 레일</text>' +
         '<text x="88" y="74" text-anchor="middle" font-size="6.4" font-weight="700" fill="#475569">MB-102 · 100µF 50V + 0.1µF</text>' +
-        '<text x="88" y="85" text-anchor="middle" font-size="5.5" fill="#64748b">센서 9개 + LCD1602 ×2 + 황색등 ×2 (~0.7A)</text>';
+        '<text x="88" y="85" text-anchor="middle" font-size="5.2" fill="#64748b">센서 8개(PM-G7 제외) + LCD×2 + 황색등×2 (~0.6A)</text>';
       return {
         kind: 'sensor_rail_5v', name: '5V 2A 센서 레일 (MB-102)', shortName: '센서 레일 5V',
-        category: 'control', badge: 'SRM05020 5V 2A', w: w, h: h, pins: pins,
+        category: 'control', badge: 'v5.3 · 25구멍 (~0.6A)', w: w, h: h, pins: pins,
+        infoRegions: [
+          { id: 'sr_pinmap_v53', label: 'MB-102 위쪽 25구멍 핀맵 (v5.3 · 결정 119)', x: 18, y: 12, w: 140, h: 88,
+            tooltip: '5번 구멍: S8 PPD42NS 단독, 4번 구멍: 공통 GND → 팬 보드 44행 3번, 21번: 빈칸. S7 PM-G7은 5V 한 줄 간섭(20% 고착) 방지를 위해 쉴드 D17 V/G로 분리(총 ~0.6A). +5V는 쉴드 V와 절대 직결 금지.' }
+        ],
         svg: function () { return svgCache; }
       };
     })(),
@@ -4620,17 +4624,18 @@
 
   function buildPresetServoSensor() {
     var nodes = [
-      { id: 's_shield', kind: 'mega_sensor_shield_v2', x: 430, y: 260, rot: 0, flipX: false, label: 'Mega 쉴드 V2.0', memo: 'v4.6 신호 기준' },
+      { id: 's_shield', kind: 'mega_sensor_shield_v2', x: 430, y: 260, rot: 0, flipX: false, label: 'Mega 쉴드 V2.0', memo: 'v5.3 신호·PM-G7 전원 분리 기준' },
       { id: 's_srvbd',  kind: 'servo_board_5v',        x: 920, y: 260, rot: 0, flipX: false, label: '5V 3A 서보 보드 (#1)', memo: 'COK-2310 · 470µF×4' },
       { id: 's_sg_oa',  kind: 'servo_sg90',            x: 880, y: 40,  rot: 0, flipX: false, label: 'H1 외기 문 (SG90)', memo: 'D26' },
       { id: 's_sf_in',  kind: 'servo_sf006c',          x: 1020,y: 40,  rot: 0, flipX: false, label: 'H5 안쪽 문 (SF006C)', memo: 'D28 · 클러치' },
       { id: 's_sf_out', kind: 'servo_sf006c',          x: 1160,y: 40,  rot: 0, flipX: false, label: 'H6 바깥문 (SF006C)', memo: 'D29 · 클러치' },
       { id: 's_sg_f1',  kind: 'servo_sg90',            x: 960, y: 490, rot: 0, flipX: false, label: 'H2 리턴 플랩 1 (SG90)', memo: 'D27' },
       { id: 's_sg_f2',  kind: 'servo_sg90',            x: 1100,y: 490, rot: 0, flipX: false, label: 'H3 리턴 플랩 2 (SG90)', memo: 'D38' },
-      { id: 's_rail',   kind: 'sensor_rail_5v',        x: 80,  y: 260, rot: 0, flipX: false, label: '5V 2A 센서 레일', memo: 'SRM05020 · MB-102' },
+      { id: 's_rail',   kind: 'sensor_rail_5v',        x: 80,  y: 260, rot: 0, flipX: false, label: '5V 2A 센서 레일', memo: 'SRM05020 · MB-102 25구멍 (~0.6A · PM-G7 제외)' },
       { id: 's_dht2',   kind: 'dht11',                 x: 60,  y: 40,  rot: 0, flipX: false, label: 'S2 DHT11 (청정예비)', memo: 'D23' },
-      { id: 's_sdp',    kind: 'sdp810',                x: 200, y: 40,  rot: 0, flipX: false, label: 'S9 SDP810 차압', memo: 'I2C D20/D21 (핀순서 확인)' },
-      { id: 's_pm',     kind: 'pm_g7',                 x: 40,  y: 470, rot: 0, flipX: false, label: 'S7 PM-G7 (RX 금지)', memo: 'TX→D17 RX2' },
+      { id: 's_sdp',    kind: 'sdp810',                x: 200, y: 40,  rot: 0, flipX: false, label: 'S9 SDP810 차압', memo: 'I2C D20/D21 · 선 75cm (핀순서 확인)' },
+      { id: 's_ppd',    kind: 'ppd42ns',               x: 320, y: 40,  rot: 0, flipX: false, label: 'S8 PPD42NS (센서레일 5V 단독)', memo: '결정 119 · D25 S · 5V 레일 5번 · 수직+앞면 차광 · 145cm' },
+      { id: 's_pm',     kind: 'pm_g7',                 x: 40,  y: 470, rot: 0, flipX: false, label: 'S7 PM-G7 (쉴드 D17 V/G/S)', memo: '결정 119 · 5V 레일 분리 · RX 비움' },
       { id: 's_lcd2',   kind: 'lcd1602_i2c',           x: 340, y: 540, rot: 0, flipX: false, label: 'LCD1602 #2 (안쪽 모형 RC522 위)', memo: 'D47/D48 SW-I2C · 정면 창 뒤 · 115cm' },
       { id: 's_lcd3',   kind: 'lcd1602_i2c',           x: 560, y: 540, rot: 0, flipX: false, label: 'LCD1602 #3 (들어가기 RC522 #1 위)', memo: 'D31/D32 SW-I2C · 선 65cm' },
       { id: 's_leak',   kind: 'leak_copper',           x: 280, y: 420, rot: 0, flipX: false, label: 'S13 누수선 (가습실)', memo: 'A3 S/G' },
@@ -4670,9 +4675,9 @@
       { id: 'vs_27', from: { node: 's_rail', pin: 'OUT_GND_1' }, to: { node: 's_sdp', pin: 'GND' }, color: '#212529', style: 'curved', note: 'SDP810 GND' },
       { id: 'vs_28', from: { node: 's_shield', pin: 'D20' },     to: { node: 's_sdp', pin: 'SDA' }, color: '#2f9e44', style: 'curved', note: 'SDP810 SDA (단독 버스)' },
       { id: 'vs_29', from: { node: 's_shield', pin: 'D21' },     to: { node: 's_sdp', pin: 'SCL' }, color: '#f08c00', style: 'curved', note: 'SDP810 SCL (단독 버스)' },
-      { id: 'vs_30', from: { node: 's_rail', pin: 'OUT_5V_2' },  to: { node: 's_pm', pin: 'VCC_5V' }, color: '#e03131', style: 'curved', note: 'PM-G7 5V' },
-      { id: 'vs_31', from: { node: 's_rail', pin: 'OUT_GND_2' }, to: { node: 's_pm', pin: 'GND' }, color: '#212529', style: 'curved', note: 'PM-G7 GND' },
-      { id: 'vs_32', from: { node: 's_shield', pin: 'D17' },     to: { node: 's_pm', pin: 'TX_3V3' }, color: '#0c8599', style: 'curved', note: 'PM-G7 TX → D17 RX2 (RX 비움)' },
+      { id: 'vs_30', from: { node: 's_shield', pin: 'D17_V' },  to: { node: 's_pm', pin: 'VCC_5V' }, color: '#e03131', style: 'curved', note: '쉴드 D17 V(5V) → PM-G7 VCC (결정 119: PPD42NS와 5V 분리)' },
+      { id: 'vs_31', from: { node: 's_shield', pin: 'D17_G' },  to: { node: 's_pm', pin: 'GND' }, color: '#212529', style: 'curved', note: '쉴드 D17 G → PM-G7 GND (결정 119)' },
+      { id: 'vs_32', from: { node: 's_shield', pin: 'D17' },    to: { node: 's_pm', pin: 'TX_3V3' }, color: '#0c8599', style: 'curved', note: 'PM-G7 TX → D17 RX2 (RX 비움)' },
       { id: 'vs_33', from: { node: 's_rail', pin: 'OUT_5V_3' },  to: { node: 's_lcd2', pin: 'VCC' }, color: '#e03131', style: 'curved', note: 'LCD #2 5V' },
       { id: 'vs_34', from: { node: 's_rail', pin: 'OUT_GND_3' }, to: { node: 's_lcd2', pin: 'GND' }, color: '#212529', style: 'curved', note: 'LCD #2 GND' },
       { id: 'vs_35', from: { node: 's_shield', pin: 'D47' },     to: { node: 's_lcd2', pin: 'SDA' }, color: '#2f9e44', style: 'curved', note: 'LCD #2 SDA' },
@@ -4693,7 +4698,11 @@
       { id: 'vs_49', from: { node: 's_rail', pin: 'OUT_GND_2' }, to: { node: 's_yl1', pin: 'G' }, color: '#212529', style: 'curved', note: '센서레일 −GND → 황색등 #1 G (R+G=황색)' },
       { id: 'vs_50', from: { node: 's_rail', pin: 'OUT_5V_2' },  to: { node: 's_yl2', pin: 'V' }, color: '#e03131', style: 'curved', note: '센서레일 +5V → 황색등 #2 V (결정 112 · 135cm)' },
       { id: 'vs_51', from: { node: 's_rail', pin: 'OUT_GND_2' }, to: { node: 's_yl2', pin: 'R' }, color: '#212529', style: 'curved', note: '센서레일 −GND → 황색등 #2 R (B 비움)' },
-      { id: 'vs_52', from: { node: 's_rail', pin: 'OUT_GND_2' }, to: { node: 's_yl2', pin: 'G' }, color: '#212529', style: 'curved', note: '센서레일 −GND → 황색등 #2 G (R+G=황색)' }
+      { id: 'vs_52', from: { node: 's_rail', pin: 'OUT_GND_2' }, to: { node: 's_yl2', pin: 'G' }, color: '#212529', style: 'curved', note: '센서레일 −GND → 황색등 #2 G (R+G=황색)' },
+      // S8 PPD42NS stays on sensor rail 5V (v5.3 decision 119 — separated from PM-G7)
+      { id: 'vs_53', from: { node: 's_rail',   pin: 'OUT_5V_2' },  to: { node: 's_ppd', pin: 'VCC_5V' }, color: '#e03131', style: 'curved', note: '센서레일 +5V(5번) → PPD42NS +5V (결정 119)' },
+      { id: 'vs_54', from: { node: 's_rail',   pin: 'OUT_GND_2' }, to: { node: 's_ppd', pin: 'GND' },    color: '#212529', style: 'curved', note: '센서레일 −GND(5번) → PPD42NS GND' },
+      { id: 'vs_55', from: { node: 's_shield', pin: 'D25' },       to: { node: 's_ppd', pin: 'P1' },     color: '#f08c00', style: 'curved', note: '쉴드 D25 S ← PPD42NS P1 (145cm)' }
     ];
     return { nodes: nodes, wires: wires };
   }
@@ -4744,7 +4753,7 @@
   function buildPresetV46Full() {
     var nodes = [
       // Center controllers
-      { id: 'f_shield', kind: 'mega_sensor_shield_v2', x: 520, y: 310, rot: 0, flipX: false, label: 'Mega 쉴드 V2.0 (v5.1)', memo: '39핀 신호 · D33 비상버튼 · 330Ω×2 · 미니BB NTC' },
+      { id: 'f_shield', kind: 'mega_sensor_shield_v2', x: 520, y: 310, rot: 0, flipX: false, label: 'Mega 쉴드 V2.0 (v5.3)', memo: '39핀 신호 · D17 PM-G7 5V 분리 · D33 비상버튼 · 330Ω×2 · 미니BB NTC' },
       { id: 'f_pi',     kind: 'rpi4',                  x: 1120,y: 260, rot: 0, flipX: false, label: 'Raspberry Pi 4 (제어부)', memo: 'W&T 5V 3A · USB↔메가' },
       // Top row: 12V 10A #1/#2 & Pi sensors
       { id: 'f_fb1',    kind: 'fuse_block_12v',        x: 40,  y: 40,  rot: 0, flipX: false, label: '12V 10A #1 (7.5A+2A)', memo: '제습 키트 · 공통 GND 분리' },
@@ -4757,10 +4766,10 @@
       { id: 'f_rfid1',  kind: 'rc522',                 x: 1240,y: 40,  rot: 0, flipX: false, label: 'RC522 #1 (CE0)', memo: '3.3V SPI' },
       { id: 'f_rfid2',  kind: 'rc522',                 x: 1420,y: 40,  rot: 0, flipX: false, label: 'RC522 #2 (퇴실 CE1)', memo: '3.3V 데이지체인 40cm · 총 ~100cm' },
       // Left side: Sensor rail & sensors
-      { id: 'f_rail',   kind: 'sensor_rail_5v',        x: 40,  y: 260, rot: 0, flipX: false, label: '5V 2A 센서 레일', memo: 'SRM05020' },
+      { id: 'f_rail',   kind: 'sensor_rail_5v',        x: 40,  y: 260, rot: 0, flipX: false, label: '5V 2A 센서 레일', memo: 'SRM05020 · 25구멍 (~0.6A · PM-G7 제외)' },
       { id: 'f_dht2',   kind: 'dht11',                 x: 40,  y: 410, rot: 0, flipX: false, label: 'S2 DHT11 (예비)', memo: 'D23' },
-      { id: 'f_sdp',    kind: 'sdp810',                x: 160, y: 410, rot: 0, flipX: false, label: 'S9 SDP810 차압', memo: 'I2C 단독 D20/D21' },
-      { id: 'f_pm',     kind: 'pm_g7',                 x: 290, y: 410, rot: 0, flipX: false, label: 'S7 PM-G7', memo: 'TX→D17 RX2' },
+      { id: 'f_sdp',    kind: 'sdp810',                x: 160, y: 410, rot: 0, flipX: false, label: 'S9 SDP810 차압', memo: 'I2C 단독 D20/D21 · 선 75cm' },
+      { id: 'f_pm',     kind: 'pm_g7',                 x: 290, y: 410, rot: 0, flipX: false, label: 'S7 PM-G7 (쉴드 D17 V/G/S)', memo: '결정 119 · 5V 레일 분리 · TX→D17 RX2' },
       { id: 'f_minibb', kind: 'mini_breadboard_170',   x: 300, y: 195, rot: 0, flipX: false, label: '미니 브레드보드 170구 (NTC)', memo: '결정 113 · S11(1·5·8) / S12(10·14·17)' },
       { id: 'f_ntc1',   kind: 'ntc10k',                x: 40,  y: 165, rot: 0, flipX: false, label: 'S11 NTC (제습 · 충돌주의)', memo: '내모델 4핀 / 동료 2핀(미니BB 5·8행)' },
       { id: 'f_ntc2',   kind: 'ntc10k',                x: 160, y: 165, rot: 0, flipX: false, label: 'S12 NTC (재가열 · 충돌주의)', memo: '내모델 4핀 / 동료 2핀(미니BB 14·17행)' },
@@ -4768,6 +4777,7 @@
       { id: 'f_lcd3',   kind: 'lcd1602_i2c',           x: 260, y: 620, rot: 0, flipX: false, label: 'LCD1602 #3 (들어가기 RC522 #1 위)', memo: 'D31/32 · 65cm' },
       { id: 'f_yl1',    kind: 'rgb_led',               x: 40,  y: 745, rot: 0, flipX: false, label: '황색등 #1 (YwRobot LED-RGB)', memo: '결정 112 · 센서레일 5V 전용 · R+G→GND' },
       { id: 'f_yl2',    kind: 'rgb_led',               x: 185, y: 745, rot: 0, flipX: false, label: '황색등 #2 (YwRobot LED-RGB)', memo: '결정 112 · 센서레일 5V 전용 · R+G→GND' },
+      { id: 'f_ppd',    kind: 'ppd42ns',               x: 340, y: 745, rot: 0, flipX: false, label: 'S8 PPD42NS (센서레일 5V 단독)', memo: '결정 119 · D25 S · 5V 레일 5번 · 수직+차광 · 145cm' },
       { id: 'f_leak',   kind: 'leak_copper',           x: 490, y: 600, rot: 0, flipX: false, label: 'S13 누수선', memo: 'A3 S/G' },
       { id: 'f_f14',    kind: 'door_foil_contact',     x: 630, y: 600, rot: 0, flipX: false, label: 'S14 바깥문 접점', memo: 'D22' },
       { id: 'f_f15',    kind: 'door_foil_contact',     x: 770, y: 600, rot: 0, flipX: false, label: 'S15 안쪽 문 접점', memo: 'D24' },
@@ -4853,9 +4863,9 @@
       { id: 'vf_56', from: { node: 'f_rail', pin: 'OUT_GND_1' }, to: { node: 'f_sdp', pin: 'GND' }, color: '#212529', style: 'curved', note: 'GND' },
       { id: 'vf_57', from: { node: 'f_shield', pin: 'D20' },     to: { node: 'f_sdp', pin: 'SDA' }, color: '#2f9e44', style: 'curved', note: 'SDP810 SDA' },
       { id: 'vf_58', from: { node: 'f_shield', pin: 'D21' },     to: { node: 'f_sdp', pin: 'SCL' }, color: '#f08c00', style: 'curved', note: 'SDP810 SCL' },
-      { id: 'vf_59', from: { node: 'f_rail', pin: 'OUT_5V_2' },  to: { node: 'f_pm', pin: 'VCC_5V' }, color: '#e03131', style: 'curved', note: '5V' },
-      { id: 'vf_60', from: { node: 'f_rail', pin: 'OUT_GND_2' }, to: { node: 'f_pm', pin: 'GND' }, color: '#212529', style: 'curved', note: 'GND' },
-      { id: 'vf_61', from: { node: 'f_shield', pin: 'D17' },     to: { node: 'f_pm', pin: 'TX_3V3' }, color: '#0c8599', style: 'curved', note: 'PM-G7 TX→RX2' },
+      { id: 'vf_59', from: { node: 'f_shield', pin: 'D17_V' },  to: { node: 'f_pm', pin: 'VCC_5V' }, color: '#e03131', style: 'curved', note: '쉴드 D17 V(5V) → PM-G7 VCC (결정 119)' },
+      { id: 'vf_60', from: { node: 'f_shield', pin: 'D17_G' },  to: { node: 'f_pm', pin: 'GND' }, color: '#212529', style: 'curved', note: '쉴드 D17 G → PM-G7 GND (결정 119)' },
+      { id: 'vf_61', from: { node: 'f_shield', pin: 'D17' },    to: { node: 'f_pm', pin: 'TX_3V3' }, color: '#0c8599', style: 'curved', note: 'PM-G7 TX→RX2 (RX 비움)' },
       { id: 'vf_62', from: { node: 'f_rail', pin: 'OUT_5V_3' },  to: { node: 'f_lcd2', pin: 'VCC' }, color: '#e03131', style: 'curved', note: 'LCD #2 5V' },
       { id: 'vf_63', from: { node: 'f_rail', pin: 'OUT_GND_3' }, to: { node: 'f_lcd2', pin: 'GND' }, color: '#212529', style: 'curved', note: 'LCD #2 GND' },
       { id: 'vf_64', from: { node: 'f_shield', pin: 'D47' },     to: { node: 'f_lcd2', pin: 'SDA' }, color: '#2f9e44', style: 'curved', note: 'LCD #2 SDA' },
@@ -4904,7 +4914,11 @@
       { id: 'vf_103',from: { node: 'f_rail', pin: 'OUT_GND_2' },  to: { node: 'f_yl1', pin: 'G' }, color: '#212529', style: 'curved', note: '센서레일 −GND → 황색등 #1 G (R+G=황색)' },
       { id: 'vf_104',from: { node: 'f_rail', pin: 'OUT_5V_2' },   to: { node: 'f_yl2', pin: 'V' }, color: '#e03131', style: 'curved', note: '센서레일 +5V → 황색등 #2 V (결정 112 · 135cm)' },
       { id: 'vf_105',from: { node: 'f_rail', pin: 'OUT_GND_2' },  to: { node: 'f_yl2', pin: 'R' }, color: '#212529', style: 'curved', note: '센서레일 −GND → 황색등 #2 R (B 비움)' },
-      { id: 'vf_106',from: { node: 'f_rail', pin: 'OUT_GND_2' },  to: { node: 'f_yl2', pin: 'G' }, color: '#212529', style: 'curved', note: '센서레일 −GND → 황색등 #2 G (R+G=황색)' }
+      { id: 'vf_106',from: { node: 'f_rail', pin: 'OUT_GND_2' },  to: { node: 'f_yl2', pin: 'G' }, color: '#212529', style: 'curved', note: '센서레일 −GND → 황색등 #2 G (R+G=황색)' },
+      // S8 PPD42NS stays on sensor rail 5V (v5.3 decision 119 — separated from PM-G7)
+      { id: 'vf_107',from: { node: 'f_rail',   pin: 'OUT_5V_2' },  to: { node: 'f_ppd', pin: 'VCC_5V' }, color: '#e03131', style: 'curved', note: '센서레일 +5V(5번) → PPD42NS +5V (결정 119)' },
+      { id: 'vf_108',from: { node: 'f_rail',   pin: 'OUT_GND_2' }, to: { node: 'f_ppd', pin: 'GND' },    color: '#212529', style: 'curved', note: '센서레일 −GND(5번) → PPD42NS GND' },
+      { id: 'vf_109',from: { node: 'f_shield', pin: 'D25' },       to: { node: 'f_ppd', pin: 'P1' },     color: '#f08c00', style: 'curved', note: '쉴드 D25 S ← PPD42NS P1 (145cm)' }
     ];
     return { nodes: nodes, wires: wires };
   }
@@ -4928,17 +4942,19 @@
     { id: 'v46f6', wireId: 'vf_80', title: '6단계 · RC522 #1/#2 SPI 데이지체인', desc: '3.3V 전용, #2는 CE1(GPIO7)만 파이 직결하고 나머지 핀은 #1에서 이어 연결(40cm, 총 ~100cm).' },
     { id: 'v46f7', wireId: 'vf_100', title: '7단계 · 비상 정지 시연 버튼 (D33 · 결정 106)', desc: 'YFROBOT A2 빨간 버튼을 쉴드 D33의 V/G/S에 직결(40cm, LOW=누름). 시연용으로 정식 전원 차단은 멀티탭 스위치.' },
     { id: 'v46f8', wireId: 'vf_13a', title: '8단계 · NTC 미니 브레드보드 170구 (결정 113)', desc: 'S11(A0: 1·5·8행) / S12(A1: 10·14·17행) 10kΩ×2 분압. 쉴드 5V 전용(12V 선 금지).' },
-    { id: 'v46f9', wireId: 'vf_101', title: '9단계 · 청정 구역 황색등 ×2 (결정 112)', desc: 'YwRobot LED-RGB 2개를 센서 레일 +5V(V)와 −GND(R·G, B 비움)에만 연결(메가 핀 미사용, +0.05A).' }
+    { id: 'v46f9', wireId: 'vf_101', title: '9단계 · 청정 구역 황색등 ×2 (결정 112)', desc: 'YwRobot LED-RGB 2개를 센서 레일 +5V(V)와 −GND(R·G, B 비움)에만 연결(메가 핀 미사용, +0.05A).' },
+    { id: 'v46f10', wireId: 'vf_59', title: '10단계 · 먼지 센서 2종 5V 전원 분리 (v5.3 · 결정 119)', desc: 'S7 PM-G7 VCC/GND는 메가 쉴드 D17 V/G로 분리(TX→D17 S, RX 비움). S8 PPD42NS는 5V 2A 센서 레일(5번 구멍)에 두고 P1→D25 S. +5V끼리 직결 금지, GND는 팬 보드 44행으로 공통 연결!' }
   ];
 
   var V46_GUIDE_SERVO_SENSOR = [
     { id: 'v46s1', wireId: 'vs_06', title: '1단계 · 안쪽 문 SF006C (D28→H5)', desc: '서보 보드(COK-2310) 5핀 헤더 H5에 안쪽 문 SF006C 신호선을 연결합니다.' },
     { id: 'v46s2', wireId: 'vs_07', title: '2단계 · 바깥문 SF006C (D29→H6)', desc: '서보 보드 H6에 바깥문 SF006C를 연결합니다 (클러치 과부하 보호).' },
-    { id: 'v46s3', wireId: 'vs_28', title: '3단계 · S9 SDP810 차압 I2C 단독 버스', desc: 'Mega D20(SDA)/D21(SCL)은 SDP810 전용으로 사용합니다 (LCD와 분리).' },
-    { id: 'v46s4', wireId: 'vs_32', title: '4단계 · S7 PM-G7 TX → D17(RX2)', desc: 'PM-G7 RX 핀에는 절대 5V를 넣지 마세요.' },
+    { id: 'v46s3', wireId: 'vs_28', title: '3단계 · S9 SDP810 차압 I2C 단독 버스', desc: 'Mega D20(SDA)/D21(SCL)은 SDP810 전용으로 사용합니다 (LCD와 분리, 선 75cm).' },
+    { id: 'v46s4', wireId: 'vs_30', title: '4단계 · S7 PM-G7 쉴드 D17 V/G/S 분리 (v5.3 · 결정 119)', desc: 'PM-G7 VCC/GND를 센서 레일에서 빼 쉴드 D17 V/G에 꽂고, TX→D17(RX2) S. RX 핀에는 절대 5V를 넣지 마세요.' },
     { id: 'v46s5', wireId: 'vs_35', title: '5단계 · LCD1602 #2/#3 SW-I2C (v5.0)', desc: '#2 안쪽 모형 RC522 위·정면 창 뒤(D47/48 · 115cm), #3 들어가기 RC522 #1 위(D31/32 · 65cm) · 이상 시 ERROR / CALL STAFF.' },
     { id: 'v46s6', wireId: 'vs_41', title: '6단계 · S13 누수선 · S14/S15 문 접점', desc: 'S13(A3 S/G), S14(D22 S/G), S15(D24 S/G) 모두 INPUT_PULLUP 사용.' },
-    { id: 'v46s7', wireId: 'vs_47', title: '7단계 · 청정 구역 황색등 ×2 (결정 112)', desc: 'YwRobot LED-RGB 2개를 센서 레일 +5V(V)와 −GND(R·G, B 비움)에 연결(135cm, 레일 합 ~0.7A).' }
+    { id: 'v46s7', wireId: 'vs_47', title: '7단계 · 청정 구역 황색등 ×2 (결정 112)', desc: 'YwRobot LED-RGB 2개를 센서 레일 +5V(V)와 −GND(R·G, B 비움)에 연결(135cm, 레일 합 ~0.6A).' },
+    { id: 'v46s8', wireId: 'vs_53', title: '8단계 · S8 PPD42NS 센서 레일 5V 단독 유지 (결정 119)', desc: 'PPD42NS +5V/GND는 MB-102 5번 구멍, P1→쉴드 D25 S(145cm). PM-G7과 +5V 직결 금지, GND는 팬 보드 44행으로 공통 연결!' }
   ];
 
   var V46_GUIDE_PI_MEGA = [
@@ -5075,10 +5091,10 @@
     { id: 'uno_fan_board_12v',          label: '12V 팬보드(만능기판 #2) ↔ Uno+Shield V5.0',      build: buildPresetUnoFanBoard12V, guideSteps: GUIDE_UNO_FAN_BOARD_12V },
     { id: 'uno_dust_sensors',           label: '미세먼지 2종 (PM-G7 + PPD42NS · 5V레일 분리) ↔ Uno+Shield V5.0', build: buildPresetUnoDustSensors, guideSteps: GUIDE_UNO_DUST_SENSORS },
     { id: 'empty_circuit',              label: '빈 회로판 (모두 비우고 직접 배선)',               build: function () { return { nodes: [], wires: [] }; }, guideSteps: [] },
-    { id: 'colleague_v46_full',         label: '동료 v5.1 전체 통합 배선도',                      build: buildPresetV46Full,        guideSteps: V46_GUIDE_FULL },
-    { id: 'colleague_v46_power12v',     label: 'v5.1 ①②③ 12V 키트·팬보드·NTC미니BB',              build: buildPresetPower12V,       guideSteps: V46_GUIDE_POWER },
-    { id: 'colleague_v46_servo_sensor', label: 'v5.1 ④⑤ 서보보드·센서레일·LCD·황색등',           build: buildPresetServoSensor,    guideSteps: V46_GUIDE_SERVO_SENSOR },
-    { id: 'colleague_v46_pi_mega',      label: 'v5.1 ⑥ 파이4·메가·AHT20·RC522·RGB·비상버튼',      build: buildPresetPiMega,         guideSteps: V46_GUIDE_PI_MEGA }
+    { id: 'colleague_v46_full',         label: '동료 v5.3 전체 통합 배선도',                      build: buildPresetV46Full,        guideSteps: V46_GUIDE_FULL },
+    { id: 'colleague_v46_power12v',     label: 'v5.3 ①②③ 12V 키트·팬보드·NTC미니BB',              build: buildPresetPower12V,       guideSteps: V46_GUIDE_POWER },
+    { id: 'colleague_v46_servo_sensor', label: 'v5.3 ④⑤ 서보보드·센서레일·PM-G7/PPD분리·황색등',   build: buildPresetServoSensor,    guideSteps: V46_GUIDE_SERVO_SENSOR },
+    { id: 'colleague_v46_pi_mega',      label: 'v5.3 ⑥ 파이4·메가·AHT20·RC522·RGB·비상버튼',      build: buildPresetPiMega,         guideSteps: V46_GUIDE_PI_MEGA }
   ];
 
   CP.getCircuitPreset = function (id) {

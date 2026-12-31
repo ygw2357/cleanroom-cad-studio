@@ -892,7 +892,7 @@
     if (Array.isArray(jsonData.hidden)) {
       jsonData.hidden.forEach(function (hp) { hiddenSet[hp] = true; });
     }
-    // Skip blade cylinders that are merged into interactive single-piece fan models (supports v3.6, v4.2~v4.7, v5.0 & v5.1 IDs)
+    // Skip blade cylinders that are merged into interactive single-piece fan models (supports v3.6, v4.2~v4.7, v5.0, v5.1 & v5.3 IDs)
     var verNum = Number(jsonData.v) || 0;
     var isV51 = verNum >= 51;
     var isV50 = verNum >= 50 && !isV51;
@@ -1093,9 +1093,16 @@
     return buildV50Colleague();
   }
 
+  function buildV53Colleague() {
+    if (CRStudio.SEED_V53 && Array.isArray(CRStudio.SEED_V53.objects)) {
+      return convertV35ToItems(CRStudio.SEED_V53);
+    }
+    return buildV51Colleague();
+  }
+
   CRStudio.Templates = {
     list: [
-      { id: 'colleague_sync',  label: '동료분 동기화 모델', desc: '동료 v5.1 (황색등×2 · 미니 브레드보드 170구 · 44행 공통GND · PCT-212)' },
+      { id: 'colleague_sync',  label: '동료분 동기화 모델', desc: '동료 v5.3 (PM-G7·PPD42NS 5V 전원 분리 · SDP810 호스 상향 · 필름 0.2mm)' },
       { id: 'my_full_model',   label: '내 모델 (전체)' },
       { id: 'clean_zone',      label: '청정 구역' },
       { id: 'uno_fan_board',   label: '12V 팬보드 · 우노 연결' },
@@ -1103,11 +1110,13 @@
       { id: 'empty_workbench', label: '빈 작업판' }
     ],
     getColleagueVersion: function () {
-      return (CRStudio.SEED_V51 && CRStudio.SEED_V51.rev && CRStudio.SEED_V51.rev.ver) ||
-             (CRStudio.SEED_V50 && CRStudio.SEED_V50.rev && CRStudio.SEED_V50.rev.ver) || 'v5.1';
+      return (CRStudio.SEED_V53 && CRStudio.SEED_V53.rev && CRStudio.SEED_V53.rev.ver) ||
+             (CRStudio.SEED_V51 && CRStudio.SEED_V51.rev && CRStudio.SEED_V51.rev.ver) ||
+             (CRStudio.SEED_V50 && CRStudio.SEED_V50.rev && CRStudio.SEED_V50.rev.ver) || 'v5.3';
     },
     get: function (id) {
-      if (id === 'colleague_sync' || id === 'v51_colleague') return buildV51Colleague();
+      if (id === 'colleague_sync' || id === 'v53_colleague') return buildV53Colleague();
+      if (id === 'v51_colleague') return buildV51Colleague();
       if (id === 'v50_colleague') return buildV50Colleague();
       if (id === 'my_full_model' || id === 'modular_cleanroom') return buildModularCleanroom();
       if (id === 'clean_zone' || id === 'compact_chamber') return buildCompactChamber();
@@ -1115,7 +1124,7 @@
       if (id === 'v47_colleague') return buildV47Colleague();
       if (id === 'v46_colleague') return buildV46Colleague();
       if (id === 'v42_exact') return buildV42Exact();
-      return buildV51Colleague();
+      return buildV53Colleague();
     },
     importLegacyV35: function (jsonData) {
       return convertV35ToItems(jsonData);
