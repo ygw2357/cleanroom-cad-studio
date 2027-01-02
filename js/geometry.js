@@ -338,9 +338,11 @@
     }
 
     // Side cable stub
-    var cable = boxMesh(dia * 0.08, Math.max(0.16, h * 0.18), dia * 0.08, '#181c22', { roughness: 0.7 }, clippingPlanes);
-    cable.position.set(0, -h * 0.15, d / 2 + dia * 0.04);
-    group.add(cable);
+    if (item.cableStub !== false) {
+      var cable = boxMesh(dia * 0.08, Math.max(0.16, h * 0.18), dia * 0.08, '#181c22', { roughness: 0.7 }, clippingPlanes);
+      cable.position.set(0, -h * 0.15, d / 2 + dia * 0.04);
+      group.add(cable);
+    }
 
     // Small cyan airflow arrow cone pointing downward (-Y)
     if (item.flowArrow !== false) {
@@ -6998,9 +7000,11 @@
     var d = Math.max(0.15, item.sz);
     var angleRad = ((Number(item.openAngle) || 0) * Math.PI) / 180;
 
-    // Hinge axis sits at local x = -w/2
+    // Hinge axis sits at local x = -w/2 (film hinge: 1mm outside the leaf, on the film face)
+    var gapX = item.sealFilm ? 0.1 : 0;
+    var faceZ = item.sealFilm ? d / 2 : 0;
     var hinge = new THREE.Group();
-    hinge.position.set(-w / 2, 0, 0);
+    hinge.position.set(-w / 2 - gapX, 0, -faceZ);
     hinge.rotation.y = angleRad;
 
     var props = resolveMatProps(item);
@@ -7010,21 +7014,40 @@
       metalness: props.metalness,
       roughness: props.roughness
     }, clippingPlanes);
-    panel.position.set(w / 2, 0, 0);
+    panel.position.set(w / 2 + gapX, 0, faceZ);
     hinge.add(panel);
     addEdges(panel, panel.geometry, '#f59f00', 0.85, 25, clippingPlanes);
 
-    // Handle bar
-    var handle = boxMesh(0.45, Math.min(4, h * 0.26), 0.7, '#212529', { metalness: 0.4 }, clippingPlanes);
-    handle.position.set(w * 0.84, 0, d * 0.5 + 0.35);
-    hinge.add(handle);
+    if (!item.plainLeaf) {
+      // Handle bar
+      var handle = boxMesh(0.45, Math.min(4, h * 0.26), 0.7, '#212529', { metalness: 0.4 }, clippingPlanes);
+      handle.position.set(w * 0.84, 0, d * 0.5 + 0.35);
+      hinge.add(handle);
 
-    // Hinge pins (top & bottom)
-    [-h * 0.32, h * 0.32].forEach(function (oy) {
-      var pin = cylMesh(0.22, 0.22, 1.4, 10, '#495057', { metalness: 0.6 }, clippingPlanes);
-      pin.position.set(0, oy, 0);
-      hinge.add(pin);
-    });
+      // Hinge pins (top & bottom)
+      [-h * 0.32, h * 0.32].forEach(function (oy) {
+        var pin = cylMesh(0.22, 0.22, 1.4, 10, '#495057', { metalness: 0.6 }, clippingPlanes);
+        pin.position.set(0, oy, 0);
+        hinge.add(pin);
+      });
+    }
+
+    if (item.sealFilm) {
+      var upSign = Math.cos(((Number(item.rx) || 0) * Math.PI) / 180) < 0 ? -1 : 1;
+      var filmT = 0.02;
+      [[hinge, w + 0.7, (w + 0.7) / 2, -filmT / 2], [group, 0.5, -w / 2 - gapX - 0.25, -faceZ - filmT / 2]].forEach(function (f) {
+        var film = boxMesh(f[1], h + 0.6, filmT, '#bfe3ff', { transparent: true, opacity: 0.35, roughness: 0.1 }, clippingPlanes);
+        film.position.set(f[2], upSign * 0.25, f[3]);
+        f[0].add(film);
+        addEdges(film, film.geometry, '#5db8ff', 0.6, 25, clippingPlanes);
+      });
+    }
+    if (item.magnet) {
+      var magnet = cylMesh(0.5, 0.5, 0.25, 28, '#adb5bd', { metalness: 0.15, roughness: 0.25 }, clippingPlanes);
+      magnet.rotation.x = Math.PI / 2;
+      magnet.position.set(w - 0.8 + gapX, 0, faceZ + d / 2 + 0.125);
+      hinge.add(magnet);
+    }
 
     group.add(hinge);
   }
@@ -8258,6 +8281,146 @@
     });
   }
 
+  var V62_METAL = { metalness: 0.15, roughness: 0.35 };
+  var V62_GOLD = { metalness: 0.2, roughness: 0.35 };
+
+  function placeMesh(parent, mesh, x, y, z, rx, ry, rz) {
+    mesh.position.set(x, y, z);
+    mesh.rotation.set(rx || 0, ry || 0, rz || 0);
+    parent.add(mesh);
+    return mesh;
+  }
+
+  function buildPinBoard(item, group, color, holes, clippingPlanes) {
+    var w = item.sx, d = item.sz, t = 0.16, y = -item.sy / 2 + t;
+    var pcb = placeMesh(group, boxMesh(w, t, d, color, { roughness: 0.45 }, clippingPlanes), 0, y - t / 2, 0);
+    addEdges(pcb, pcb.geometry, '#0b0e13', 0.4, 25, clippingPlanes);
+    placeMesh(group, boxMesh(0.25, 0.25, 0.8, '#15181d', {}, clippingPlanes), -w / 2 + 0.2, y + 0.125, 0);
+    [-0.254, 0, 0.254].forEach(function (z) {
+      placeMesh(group, boxMesh(0.55, 0.06, 0.06, '#e2c15d', V62_GOLD, clippingPlanes), -w / 2 + 0.05, y + 0.13, z);
+    });
+    holes.forEach(function (p) {
+      placeMesh(group, cylMesh(0.16, 0.16, t + 0.02, 16, '#e9ecef', {}, clippingPlanes), p[0] * w, y - t / 2, p[1] * d);
+    });
+    return y;
+  }
+
+  function buildKY021(item, group, clippingPlanes) {
+    var y = buildPinBoard(item, group, '#17191e', [[-0.05, -0.38], [-0.05, 0.38], [0.2, -0.38], [0.2, 0.38]], clippingPlanes);
+    var x = item.sx / 2 + 0.12;
+    placeMesh(group, boxMesh(0.16, 0.06, 0.32, '#2b2f36', {}, clippingPlanes), -0.28, y + 0.03, 0);
+    placeMesh(group, cylMesh(0.12, 0.12, 1.0, 20, '#c9f2e4', { transparent: true, opacity: 0.6, roughness: 0.15 }, clippingPlanes), x, y + 0.1, 0, Math.PI / 2);
+    placeMesh(group, boxMesh(0.05, 0.05, 1.3, '#dee2e6', V62_METAL, clippingPlanes), x, y + 0.1, 0);
+    [-1, 1].forEach(function (k) {
+      placeMesh(group, boxMesh(0.6, 0.05, 0.05, '#c79a3a', V62_GOLD, clippingPlanes), x - 0.3, y + 0.1, k * 0.65);
+      placeMesh(group, boxMesh(0.05, 0.12, 0.35, '#c79a3a', V62_GOLD, clippingPlanes), x - 0.6, y + 0.06, k * 0.48);
+    });
+  }
+
+  function buildKY012(item, group, clippingPlanes) {
+    var y = buildPinBoard(item, group, '#1f3d2b', [[0.42, -0.4], [0.42, 0.4]], clippingPlanes);
+    var h = item.sy - 0.21;
+    placeMesh(group, cylMesh(0.6, 0.6, h, 32, '#141619', { roughness: 0.4 }, clippingPlanes), 0.22, y + h / 2, 0);
+    placeMesh(group, cylMesh(0.5, 0.5, 0.05, 32, '#f8f9fa', {}, clippingPlanes), 0.22, y + h + 0.025, 0);
+  }
+
+  function buildTouchSmartkit(item, group, clippingPlanes) {
+    var y = buildPinBoard(item, group, '#1c5fb0', [[-0.36, -0.38], [-0.36, 0.38]], clippingPlanes);
+    var x = item.sx * 0.14;
+    placeMesh(group, cylMesh(0.72, 0.72, 0.05, 32, '#f1f3f5', {}, clippingPlanes), x, y + 0.02, 0);
+    placeMesh(group, cylMesh(0.62, 0.62, 0.05, 32, '#1c5fb0', {}, clippingPlanes), x, y + 0.03, 0);
+    placeMesh(group, cylMesh(0.3, 0.3, 0.05, 24, '#f1f3f5', {}, clippingPlanes), x, y + 0.04, 0);
+  }
+
+  function buildRgbLedYF(item, group, clippingPlanes) {
+    var w = item.sx, d = item.sz, t = 0.16, y = -item.sy / 2 + t;
+    var pcb = placeMesh(group, boxMesh(w, t, d, '#1d3f8f', { roughness: 0.4 }, clippingPlanes), 0, y - t / 2, 0);
+    addEdges(pcb, pcb.geometry, '#0b1f4d', 0.45, 25, clippingPlanes);
+    [-1, 1].forEach(function (s) {
+      placeMesh(group, cylMesh(0.24, 0.24, t + 0.02, 18, '#d8c27a', V62_GOLD, clippingPlanes), -w / 2 + 0.32, y - t / 2, s * (d / 2 - 0.32));
+      placeMesh(group, boxMesh(0.62, 0.58, 0.14, '#efe6cf', {}, clippingPlanes), -w / 2 + 0.45, y + 0.29, s * 0.36);
+    });
+    placeMesh(group, boxMesh(0.14, 0.58, 0.8, '#e6dcc2', {}, clippingPlanes), -w / 2 + 0.71, y + 0.29, 0);
+    placeMesh(group, boxMesh(0.55, 0.16, 0.55, '#fff3d6', { emissive: '#ffb000', emissiveIntensity: 0.9 }, clippingPlanes), w * 0.24, y + 0.08, 0);
+    placeMesh(group, cylMesh(0.2, 0.2, 0.05, 20, '#ffb000', { emissive: '#ffb000', emissiveIntensity: 1 }, clippingPlanes), w * 0.24, y + 0.18, 0);
+  }
+
+  function buildWaterSensor(item, group, clippingPlanes) {
+    var w = item.sx, h = item.sy, t = 0.16, z = -item.sz / 2 + t, red = '#c2182b', i;
+    placeMesh(group, boxMesh(w, h * 0.7, t, red, { roughness: 0.4 }, clippingPlanes), 0, -h * 0.15, z - t / 2);
+    placeMesh(group, boxMesh(w * 0.72, h * 0.18, t, red, { roughness: 0.4 }, clippingPlanes), 0, h * 0.29, z - t / 2);
+    placeMesh(group, boxMesh(w, h * 0.12, t, red, { roughness: 0.4 }, clippingPlanes), 0, h * 0.44, z - t / 2);
+    for (i = 0; i < 10; i++) {
+      placeMesh(group, boxMesh(0.06, h * 0.66, 0.05, '#dee2e6', V62_METAL, clippingPlanes), (i - 4.5) * w * 0.103, -h * 0.17, z + 0.01);
+    }
+    placeMesh(group, boxMesh(0.8, 0.25, 0.25, '#15181d', {}, clippingPlanes), 0, h * 0.44, z + 0.12);
+    [-0.254, 0, 0.254].forEach(function (x) {
+      placeMesh(group, boxMesh(0.06, 0.55, 0.06, '#e2c15d', V62_GOLD, clippingPlanes), x, h * 0.44 + 0.3, z + 0.12);
+    });
+  }
+
+  function buildNtcBead(item, group, clippingPlanes) {
+    var s = item.sx;
+    var bead = new THREE.Mesh(new THREE.SphereGeometry(s * 0.34, 20, 14), makeStandardMat('#1b1e23', { roughness: 0.35 }, clippingPlanes));
+    placeMesh(group, bead, 0, -s * 0.16, 0);
+    [-0.08, 0.08].forEach(function (x) {
+      placeMesh(group, cylMesh(0.03, 0.03, s * 0.7, 8, '#e9ecef', V62_METAL, clippingPlanes), x, s * 0.35, 0);
+    });
+  }
+
+  function buildMaskFilter(item, group, clippingPlanes) {
+    var w = item.sx, h = item.sy, d = item.sz;
+    var sheet = placeMesh(group, boxMesh(w, h, d, item.color || '#eef6fb', { roughness: 0.95, transparent: true, opacity: 0.82 }, clippingPlanes), 0, 0, 0);
+    addEdges(sheet, sheet.geometry, '#8fb4c9', 0.5, 25, clippingPlanes);
+    [-1, 0, 1].forEach(function (i) {
+      placeMesh(group, boxMesh(w * 0.98, 0.05, 0.12, '#a9c9dd', { roughness: 0.95 }, clippingPlanes), 0, h / 2 - 0.02, i * d * 0.24);
+    });
+  }
+
+  function buildWaterTub(item, group, clippingPlanes) {
+    var w = item.sx, h = item.sy, d = item.sz, t = 0.12;
+    var fill = Math.min(h - 0.2, Number(item.fillH) || 1.6);
+    var shell = { transparent: true, opacity: 0.5, roughness: 0.2 };
+    placeMesh(group, boxMesh(w - 0.4, t, d - 0.4, '#cfe8ff', shell, clippingPlanes), 0, -h / 2 + t / 2, 0);
+    [-1, 1].forEach(function (k) {
+      placeMesh(group, boxMesh(w - 0.4, h, t, '#cfe8ff', shell, clippingPlanes), 0, 0, k * (d / 2 - 0.2));
+      placeMesh(group, boxMesh(t, h, d - 0.4, '#cfe8ff', shell, clippingPlanes), k * (w / 2 - 0.2), 0, 0);
+      placeMesh(group, boxMesh(w, 0.1, 0.3, '#a5d0f5', {}, clippingPlanes), 0, h / 2 - 0.05, k * (d / 2 - 0.15));
+      placeMesh(group, boxMesh(0.3, 0.1, d - 0.6, '#a5d0f5', {}, clippingPlanes), k * (w / 2 - 0.15), h / 2 - 0.05, 0);
+      placeMesh(group, boxMesh(w - 0.28, 0.12, 0.05, '#e03131', {}, clippingPlanes), 0, -h / 2 + fill, k * (d / 2 - 0.12));
+      placeMesh(group, boxMesh(0.05, 0.12, d - 0.28, '#e03131', {}, clippingPlanes), k * (w / 2 - 0.12), -h / 2 + fill, 0);
+    });
+    var water = placeMesh(group, boxMesh(w - 0.52, fill - t, d - 0.52, '#4dabf7', { transparent: true, opacity: 0.35, roughness: 0.1 }, clippingPlanes), 0, -h / 2 + (fill + t) / 2, 0);
+    water.userData.isFluid = true;
+  }
+
+  function buildPeltierKitCH1(item, group, clippingPlanes) {
+    var root = new THREE.Group();
+    root.scale.set((Number(item.sx) || 10) / 10, (Number(item.sy) || 9.5) / 9.5, (Number(item.sz) || 9.4) / 9.4);
+    group.add(root);
+    var i;
+    function slab(w, h, d, x, y, z, color, opts) {
+      return placeMesh(root, boxMesh(w, h, d, color, opts || V62_METAL, clippingPlanes), x, y, z);
+    }
+    slab(6.5, 4.5, 0.4, 0, 0, 0.9, '#cbd5e1');
+    for (i = 0; i < 9; i++) slab(0.1, 4.5, 2.6, (i - 4) * 0.5, 0, 2.4, '#d8e0e8');
+    [-1, 1].forEach(function (s) {
+      placeMesh(root, cylMesh(0.32, 0.32, 0.3, 6, '#adb5bd', V62_METAL, clippingPlanes), s * 2.75, 0, 1.25, Math.PI / 2);
+      slab(1.85, 7.2, 0.4, s * 2.925, 0, 0.5, '#dcd6e6', { roughness: 0.95 });
+      slab(4, 1.6, 0.4, 0, s * 2.8, 0.5, '#dcd6e6', { roughness: 0.95 });
+    });
+    slab(4, 4, 0.1, 0, 0, 0.65, '#f1f3f5', { roughness: 0.6 });
+    slab(3.8, 3.8, 0.2, 0, 0, 0.5, '#475569', { roughness: 0.6 });
+    slab(4, 4, 0.1, 0, 0, 0.35, '#f1f3f5', { roughness: 0.6 });
+    slab(10, 9.5, 0.5, 0, 0, 0.05, '#adb5bd');
+    for (i = 0; i < 18; i++) slab(0.12, 9.5, 2.0, (i - 8.5) * 0.57, 0, -1.2, '#ced4da');
+    [[9, 2.5, -3.45, 1], [4, 1, 4.2, -1]].forEach(function (f) {
+      var fan = new THREE.Group();
+      buildFan({ kind: 'fan_kit', sx: f[0], sy: f[1], sz: f[0], flowArrow: false }, fan, clippingPlanes);
+      placeMesh(root, fan, 0, 0, f[2], f[3] * -Math.PI / 2);
+    });
+  }
+
   function applyGhost(group, ghostOpacity) {
     group.traverse(function (node) {
       if (!node.material || node.userData.isHitbox) return;
@@ -8532,6 +8695,24 @@
       addEdges(group, wGeo, '#2d3748', bwProps.transparent ? 0.35 : 0.24, 25, clippingPlanes);
     } else if (item.kind === 'rgb_led') {
       buildRgbLed(item, group, clippingPlanes);
+    } else if (item.kind === 'peltier_kit_ch1') {
+      buildPeltierKitCH1(item, group, clippingPlanes);
+    } else if (item.kind === 'ky021') {
+      buildKY021(item, group, clippingPlanes);
+    } else if (item.kind === 'ky012') {
+      buildKY012(item, group, clippingPlanes);
+    } else if (item.kind === 'touch_smartkit') {
+      buildTouchSmartkit(item, group, clippingPlanes);
+    } else if (item.kind === 'rgbled_yf') {
+      buildRgbLedYF(item, group, clippingPlanes);
+    } else if (item.kind === 'water_sensor') {
+      buildWaterSensor(item, group, clippingPlanes);
+    } else if (item.kind === 'ntc_bead') {
+      buildNtcBead(item, group, clippingPlanes);
+    } else if (item.kind === 'mask_filter') {
+      buildMaskFilter(item, group, clippingPlanes);
+    } else if (item.kind === 'water_tub') {
+      buildWaterTub(item, group, clippingPlanes);
     } else {
       var props = resolveMatProps(item);
       var m = boxMesh(item.sx, item.sy, item.sz, props.color, {
