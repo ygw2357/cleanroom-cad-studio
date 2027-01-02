@@ -7498,6 +7498,17 @@
     var pot = boxMesh(0.7, 0.7, 0.38, '#1971c2', { roughness: 0.45 }, clippingPlanes);
     pot.position.set(w * 0.24, 0.3, -0.68);
     group.add(pot);
+    if (item.i2cSide) {
+      var strip = boxMesh(0.25, 1.02, 0.25, '#14171b', { roughness: 0.6 }, clippingPlanes);
+      strip.position.set(-w * 0.14 - 0.125, -0.069, -0.45);
+      group.add(strip);
+      for (var k = 0; k < 4; k++) {
+        var sp = boxMesh(0.6, 0.064, 0.064, '#e2c15d', { metalness: 0.82, roughness: 0.24 }, clippingPlanes);
+        sp.position.set(-w * 0.14 - 0.55, -0.45 + k * 0.254, -0.45);
+        group.add(sp);
+      }
+      return;
+    }
     // 4-pin I2C header (GND/VCC/SDA/SCL)
     for (var i = 0; i < 4; i++) {
       var p = boxMesh(0.08, 0.08, 0.6, '#e2c15d', { metalness: 0.82, roughness: 0.24 }, clippingPlanes);
@@ -8443,7 +8454,8 @@
       // Pipe path stores world-space points directly
       group.position.set(0, 0, 0);
       group.rotation.set(0, 0, 0);
-      buildPipePath(item, group, clippingPlanes);
+      if (item.wire && CRStudio.WireGeometry) CRStudio.WireGeometry.buildWire(item, group, clippingPlanes);
+      else buildPipePath(item, group, clippingPlanes);
       group.visible = item.visible !== false;
       return group;
     }
@@ -8713,6 +8725,10 @@
       buildMaskFilter(item, group, clippingPlanes);
     } else if (item.kind === 'water_tub') {
       buildWaterTub(item, group, clippingPlanes);
+    } else if (item.kind === 'wire_seal') {
+      CRStudio.WireGeometry.buildSeal(item, group, clippingPlanes);
+    } else if (item.kind === 'wire_joint') {
+      CRStudio.WireGeometry.buildJoint(item, group, clippingPlanes);
     } else {
       var props = resolveMatProps(item);
       var m = boxMesh(item.sx, item.sy, item.sz, props.color, {

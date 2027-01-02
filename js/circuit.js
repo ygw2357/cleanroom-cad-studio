@@ -669,13 +669,14 @@
       maxY = Math.max(maxY, nd.y + def.h + 10);
     });
     var r = this.svg.getBoundingClientRect();
-    var vw = Math.max(200, r.width - 80);
+    var fullW = r.width - (this.rightInset ? this.rightInset() : 0);
+    var vw = Math.max(200, fullW - 80);
     var vh = Math.max(200, r.height - 80);
     var bw = Math.max(100, maxX - minX);
     var bh = Math.max(100, maxY - minY);
     var scale = Math.max(0.35, Math.min(1.6, Math.min(vw / bw, vh / bh)));
     this.view.scale = scale;
-    this.view.x = (r.width - bw * scale) / 2 - minX * scale;
+    this.view.x = (fullW - bw * scale) / 2 - minX * scale;
     this.view.y = (r.height - bh * scale) / 2 - minY * scale;
     this._applyView();
   };
@@ -839,7 +840,7 @@
     this.nodes.forEach(function (nd) {
       var def = CP.getDef(nd.kind);
       if (!def || def.category === 'control' || nd.kind === 'ntc10k' || nd.kind === 'reed_sw' || nd.kind === 'ov5647' || nd.kind === 'leak_copper' || nd.kind === 'door_foil_contact' || nd.kind === 'imx477_hq_cam') return;
-      if (!nodeConnectedPower[nd.id]) {
+      if (!def.noPower && !nodeConnectedPower[nd.id]) {
         issues.push({ severity: 'info', nodeId: nd.id, title: '전원 미연결', detail: (nd.label || def.name) + ' — VCC/전원 핀이 연결되지 않았습니다.' });
       }
       var hasGndPin = Array.isArray(def.pins) && def.pins.some(function (p) { return p.role === 'gnd'; });

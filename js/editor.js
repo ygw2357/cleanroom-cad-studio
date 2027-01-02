@@ -744,7 +744,7 @@
         var hit = self._raycastObjects({ skipLocked: true, skipZones: true, skipTransparentPanels: false });
         if (hit && hit.object && hit.object.userData.itemId) {
           var hitItem = self.getItemById(hit.object.userData.itemId);
-          var allowDirect = hitItem && hitItem.kind !== 'pipe_path' && (
+          var allowDirect = hitItem && !hitItem.locked && hitItem.kind !== 'pipe_path' && (
             self.gizmoStyle === 'tinker' ||
             hitItem.kind === 'fan_120' ||
             hitItem.kind === 'fan_80' ||
@@ -963,7 +963,7 @@
       var it = this.getItemById(id);
       if (!it) return;
       if (opts.skipZones && (it.kind === 'zone' || it.ignoreHit)) return;
-      if (opts.skipLocked && it.locked) return;
+      if (opts.skipLocked && it.locked && it.category !== 'wiring') return;
       if (opts.skipTransparentPanels && CRStudio.isPanelItem(it) && (it.opacity !== undefined ? Number(it.opacity) : 1) < 0.5) return;
       targets.push(group);
     }, this);
@@ -976,7 +976,7 @@
       if (h.object.userData.isEdge) return false;
       var it = this.getItemById(h.object.userData.itemId);
       if (!it) return false;
-      if (opts.skipLocked && it.locked) return false;
+      if (opts.skipLocked && it.locked && it.category !== 'wiring') return false;
       return true;
     }, this);
     if (!filtered.length) return null;
@@ -985,6 +985,7 @@
       var it = this.getItemById(h.object.userData.itemId);
       return it && it.kind !== 'zone' && !it.ignoreHit;
     }, this);
+    if (nonZone && (this.getItemById(nonZone.object.userData.itemId) || {}).category === 'wiring') return nonZone;
     if (nonZone) {
       var fanHit = filtered.find(function (h) {
         var it = this.getItemById(h.object.userData.itemId);
@@ -1204,6 +1205,12 @@
         this.hoverBox.setFromObject(hg);
         this.hoverBox.visible = true;
         this._hoveredId = hid;
+        var hoverItem = this.getItemById(hid);
+        if (hoverItem && hoverItem.category === 'wiring') {
+          if (hoverItem.wire) this.hoverBox.visible = false;
+          this.renderer.domElement.style.cursor = 'pointer';
+          return;
+        }
         this.renderer.domElement.style.cursor = 'grab';
         return;
       }
@@ -1686,6 +1693,7 @@
     this._rebuildLabels();
     if (focusCam) this.setView('focus');
     if (this.cb.onSelect) this.cb.onSelect(item);
+    if (item.category === 'wiring') this._status(item.name);
     if (this.mode === 'select' && !item.locked && item.kind !== 'pipe_path') {
       this._status('"' + item.name + '" 선택됨 — 몸통 끌기(이동) · 흰 네모(크기) · ▲(높이) · 곡선(회전)');
     }
@@ -2123,7 +2131,7 @@
     };
     this.meshesById.forEach(function (g, id) {
       var it = this.getItemById(id);
-      if (!it || it.visible === false) return;
+      if (!it || it.visible === false || it.category === 'wiring') return;
       g.updateMatrixWorld(true);
       var ib = new THREE.Box3().setFromObject(g);
       if (isValidBox(ib)) b.union(ib);
@@ -2208,6 +2216,51 @@
     }
   };
 
+  P.getWiringState = function () {
+    var total = 0, shown = 0;
+    this.items.forEach(function (it) {
+      if (it.category !== 'wiring') return;
+      total++;
+      if (it.visible !== false) shown++;
+    });
+    return { total: total, shown: shown };
+  };
+
+  P.setWiringVisible = function (on) {
+    var count = 0, sel = this.getSelectedItem();
+    if (!on && sel && sel.category === 'wiring') this.clearSelection();
+    this.items.forEach(function (it) {
+      if (it.category !== 'wiring' || (it.visible !== false) === on) return;
+      it.visible = on;
+      var g = this.meshesById.get(it.id);
+      if (g) g.visible = on;
+      count++;
+    }, this);
+    if (!count) return 0;
+    this._updateSelectionBox();
+    this._rebuildLabels();
+    this._pushHistory();
+    this._emitChange();
+    this._status(on ? '배선 · 하네스 ' + count + '개를 표시했습니다.' : '배선 · 하네스 ' + count + '개를 숨겼습니다.');
+    return count;
+  };
+
+  P._updateWireGlow = function (item, group) {
+    if (this._wireGlow) {
+      if (this._wireGlow.parent) this._wireGlow.parent.remove(this._wireGlow);
+      this._wireGlow.material.dispose();
+      this._wireGlow = null;
+    }
+    if (!item || !item.wire || !group || !group.visible) return;
+    var src = group.children.filter(function (n) { return n.userData.isWire; })[0];
+    if (!src) return;
+    var glow = new THREE.Mesh(src.geometry, new THREE.MeshBasicMaterial({ color: 0xffd43b, transparent: true, opacity: 0.55, depthTest: false, depthWrite: false }));
+    glow.renderOrder = 20;
+    glow.raycast = function () {};
+    group.add(glow);
+    this._wireGlow = glow;
+  };
+
   P.resize = function () {
     if (this._onResize) this._onResize();
   };
@@ -2240,7 +2293,8 @@
   P._updateSelectionBox = function () {
     var item = this.getSelectedItem();
     var g = item ? this.meshesById.get(item.id) : null;
-    if (g && g.visible) {
+    this._updateWireGlow(item, g);
+    if (g && g.visible && !item.wire) {
       this.selBox.setFromObject(g);
       this.selBox.visible = true;
     } else {
@@ -2364,6 +2418,7 @@
     if (!this.zoneDimVisible) return;
     var u = this.unit;
     var sel = this.getSelectedItem();
+    if (sel && sel.category === 'wiring') sel = null;
 
     if (sel && sel.visible !== false) {
       var sg = this.meshesById.get(sel.id);
@@ -2580,7 +2635,7 @@
     this.items.forEach(function (it) {
       if (it.visible === false || it.kind === 'zone' || it.ignoreHit) return;
       var show = false;
-      if (this.labelMode === 'all') show = true;
+      if (this.labelMode === 'all') show = it.category !== 'wiring' || it.wireRole === 'bundle';
       else if (this.labelMode === 'sensors') show = (it.category === 'sensor');
       else if (this.labelMode === 'selected') show = (it.id === this.selectedId);
       if (!show) return;
@@ -2657,7 +2712,9 @@
       g.updateMatrixWorld(true);
       box.setFromObject(g);
       if (box.isEmpty()) { el.style.display = 'none'; return; }
-      v.set((box.min.x + box.max.x) / 2, box.max.y + 1.2, (box.min.z + box.max.z) / 2);
+      var anchor = (this.getItemById(id) || {}).labelAt;
+      if (Array.isArray(anchor)) v.set(anchor[0], anchor[1] + 0.8, anchor[2]);
+      else v.set((box.min.x + box.max.x) / 2, box.max.y + 1.2, (box.min.z + box.max.z) / 2);
       v.project(this.camera);
       if (v.z > 1 || v.z < -1) { el.style.display = 'none'; return; }
       var sx = (v.x * 0.5 + 0.5) * w;

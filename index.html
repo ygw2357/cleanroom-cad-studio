@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>클린룸 3D 만들기 — 쉬운 클린룸 CAD</title>
-  <link rel="stylesheet" href="css/style.css?v=20261231_1">
+  <link rel="stylesheet" href="css/style.css?v=20270102_2">
 </head>
 <body class="ws-3d">
   <!-- ===== 2-Row Clean Tinkercad-style Top Chrome ===== -->
@@ -21,6 +21,7 @@
         <select id="sel-template" class="tc-pill-select" title="작업판 바꾸기">
           <option value="colleague_sync">동료분 동기화 모델</option>
           <option value="my_full_model">내 모델 (전체)</option>
+          <option value="my_full_model_wired">내 모델 전체 (점퍼선 고려 버전)</option>
           <option value="clean_zone">청정 구역</option>
           <option value="uno_fan_board">12V 팬보드 · 우노 연결</option>
           <option value="uno_dust_sensors">미세먼지 2종 · 우노 연결</option>
@@ -82,6 +83,7 @@
         <span class="sb-sep"></span>
         <button id="btn-top-labels" class="tc-btn active" title="부품·센서 이름 라벨 한 번에 켜기/끄기">🏷 라벨</button>
         <button id="btn-top-dims" class="tc-btn active" title="길이·치수선 한 번에 켜기/끄기">📏 치수</button>
+        <button id="btn-top-wires" class="tc-btn active" title="배선 · 하네스 한 번에 켜기/끄기" hidden>배선</button>
         <span class="sb-sep"></span>
         <div class="dropdown-wrap">
           <button id="btn-adv-menu" class="tc-btn" title="추가 도구 열기">고급 도구 ▾</button>
@@ -332,6 +334,22 @@
 
     <!-- Floating contextual bar for active Pipe/Measure/Place/Workplane tool -->
     <div id="floating-tool-bar" class="tc-float-pill" hidden></div>
+
+    <details id="wire-legend" class="wire-legend" open hidden>
+      <summary>배선 색 안내</summary>
+      <ul>
+        <li><i style="background:linear-gradient(#1c5fd6 50%,#212529 50%)"></i>12V 전원 16AWG (파랑 + · 검정 −)</li>
+        <li><i style="background:#a61e1e"></i>5V 어댑터 선</li>
+        <li><i style="background:#e6ac00"></i>청정 구역 묶음 (24번 구멍)</li>
+        <li><i style="background:#2b8a3e"></i>조작부 묶음 (24-2번 구멍)</li>
+        <li><i style="background:#e8590c"></i>서보</li>
+        <li><i style="background:#7048e8"></i>팬 PWM · TACH</li>
+        <li><i style="background:#0ca678"></i>I2C (LCD · 차압 · S1)</li>
+        <li><i style="background:#d6336c"></i>SPI (RC522) · 오른벽 묶음</li>
+        <li><i style="background:#15aabf"></i>센서 신호 · 쉴드 분기</li>
+        <li><i style="background:#ae3ec9"></i>NTC 온도</li>
+      </ul>
+    </details>
 
     <!-- Bottom-Left Contextual Beginner Hint Pill -->
     <div id="hint-bar-3d" class="tc-hint-pill">
@@ -849,20 +867,24 @@
   <script src="vendor/TransformControls.js"></script>
 
   <!-- App Modules -->
-  <script src="js/catalog.js?v=20261231_1"></script>
+  <script src="js/catalog.js?v=20270102_2"></script>
   <script src="js/seed_v42.js?v=20261225_2"></script>
   <script src="js/seed_v46.js?v=20261226_1"></script>
   <script src="js/seed_v47.js?v=20261226_2"></script>
   <script src="js/seed_v50.js?v=20261228_1"></script>
   <script src="js/seed_v51.js?v=20261229_10"></script>
   <script src="js/seed_v53.js?v=20261231_1"></script>
-  <script src="js/geometry.js?v=20270102_1"></script>
+  <script src="js/geometry.js?v=20270102_2"></script>
+  <script src="js/wire_geometry.js?v=20270102_2"></script>
   <script src="js/cleanroom_params.js?v=20270102_1"></script>
-  <script src="js/templates.js?v=20270102_1"></script>
-  <script src="js/cutsheet.js?v=20261231_1"></script>
-  <script src="js/editor.js?v=20261231_1"></script>
+  <script src="js/templates.js?v=20270102_2"></script>
+  <script src="js/wired_model.js?v=20270102_2"></script>
+  <script src="js/wired_routes.js?v=20270102_2"></script>
+  <script src="js/cutsheet.js?v=20270102_2"></script>
+  <script src="js/editor.js?v=20270102_2"></script>
   <script src="js/circuit_parts.js?v=20261231_4"></script>
-  <script src="js/circuit.js?v=20261231_2"></script>
-  <script src="js/app.js?v=20270102_1"></script>
+  <script src="js/circuit_v62.js?v=20270102_2"></script>
+  <script src="js/circuit.js?v=20270102_2"></script>
+  <script src="js/app.js?v=20270102_2"></script>
 </body>
 </html>

@@ -308,6 +308,20 @@ body.drawer-closed:not(.guide-closed) #hint-bar-3d {
 }
 .tc-hint-pill strong { color: var(--accent-fg); }
 
+.wire-legend {
+  position: absolute; left: 16px; bottom: 68px; z-index: 6;
+  background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
+  box-shadow: var(--shadow); font-size: 11px; color: var(--fg); padding: 6px 10px;
+  transition: left 0.2s ease;
+}
+body:not(.guide-closed) .wire-legend { left: calc(var(--guide-w) + 16px); }
+.wire-legend summary { cursor: pointer; font-weight: 700; user-select: none; }
+.wire-legend ul { list-style: none; margin: 5px 0 2px; padding: 0; display: grid; gap: 3px; }
+.wire-legend li { display: flex; align-items: center; gap: 7px; white-space: nowrap; }
+.wire-legend i { flex: none; width: 20px; height: 6px; border-radius: 3px; }
+@media (max-width: 900px) { .wire-legend { display: none; } }
+@media (min-width: 1061px) { #sel-template:has(option[value="my_full_model_wired"]:checked) { max-width: 230px; } }
+
 /* ===== Bottom-Right Floating Controls (Settings + Inline Grid Snap) ===== */
 #float-3d-br {
   position: absolute; right: 16px; bottom: 16px; z-index: 8;
@@ -455,6 +469,11 @@ body.guide-closed #view-3d .tc-popover.left-side { left: 112px; }
 .badge-info { display: inline-block; padding: 2px 7px; border-radius: 6px; font-size: 11px; font-weight: 600; background: var(--accent-soft); color: var(--accent-fg); }
 .cutout-item { background: var(--surface); border: 1px solid var(--border); border-radius: 7px; padding: 6px; margin-top: 5px; }
 .cutout-head { display: flex; align-items: center; justify-content: space-between; font-size: 11px; font-weight: 700; margin-bottom: 4px; }
+.wire-acts { grid-template-columns: 1fr 1fr; }
+.wire-info { width: 100%; border-collapse: collapse; margin-top: 7px; font-size: 11.5px; line-height: 1.5; }
+.wire-info th, .wire-info td { padding: 4px 6px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
+.wire-info th { width: 62px; color: var(--muted); font-weight: 600; white-space: nowrap; }
+.wire-info td { word-break: keep-all; overflow-wrap: anywhere; }
 .empty-hint { color: var(--muted); font-size: 11.5px; line-height: 1.55; }
 .sec-slider-row { margin-bottom: 7px; }
 .sec-slider-row label { display: flex; align-items: center; justify-content: space-between; font-size: 11.5px; margin-bottom: 2px; }

@@ -1601,6 +1601,7 @@
     list: [
       { id: 'colleague_sync',  label: '동료분 동기화 모델', desc: '동료 v5.3 (PM-G7·PPD42NS 5V 전원 분리 · SDP810 호스 상향 · 필름 0.2mm)' },
       { id: 'my_full_model',   label: '내 모델 (전체)' },
+      { id: 'my_full_model_wired', label: '내 모델 전체 (점퍼선 고려 버전)' },
       { id: 'clean_zone',      label: '청정 구역' },
       { id: 'uno_fan_board',   label: '12V 팬보드 · 우노 연결' },
       { id: 'uno_dust_sensors', label: '미세먼지 2종 · 우노 연결' },
@@ -1617,6 +1618,7 @@
       if (id === 'v51_colleague') return buildV51Colleague();
       if (id === 'v50_colleague') return buildV50Colleague();
       if (id === 'my_full_model' || id === 'modular_cleanroom') return buildModularCleanroom();
+      if (id === 'my_full_model_wired') return CRStudio.WiredModel.build();
       if (id === 'clean_zone' || id === 'compact_chamber') return buildCompactChamber();
       if (id === 'uno_fan_board' || id === 'uno_dust_sensors' || id === 'uno_sdp810_pi' || id === 'empty_workbench') return buildEmptyWorkbench();
       if (id === 'v47_colleague') return buildV47Colleague();

@@ -10,7 +10,8 @@
     sensor:    { label: '센서',       short: '센서', color: '#20c997', order: 2 },
     actuator:  { label: '공조 · 구동', short: '구동', color: '#f59f00', order: 3 },
     control:   { label: '배관 · 제어', short: '제어', color: '#b197fc', order: 4 },
-    zone:      { label: '구역 (참고)', short: '구역', color: '#74c0fc', order: 5 }
+    zone:      { label: '구역 (참고)', short: '구역', color: '#74c0fc', order: 5 },
+    wiring:    { label: '배선 · 하네스', short: '배선', color: '#ff6b6b', order: 6 }
   };
 
   CRStudio.MATERIALS = {

@@ -91,6 +91,14 @@
         return;
       }
       var cat = it.category || 'control';
+      if (cat === 'wiring') {
+        var wi = it.wireInfo || {}, wKey = 'wiring||' + (it.bomGroup || it.name);
+        var wg = groups[wKey] = groups[wKey] || { category: CRStudio.CATEGORY_META.wiring.short, name: it.bomGroup || it.name, qty: 0, wires: 0, cm: 0, pins: '-', memo: it.bomNote || '' };
+        wg.qty += it.bomQty || 1;
+        wg.wires += wi.strands || 0;
+        wg.cm += wi.cm || (wi.len || 0) * (wi.strands || 1);
+        return;
+      }
       var key = it.kind + '||' + (it.kind === 'pipe_path' ? it.id : it.name);
       if (it.kind === 'pipe_path') {
         var len = CRStudio.Geometry.computePipeLength(it.points);
@@ -103,7 +111,7 @@
           memo: it.memo || ''
         };
       } else {
-        var specKey = (it.kind === 'v35_prim' || it.ghostOpacity ? (it.kind + '||' + it.name) : it.kind) + '||' + round(it.sx, 1) + 'x' + round(it.sy, 1) + 'x' + round(it.sz, 1);
+        var specKey = (it.bomSplit ? it.id + '||' : '') + (it.kind === 'v35_prim' || it.ghostOpacity ? (it.kind + '||' + it.name) : it.kind) + '||' + round(it.sx, 1) + 'x' + round(it.sy, 1) + 'x' + round(it.sz, 1);
         if (!groups[specKey]) {
           groups[specKey] = {
             category: CRStudio.CATEGORY_META[cat] ? CRStudio.CATEGORY_META[cat].short : cat,
@@ -127,7 +135,7 @@
         category: g.category,
         name: g.name,
         qty: g.qty,
-        spec: g.spec,
+        spec: g.spec !== undefined ? g.spec : [g.wires ? g.wires + '가닥' : '', g.cm ? '선 길이 합 ' + round(g.cm / 100, 1) + 'm' : ''].filter(Boolean).join(' · ') || '-',
         pins: g.pins !== undefined ? g.pins : (g.pinsSet.length ? g.pinsSet.join(', ') : '-'),
         memo: g.memo
       };
@@ -148,7 +156,7 @@
     var boxes = [];
 
     (items || []).forEach(function (it) {
-      if (it.visible === false || it.kind === 'zone' || it.ignoreHit || it.shapeType === 'zone' || it.kind === 'gasket_frame') return;
+      if (it.visible === false || it.category === 'wiring' || it.kind === 'zone' || it.ignoreHit || it.shapeType === 'zone' || it.kind === 'gasket_frame') return;
       var obj = meshesById.get(it.id);
       if (!obj) return;
       obj.updateMatrixWorld(true);

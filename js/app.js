@@ -98,6 +98,7 @@
     },
     onChange: function () {
       renderOutliner();
+      syncWireUI();
       syncUndoRedo();
       if (state.ws === 'bom') renderBOMPage();
     },
@@ -163,6 +164,9 @@
     onStatus: setStatus
   });
   global.__crCircuit = circuit;
+  circuit.rightInset = function () {
+    return wsStore && wsStore.activeId === WIRED_BOARD_ID && state.drawerOpen ? $('parts-drawer').offsetWidth : 0;
+  };
 
   function syncUndoRedo() {
     if (state.ws === 'circuit') {
@@ -298,7 +302,9 @@
     wrap.className = state.catView === 'list' ? 'cat-list-1' : 'cat-grid-3';
 
     if (state.ws === 'circuit') {
-      var cList = CP.getList().filter(function (def) {
+      var cParts = CP.getList();
+      if (wsStore && wsStore.activeId === WIRED_BOARD_ID && CP.getV62List) cParts = CP.getV62List().concat(cParts);
+      var cList = cParts.filter(function (def) {
         if (state.catKey !== 'all' && def.category !== state.catKey) return false;
         if (!q) return true;
         return (def.name + ' ' + def.shortName + ' ' + def.kind + ' ' + def.badge).toLowerCase().indexOf(q) !== -1;
@@ -439,7 +445,7 @@
     var all = editor.getItems();
     var selId = editor.selectedId;
 
-    ['basic', 'structure', 'sensor', 'actuator', 'control', 'zone'].forEach(function (catKey) {
+    ['basic', 'structure', 'sensor', 'actuator', 'control', 'wiring', 'zone'].forEach(function (catKey) {
       var groupItems = all.filter(function (it) {
         if ((it.category || 'structure') !== catKey) return false;
         if (!q) return true;
@@ -461,6 +467,7 @@
       grpEye.title = '그룹 전체 보이기/숨기기';
       grpEye.addEventListener('click', function () {
         var nextVis = !allVis;
+        if (catKey === 'wiring' && !q) { editor.setWiringVisible(nextVis); return; }
         groupItems.forEach(function (it) {
           editor.updateItem(it.id, { visible: nextVis }, { rebuild: false, recordHistory: false });
         });
@@ -584,6 +591,48 @@
     { key: 'perforated_3t',   label: '타공판', swatch: '#cfd7e0' }
   ];
 
+  function renderWireInfo(item, body) {
+    var w = item.wireInfo || {}, acts = document.createElement('div');
+    acts.className = 'action-grid wire-acts';
+    [
+      [item.visible === false ? '보이기' : '이 선 숨기기', function () {
+        var show = item.visible === false;
+        editor.updateItem(item.id, { visible: show }, { rebuild: false });
+        if (!show) editor.clearSelection();
+      }],
+      ['배선 모두 숨기기', function () { editor.setWiringVisible(false); }]
+    ].forEach(function (def) {
+      var b = document.createElement('button');
+      b.className = 'tc-btn sm';
+      b.textContent = def[0];
+      b.addEventListener('click', def[1]);
+      acts.appendChild(b);
+    });
+    body.appendChild(acts);
+
+    var tbl = document.createElement('table');
+    tbl.className = 'wire-info';
+    [
+      ['종류', w.type],
+      ['출발', w.from],
+      ['핀', w.pins],
+      ['도착', w.to],
+      ['가닥 수', w.strands ? w.strands + '가닥' : ''],
+      ['관통구', w.hole],
+      ['전선 규격', w.spec],
+      ['자를 길이', w.len ? (w.lenText || w.len + 'cm') + (w.team && w.team !== w.len ? ' (동료 표 ' + w.team + 'cm)' : '') : ''],
+      ['모형 경로', w.path ? '약 ' + w.path + 'cm' + (w.inner ? ' (제어부 안 ' + w.inner + 'cm 포함)' : '') : ''],
+      ['메모', w.note]
+    ].forEach(function (row) {
+      if (!row[1]) return;
+      var tr = tbl.insertRow(), th = document.createElement('th');
+      th.textContent = row[0];
+      tr.appendChild(th);
+      tr.insertCell().textContent = row[1];
+    });
+    body.appendChild(tbl);
+  }
+
   function renderInspector(item) {
     var pop = $('inspector-popover');
     var body = $('inspector-body');
@@ -597,6 +646,11 @@
     body.innerHTML = '';
     var u = state.unit;
     var stepLen = state.unit === 'mm' ? '1' : (state.unit === 'm' ? '0.01' : '0.1');
+
+    if (item.category === 'wiring') {
+      renderWireInfo(item, body);
+      return;
+    }
 
     // Quick Action Buttons (Beginner friendly emojis + clear verbs)
     var actions = document.createElement('div');
@@ -926,6 +980,11 @@
 
   function updateStatusDim(item) {
     if (!item) { $('sb-sel-dim').textContent = '-'; return; }
+    if (item.category === 'wiring') {
+      var wi = item.wireInfo || {};
+      $('sb-sel-dim').textContent = [wi.type, wi.strands ? wi.strands + '가닥' : '', wi.len ? wi.len + 'cm' : ''].filter(Boolean).join(' · ') || '-';
+      return;
+    }
     if (item.kind === 'pipe_path') {
       $('sb-sel-dim').textContent = '배관 Ø' + toUnit(item.diameter || item.sx) + ' · 총 ' + toUnit(CRStudio.Geometry.computePipeLength(item.points)) + state.unit;
     } else {
@@ -1082,6 +1141,19 @@
       var next = editor.labelMode === 'off' ? (lastActiveLabelMode || 'sensors') : 'off';
       editor.setLabelMode(next);
       syncLabelUI();
+    });
+  }
+  function syncWireUI() {
+    var btn = $('btn-top-wires'), st = editor.getWiringState();
+    if (!btn) return;
+    btn.hidden = !st.total;
+    btn.classList.toggle('active', st.shown > 0);
+    btn.title = st.shown > 0 ? '배선 · 하네스 ' + st.shown + '개 한 번에 숨기기' : '배선 · 하네스 ' + st.total + '개 한 번에 보이기';
+    if ($('wire-legend')) $('wire-legend').hidden = !st.shown;
+  }
+  if ($('btn-top-wires')) {
+    $('btn-top-wires').addEventListener('click', function () {
+      editor.setWiringVisible(editor.getWiringState().shown === 0);
     });
   }
   if ($('btn-top-dims')) {
@@ -1406,6 +1478,7 @@
   /* ===== Fan Presence Check (show Fan Control only when circuit has a fan) ===== */
   var FAN_PART_KINDS = { fan_120: 1, fan_80: 1, fan_80_12v: 1, fan_board_12v: 1, fan_board_12v_perf: 1 };
   function circuitHasFan() {
+    if (wsStore && wsStore.activeId === WIRED_BOARD_ID) return false;
     return Boolean(circuit && Array.isArray(circuit.nodes) && circuit.nodes.some(function (n) {
       return n && Boolean(FAN_PART_KINDS[n.kind]);
     }));
@@ -2481,8 +2554,11 @@
   var COLLEAGUE_SHAPE_VER = '20261231_shape_v53';
   var COLLEAGUE_BACKUP_KEY = 'cr_studio_colleague_backup_v1';
   var LAYOUT_BACKUP_KEY = 'cr_studio_layout_backup_v1';
-  var LAYOUT_BOARD_IDS = ['my_full_model', 'clean_zone'];
-  var VALID_BOARD_IDS = ['colleague_sync', 'my_full_model', 'clean_zone', 'uno_fan_board', 'uno_dust_sensors', 'uno_sdp810_pi', 'empty_workbench'];
+  var WIRED_MODEL_VER = '20270102_1';
+  var WIRED_BACKUP_KEY = 'cr_studio_wired_backup_v1';
+  var WIRED_BOARD_ID = 'my_full_model_wired';
+  var LAYOUT_BOARD_IDS = ['my_full_model', 'my_full_model_wired', 'clean_zone'];
+  var VALID_BOARD_IDS = ['colleague_sync', 'my_full_model', 'my_full_model_wired', 'clean_zone', 'uno_fan_board', 'uno_dust_sensors', 'uno_sdp810_pi', 'empty_workbench'];
   var wsReady = false;
   var wsStore = null;
   var emptyModalMode = 'switch';
@@ -2568,6 +2644,15 @@
         wires: JSON.parse(JSON.stringify(builtCol.wires || []))
       };
     }
+    if (boardId === WIRED_BOARD_ID) {
+      var prWired = CP.getCircuitPreset && CP.getCircuitPreset('colleague_v62_full');
+      var builtWired = prWired ? prWired.build() : CP.createDefaultCircuit();
+      return {
+        presetId: prWired ? prWired.id : 'default_starter',
+        nodes: JSON.parse(JSON.stringify(builtWired.nodes || [])),
+        wires: JSON.parse(JSON.stringify(builtWired.wires || []))
+      };
+    }
     if (boardId === 'uno_sdp810_pi') {
       var prSdp = CP.getCircuitPreset && CP.getCircuitPreset('uno_sdp810_pi');
       var builtSdp = prSdp ? prSdp.build() : CP.createDefaultCircuit();
@@ -2651,6 +2736,22 @@
     store.circuits.colleague_sync = getDefaultCircuitForBoard('colleague_sync');
   }
 
+  function refreshWiredBoard(store, fromVer) {
+    if (!store.boards[WIRED_BOARD_ID] && !store.circuits[WIRED_BOARD_ID]) return true;
+    try {
+      localStorage.setItem(WIRED_BACKUP_KEY, JSON.stringify({
+        savedAt: new Date().toISOString(),
+        fromVer: fromVer || 'before',
+        toVer: WIRED_MODEL_VER,
+        board: store.boards[WIRED_BOARD_ID] || null,
+        circuit: store.circuits[WIRED_BOARD_ID] || null
+      }));
+    } catch (e) { return false; }
+    delete store.boards[WIRED_BOARD_ID];
+    delete store.circuits[WIRED_BOARD_ID];
+    return true;
+  }
+
   function syncWallElevChips(boardId) {
     var levels = LAYOUT_BOARD_IDS.indexOf(boardId) !== -1 ? CRStudio.CleanroomDesign.elevations() : [0, 6, 28, 35];
     document.querySelectorAll('#wall-elev-chips button').forEach(function (b, i) {
@@ -2670,6 +2771,7 @@
       pmg7HoleFixVer: PMG7_HOLE_FIX_VER,
       p12ProEmptyCircuitVer: P12PRO_EMPTY_CIRCUIT_VER,
       fanBoardUnoVer: FAN_BOARD_UNO_VER,
+      wiredModelVer: WIRED_MODEL_VER,
       dustSensorsUnoVer: DUST_SENSORS_UNO_VER,
       sdp810PiUnoVer: SDP810_PI_UNO_VER,
       layoutVer: CLEANROOM_LAYOUT_VER,
@@ -2733,6 +2835,9 @@
           if (parsed.p12ProEmptyCircuitVer !== P12PRO_EMPTY_CIRCUIT_VER) {
             store.circuits.empty_workbench = getDefaultCircuitForBoard('empty_workbench');
           }
+          if (parsed.wiredModelVer !== WIRED_MODEL_VER) {
+            if (!refreshWiredBoard(store, parsed.wiredModelVer)) store.wiredModelVer = parsed.wiredModelVer || '';
+          }
           if (parsed.fanBoardUnoVer !== FAN_BOARD_UNO_VER) {
             store.circuits.uno_fan_board = getDefaultCircuitForBoard('uno_fan_board');
           }
@@ -2778,6 +2883,7 @@
   function getBoardDisplayName(id) {
     if (id === 'colleague_sync') return '동료분 동기화 모델';
     if (id === 'my_full_model') return '내 모델 (전체)';
+    if (id === WIRED_BOARD_ID) return '내 모델 전체 (점퍼선 고려 버전)';
     if (id === 'clean_zone') return '청정 구역';
     if (id === 'uno_fan_board') return '12V 팬보드 · 우노 연결';
     if (id === 'uno_dust_sensors') return '미세먼지 2종 · 우노 연결';
@@ -2846,6 +2952,8 @@
     saveWorkspaceStore();
     syncBoardSelectorUI();
     syncFanControlVisibility();
+    syncWireUI();
+    if (state.ws === 'circuit') renderCatalog();
     if (typeof serialEasyView !== 'undefined' && serialEasyView.syncDefaultTab) {
       serialEasyView.syncDefaultTab(true);
     }
