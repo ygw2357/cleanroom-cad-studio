@@ -26,22 +26,17 @@
     returnH: 7.0,
     distMinH: 5.0,
     upperH: 37.0,
-    fanKitGap: 2.0,
-    kitTopGap: 0.9,
-    mixH: 5.5,
+    fanLedgeT: 1.0,
+    fanLedgeD: 1.5,
     prefilterT: 2.0,
-    peltier: { w: 10, h: 8, d: 10, openW: 7.9, openH: 7.4 },
-    humidifier: { w: 13.5, h: 12, d: 18 },
-    humidFanH: 2.0,
-    intake: 12,
+    peltier: { w: 10, h: 9.5, d: 9.4, holeLong: 7.9, holeShort: 7.4 },
+    intake: 10,
     airshowerW: 14,
-    doorW: 10,
-    doorH: 14,
-    doorLap: 0.3,
+    door: { w: 5, h: 8, z: 0.5, leafW: 4.8, leafH: 7.4 },
     ductW: 14,
     ductD: 4,
-    shower: { nozzleGap: 1.0, filterT: 1.0, fanGap: 1.5, inner: 12.2 },
-    controlBox: { w: 20, h: 11, d: 12 },
+    ductTopHoleH: 2.8,
+    shower: { inner: 12.2, innerDepth: 2.0, frameT: 0.5, outerDepth: 4.5, maskT: 0.12 },
     assumedFlow: 30,
     targetDp: 12
   };
@@ -81,7 +76,9 @@
     L.outR = r(L.dR + t);
     L.outW = r(L.outR - L.outL);
     L.outX = r((L.outL + L.outR) / 2);
-    L.inX = r(L.dR / 2);
+    L.aR = r(L.dR - t);
+    L.inX = r(L.aR / 2);
+    L.intakeX = r(L.aR - 7);
 
     /* Z: 깊이 중심 = 0 */
     L.zF = r(L.D / 2);
@@ -111,15 +108,10 @@
     L.roofTop = r(L.roofBot + t);
     L.outH = L.roofTop;
 
-    /* 동료 v5.3 상류 챔버 내부 기준 높이 */
+    /* 동료 v6.2 상류 챔버 내부 기준 높이 */
     L.prefilterY = r(L.roofBot - 4.0);
-    L.dividerBot = r(L.prefilterY - s.prefilterT / 2);
-    L.dividerTop = r(L.prefilterY + s.prefilterT / 2);
-    L.kitDryY = r(L.plateTop + 24.5);
+    L.kitDryY = r(L.plateTop + 25.5);
     L.kitHeatY = r(L.plateTop + 9.5);
-    L.humidFloorY = r(L.plateTop + 12.0);
-    L.humidY = r(L.humidFloorY + 7.5);
-    L.dehumTrayY = r(L.plateTop + 19.0);
 
     /* 앞판 이음선은 모두 판 옆면 위에 놓습니다. */
     L.seamFloor = r(L.floorBot - 0.1);
@@ -140,18 +132,22 @@
     L.ductX = r(L.outL - s.ductD / 2);
     L.ductOutX = r(L.outL - s.ductD - t / 2);
     L.ductMinX = r(L.outL - s.ductD - t);
-    L.ductLowY = r(L.baseTop + 2.5);
-    L.ductHighY = r(L.roofBot - 1.7);
+    L.ductLowY = r(L.baseTop + 0.2 + s.ductD / 2);
+    L.ductHighY = r(L.roofBot - 0.2 - s.ductTopHoleH / 2);
+    L.ductTop = r(L.roofBot + 0.4);
 
     /* 에어샤워 팬 상자 */
     var sh = s.shower;
-    L.showerDepth = r(sh.nozzleGap + sh.filterT + sh.fanGap + s.fan.h);
-    L.showerY = r(L.floorTop + t + sh.inner / 2);
-    L.showerFilterZ = r(L.outB - sh.nozzleGap - sh.filterT / 2);
+    L.showerDepth = r(sh.innerDepth + sh.frameT + sh.outerDepth);
+    L.showerY = r(L.floorTop + 6.5);
+    L.showerInnerZ = r(L.outB - sh.innerDepth / 2);
+    L.showerFrameZ = r(L.outB - sh.innerDepth - sh.frameT / 2);
+    L.showerMaskZ = r(L.outB - sh.innerDepth - sh.maskT);
+    L.showerOuterZ = r(L.outB - L.showerDepth + sh.outerDepth / 2);
     L.showerFanZ = r(L.outB - L.showerDepth + s.fan.h / 2);
-    L.showerBoxZ = r(L.outB - L.showerDepth / 2);
 
-    L.doorY = r(L.floorTop + s.doorH / 2);
+    L.doorY = r(L.floorTop + s.door.h / 2);
+    L.leafY = r(L.floorTop + t + 0.05 + s.door.leafH / 2);
     L.senseY = r(L.floorTop + L.H / 2);
     L.trayTop = r(L.deckTop + t);
     L.totalMinX = r(L.ductMinX);
@@ -160,7 +156,7 @@
     L.warnings = [];
     if (L.W < s.fan.w * 2) L.warnings.push('청정 구역 가로가 120mm 팬 2개 폭(24cm)보다 작습니다.');
     if (L.D < s.ductW + t * 2) L.warnings.push('청정 구역 깊이가 재순환 통로 폭보다 작습니다.');
-    if (L.H < s.doorH + 1) L.warnings.push('청정 구역 높이가 출입문보다 낮습니다.');
+    if (L.H < s.door.h + 1) L.warnings.push('청정 구역 높이가 출입문보다 낮습니다.');
     if (Math.min(L.hepaW, L.hepaD) > s.hepaStockD || Math.max(L.hepaW, L.hepaD) > s.hepaStockW) {
       L.warnings.push('HEPA 원판(30×40cm)보다 큰 필터가 필요합니다.');
     }

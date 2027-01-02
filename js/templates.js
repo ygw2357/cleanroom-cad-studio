@@ -12,6 +12,35 @@
 
   function mid(a, b) { return n2((a + b) / 2); }
 
+  var WHITE = 'formax_white_5t';
+  var MOVING = '#e8891c';
+  var WET = '#cfe6f2';
+  var WOOD = '#c9a26b';
+
+  function put(items, kind, id, name, pos, size, extra) {
+    items.push(C(kind, Object.assign({
+      id: id, name: name,
+      x: n2(pos[0]), y: n2(pos[1]), z: n2(pos[2]),
+      sx: n2(size[0]), sy: n2(size[1]), sz: n2(size[2])
+    }, extra || {})));
+  }
+
+  function plate(items, id, name, pos, size, extra) {
+    put(items, 'wall', id, name, pos, size, Object.assign({ material: WHITE, color: '#e6ebf2' }, extra || {}));
+  }
+
+  function sidePlate(items, id, name, pos, size, extra) {
+    plate(items, id, name, pos, size, Object.assign({ ry: 90 }, extra || {}));
+  }
+
+  function flatPlate(items, id, name, pos, size, extra) {
+    put(items, 'floor_panel', id, name, pos, size, Object.assign({ material: WHITE, color: '#e6ebf2' }, extra || {}));
+  }
+
+  function skewer(items, id, name, pos, length, extra) {
+    put(items, 'basic_cyl', id, name, pos, [0.3, length, 0.3], Object.assign({ category: 'structure', color: WOOD }, extra || {}));
+  }
+
   function flow(x, y, z, dx, dy, dz, len, color) {
     return { p: [n2(x), n2(y), n2(z)], d: [dx, dy, dz], len: n2(len), color: color };
   }
@@ -20,7 +49,8 @@
     var out = [];
     [0.25, 0.5, 0.75].forEach(function (fx) {
       [-0.3, 0, 0.3].forEach(function (fz) {
-        out.push(flow(L.W * fx, L.cleanTop - 0.6, L.D * fz, 0, -1, 0, L.H - 2, '#22d3ee'));
+        var overCover = fx === 0.5 && fz === 0;
+        out.push(flow(L.W * fx, L.cleanTop - 0.6, L.D * fz, 0, -1, 0, overCover ? L.H - 14.6 : L.H - 2, '#22d3ee'));
       });
     });
     [L.fanX1, L.fanX2].forEach(function (x) {
@@ -52,6 +82,15 @@
     return out;
   }
 
+  function hose(items, id, name, pts, diameter, radius, extra) {
+    items.push(Object.assign({
+      id: id, kind: 'pipe_path', name: name, category: 'control',
+      x: 0, y: 0, z: 0, sx: diameter, sy: diameter, sz: diameter, rx: 0, ry: 0, rz: 0,
+      diameter: diameter, smooth: true, points: filletPath(pts, radius),
+      visible: true, locked: false
+    }, extra || {}));
+  }
+
   function sdpBackCutout(L, panelX, panelY) {
     return {
       id: 'c_sdp_port',
@@ -63,111 +102,126 @@
     };
   }
 
-  function pushColleagueCleanSensors(items, L, p) {
-    var white = 'formax_white_5t';
-    /* S1 AHT20+BMP280 (B 뒷벽 팔/받침판) */
-    items.push(C('wall', {
-      id: p + 's1_arm', name: 'S1 뒷벽 팔',
-      x: 16.3, y: n2(L.floorTop + 9.0), z: n2(L.zB + 0.85), sx: 0.5, sy: 4.0, sz: 1.7,
-      material: white, color: '#dce4ee',
-      memo: 'S1/S2 온습도 센서를 뒷벽에서 2~3cm 띄우는 짧은 팔'
-    }));
-    items.push(C('wall', {
-      id: p + 's1_plate', name: 'S1 받침판',
-      x: 16.3, y: n2(L.floorTop + 8.0), z: n2(L.zB + 1.95), sx: 4.0, sy: 7.6, sz: 0.5,
-      material: white, color: '#e6ebf2',
-      memo: 'S1·S2 장착판 (벽 온도 간섭 방지)'
-    }));
-    items.push(C('aht20_bmp280', {
-      id: p + 'aht', name: 'S1 AHT20+BMP280 (온습도·기압 메인)',
-      x: 15.4, y: n2(L.floorTop + 10.0), z: n2(L.zB + 2.42), sx: 2.0, sy: 0.45, sz: 1.6,
-      rx: 90, ry: 0, rz: 0, rotOrder: 'XYZ',
-      pin: 'Pi I2C 3.3V',
-      memo: 'B 바닥 위 10cm · 받침판 전면 밀착 · AHT20 창/BMP280 포트(+Z) 청정구역 정면 (3.3V 전용)'
-    }));
+  function topY(L, v) { return n2(L.floorTop + v + Math.min(0, L.H - 20)); }
 
-    /* S2 DHT11 (S1 옆 예비) */
-    items.push(C('dht11', {
-      id: p + 'dht_b', name: 'S2 DHT11 (청정 예비 온습도)',
-      x: 17.4, y: n2(L.floorTop + 10.0), z: n2(L.zB + 2.60), sx: 3.2, sy: 1.4, sz: 0.8,
-      rx: 0, ry: 0, rz: -90, rotOrder: 'XYZ',
-      pin: 'D23',
-      memo: 'B 바닥 위 10cm · S1 바로 옆 세로 장착 · 청색 통기창(+Z) 청정구역 정면'
-    }));
+  function grommetCutout(L, panelX, panelY) {
+    return { id: 'c_cable_24', shape: 'rect', u: n2(L.W / 2 - panelX), v: n2(topY(L, 14) - panelY), w: 8, h: 3, label: '24번 케이블 관통부' };
+  }
 
-    /* S6 MQ-135 (B 바닥 리턴 플랩 3 옆) */
-    items.push(C('mq135', {
-      id: p + 'mq_in', name: 'S6 MQ-135 (청정 유해가스)',
-      x: 5.2, y: n2(L.floorTop + 1.18), z: -3.5, sx: 2.0, sy: 2.36, sz: 3.2,
-      rx: 0, ry: 90, rz: 0, rotOrder: 'XYZ',
-      pin: 'A4',
-      memo: 'B 바닥 · 리턴 플랩 3 옆 · 원형 금속망(+Y) 하강 층류 상향 (실리콘 금지)'
-    }));
+  function pushCleanZoneParts(items, L, p) {
+    var fy = L.floorTop, zB = L.zB, zF = L.zF, W = L.W, cx = L.W / 2, hangY = topY(L, 17.6);
 
-    /* S7 PM-G7 (B 중앙 높이 11cm + 받침/가림판/기둥) */
-    items.push(C('wall', {
-      id: p + 'pmg7_stand', name: 'S7 PM-G7 받침 기둥',
-      x: 12.0, y: n2(L.floorTop + 5.2), z: 1.0, sx: 0.5, sy: 10.4, sz: 0.5,
-      material: white, color: '#dce4ee',
-      memo: 'B 중앙 PM-G7 높이 11cm 지지 기둥'
-    }));
-    items.push(C('floor_panel', {
-      id: p + 'pmg7_cover', name: 'S7 PM-G7 상단 가림판',
-      x: 12.0, y: n2(L.floorTop + 13.35), z: 1.0, sx: 5.0, sy: 0.5, sz: 4.0,
-      material: white, color: '#e6ebf2',
-      memo: '하강 기류 직격 방지용 작은 가림판'
-    }));
-    items.push(C('wall', {
-      id: p + 'pmg7_post1', name: 'S7 가림판 기둥 #1',
-      x: 9.4, y: n2(L.floorTop + 12.0), z: 1.0, sx: 0.3, sy: 3.2, sz: 0.3,
-      material: white, color: '#dce4ee'
-    }));
-    items.push(C('wall', {
-      id: p + 'pmg7_post2', name: 'S7 가림판 기둥 #2',
-      x: 14.6, y: n2(L.floorTop + 12.0), z: 1.0, sx: 0.3, sy: 3.2, sz: 0.3,
-      material: white, color: '#dce4ee'
-    }));
-    items.push(C('pm_g7', {
-      id: p + 'pmg7', name: 'S7 PM-G7 (청정 미세먼지 메인)',
-      x: 12.0, y: n2(L.floorTop + 11.0), z: 1.0, sx: 4.7, sy: 1.2, sz: 3.6,
-      rx: 0, ry: 180, rz: 0, rotOrder: 'XYZ',
-      pin: 'D17',
-      memo: 'B 중앙 바닥 위 11cm · 상단 가림판 · 흡기/배기구 및 P3 점퍼핀(+Z) 전방 개방'
-    }));
-
-    /* S9 SDP810 (B 뒷벽 외부 호스 구멍 바로 아래 · 노즐 +Y 상향) */
-    items.push(C('sdp810', {
-      id: p + 'sdp', name: 'S9 SDP810 (차압 센서)',
-      x: 18.5, y: n2(L.floorTop + 7.85), z: n2(L.outB - 0.9), sx: 2.8, sy: 2.4, sz: 1.8,
-      rx: 0, ry: 180, rz: 0, rotOrder: 'XYZ',
-      pin: 'I2C D20/21',
-      memo: 'B 뒷벽 밖 호스 구멍 바로 아래 · SENSIRION 전면(-Z) · 바브 노즐(+Y) 상향 · 목표 양압 +10~15Pa'
-    }));
-    items.push({
-      id: p + 'sdp_tube_in', kind: 'pipe_path', name: 'S9 SDP810 내측 차압 호스 (청정 B)',
-      category: 'control', x: 0, y: 0, z: 0, sx: 0.5, sy: 0.5, sz: 0.5, rx: 0, ry: 0, rz: 0,
-      diameter: 0.5, smooth: true, color: '#7fd0ee', opacity: 0.65, pin: '고압측(+)',
-      matesWith: [p + 'sdp'],
-      memo: 'B 뒷벽 바닥 위 10cm 구멍을 통과해 청정 구역 내부 압력 측정',
-      points: [
-        [19.0, n2(L.floorTop + 8.85), n2(L.outB - 0.9)],
-        [19.0, L.senseY, n2(L.outB - 0.9)],
-        [19.0, L.senseY, n2(L.zB + 0.4)]
-      ],
-      visible: true, locked: false
+    sidePlate(items, p + 's1_arm', 'S1 뒷벽 팔', [cx + 4.3, fy + 9, zB + 0.85], [1.7, 4, 0.5], {
+      color: '#dce4ee', memo: 'S1을 뒷벽에서 띄워 벽 온도를 덜 타게 하는 짧은 팔'
     });
-    items.push({
-      id: p + 'sdp_tube_out', kind: 'pipe_path', name: 'S9 SDP810 외측 기준 호스 (대기)',
-      category: 'control', x: 0, y: 0, z: 0, sx: 0.5, sy: 0.5, sz: 0.5, rx: 0, ry: 0, rz: 0,
-      diameter: 0.5, smooth: true, color: '#7fd0ee', opacity: 0.65, pin: '저압측(−)',
-      matesWith: [p + 'sdp'],
-      memo: '외부 대기 기준 압력 개방 호스',
-      points: [
-        [18.0, n2(L.floorTop + 8.85), n2(L.outB - 0.9)],
-        [18.0, L.senseY, n2(L.outB - 0.9)],
-        [18.0, L.senseY, n2(L.outB - 2.6)]
-      ],
-      visible: true, locked: false
+    plate(items, p + 's1_plate', 'S1 받침판', [cx + 4.3, fy + 9, zB + 1.95], [3, 4, 0.5], {
+      memo: 'DHT11(S2)이 빠져 4×7.6에서 3×4로 줄인 받침판 (v6.2)'
+    });
+    put(items, 'aht20_bmp280', p + 'aht', 'S1 AHT20+BMP280 (청정 온습도·기압 센서)', [cx + 4.3, fy + 10, zB + 2.42], [2, 0.45, 1.6], {
+      rx: 90, rotOrder: 'XYZ', pin: '파이 GPIO2·3 (I2C 3.3V)',
+      memo: 'B 바닥 위 10cm · 측정 면(+Z)이 청정 구역 가운데를 봄 · 하강 기류와 나란함 · 선은 24번 관통부 90cm'
+    });
+
+    put(items, 'mq135', p + 'mq_in', 'S6 MQ-135 (청정 유해가스 센서)', [5.2, fy + 1.24, -3.5], [2, 2.36, 3.2], {
+      ry: 90, rotOrder: 'XYZ', pin: 'A4',
+      memo: 'B 바닥, 리턴 플랩 3 왼쪽 · 금속망(+Y)이 위를 봄 · S5와 비율로 비교 · 선은 24번 관통부 105cm · 실리콘 금지'
+    });
+
+    plate(items, p + 'pmg7_stand', 'S7 PM-G7 받침 기둥', [cx, fy + 5.2, 1], [0.5, 10.4, 0.5], {
+      color: '#dce4ee', memo: 'PM-G7을 바닥 위 11cm에 받치는 기둥'
+    });
+    flatPlate(items, p + 'pmg7_cover', 'S7 PM-G7 가림판', [cx, fy + 13.35, 1], [5, 0.5, 4], {
+      memo: 'HEPA 바람이 센서에 바로 닿지 않게 하는 판 · 청정 구역 단면의 약 4%'
+    });
+    [-2.65, 2.65].forEach(function (dx, i) {
+      skewer(items, p + 'pmg7_post' + (i + 1), 'S7 가림판 기둥 (꼬치 Ø3mm)', [cx + dx, fy + 12, 1], 3.2, { memo: '가림판 옆면에 붙임' });
+    });
+    put(items, 'pm_g7', p + 'pmg7', 'S7 PM-G7 (청정 미세먼지 센서)', [cx, fy + 11, 1], [4.7, 1.2, 3.6], {
+      ry: 180, rotOrder: 'XYZ', pin: 'D17 (RX2)',
+      memo: 'B 가운데 바닥 위 11cm · 흡기구와 배기구를 가림판 아래에서 열어 둠 · 선은 24번 관통부 125cm'
+    });
+
+    var sdpZ = n2(L.outB - 0.9);
+    put(items, 'sdp810', p + 'sdp', 'S9 SDP810 (차압 센서)', [18.5, fy + 7.85, sdpZ], [2.8, 2.4, 1.8], {
+      ry: 180, rotOrder: 'XYZ', pin: 'I2C D20/21',
+      memo: 'B 뒷벽 밖, 호스 구멍 바로 아래 · 노즐 2개가 위(+Y)를 봄 · 목표 차압 +10~15Pa'
+    });
+    hose(items, p + 'sdp_tube_in', 'S9 SDP810 안쪽 차압 호스 (청정 B)', [
+      [19, n2(fy + 8.85), sdpZ], [19, L.senseY, sdpZ], [19, L.senseY, n2(L.outB - 0.2)], [19, L.senseY, n2(zB + 0.4)]
+    ], 0.5, 0.4, {
+      color: '#7fd0ee', opacity: 0.65, pin: '고압측(+)', matesWith: [p + 'sdp', p === 's_' ? 'w_back_l' : 'cw_back_l'],
+      memo: 'B 뒷벽 바닥 위 10cm 구멍으로 청정 구역 압력을 읽음'
+    });
+    hose(items, p + 'sdp_tube_out', 'S9 SDP810 바깥 기준 호스 (대기)', [
+      [18, n2(fy + 8.85), sdpZ], [18, L.senseY, sdpZ], [18, L.senseY, n2(L.outB - 2.6)]
+    ], 0.5, 0.4, {
+      color: '#7fd0ee', opacity: 0.65, pin: '저압측(−)', matesWith: [p + 'sdp'],
+      memo: '방 공기 압력을 읽는 쪽 · 끝을 열어 둠'
+    });
+
+    put(items, 'ov5647', p + 'cam', 'OV5647 (모형 카메라)', [0.43, n2(hangY - 0.1), zB + 1.6], [2.5, 2.4, 0.9], {
+      ry: 90, rotOrder: 'XYZ', pin: '연결 안 함 (모형)',
+      memo: 'B 왼쪽 벽 뒤 위에 붙임 (v6.2는 벽에서 1.1cm 떨어짐) · 전원과 리본을 잇지 않음 (v6.2 결정 74)'
+    });
+
+    [
+      [1, 4.5, 'D49', -90, -180],
+      [2, n2(W - 4.5), 'D4', 90, 0]
+    ].forEach(function (lamp) {
+      put(items, 'rgbled_yf', p + 'lamp_' + lamp[0], '황색등 ' + lamp[0] + ' (YFROBOT RGBLED)', [lamp[1], hangY, zB + 0.5], [3, 1, 2.2], {
+        category: 'actuator', color: '#ffb000', rx: lamp[3], rz: lamp[4], rotOrder: 'XYZ', pin: lamp[2],
+        memo: 'B 뒷벽 위쪽 · 빛이 앞(+Z)을 봄 · 소켓이 24번 관통부 쪽 · v6.2보다 1.5cm 바깥 (2번을 S1 바로 위에서 뺌) · 선 90cm'
+      });
+    });
+    put(items, 'ky012', p + 'buzzer', '부저 KY-012 (조치 경보)', [cx, hangY, zB + 0.6], [1.9, 1.2, 1.5], {
+      category: 'actuator', color: '#141619', rx: 90, rotOrder: 'XYZ', pin: '파이 GPIO17 (3.3V)',
+      memo: 'B 뒷벽 위쪽 가운데, 24번 관통부 바로 위 · 소리 구멍(+Z)이 앞을 봄 · 선 80cm'
+    });
+
+    put(items, 'lcd1602_i2c', p + 'lcd_exit', 'LCD1602 #2 (나가기 안내)', [W - 1, fy + 16.1, zF - 4.2], [8, 3.6, 1.9], {
+      ry: -90, rotOrder: 'XYZ', pin: 'D47/48',
+      memo: '안쪽 문 칸막이의 청정 구역 쪽 · 화면이 안(-X)을 봄 · 모형 RC522 바로 위 · 선은 24번 관통부 110cm'
+    });
+    put(items, 'rc522', p + 'rfid_mock', '나가기 RFID 모형 (RC522 · 선 없음)', [W - 0.25, fy + 10, zF - 2.2], [6, 4, 0.5], {
+      category: 'structure', rx: -90, ry: -90, rotOrder: 'XYZ', pin: '연결 안 함 (모형)',
+      memo: '실제 공장이라면 나가는 카드를 대는 자리 · 읽는 것은 조작부의 RC522 #2'
+    });
+    sidePlate(items, p + 'estop_mock_base', '비상 정지 모형 바탕판 (청정 구역)', [W - 0.25, fy + 5.7, zF - 2.2], [1.7, 1.7, 0.5], {
+      color: '#ffd43b', memo: '노란 판 1.7×1.7 · 모형이라 선 없음'
+    });
+    put(items, 'basic_cyl', p + 'estop_mock_cap', '비상 정지 모형 단추 (Ø11)', [W - 0.65, fy + 5.7, zF - 2.2], [1.1, 0.3, 1.1], {
+      category: 'structure', color: '#d92626', rz: 90, memo: '직접 만든 모형 · 연결 안 함'
+    });
+
+    put(items, 'gasket_frame', p + 'grommet_24', '24번 케이블 그로밋', [cx, topY(L, 14), L.backZ], [8, 0.6, 3], {
+      rx: 90, frameBar: 0.4, color: '#2b303a',
+      memo: 'S1 · S6 · S7 · LCD #2 · 안쪽 문 서보 · 황색등 · 부저 선 25가닥 · 선을 넣은 뒤 글루건으로 막음'
+    });
+  }
+
+  function pushDoorSet(items, L, o) {
+    var d = L.spec.door, t = L.t, fy = L.floorTop;
+    var outFace = n2(o.x + t / 2);
+    items.push(C('hinge_door', {
+      id: o.door, name: o.name, x: o.x, y: L.leafY, z: d.z,
+      sx: d.leafW, sy: d.leafH, sz: t, rx: 180, ry: -90, openAngle: o.angle,
+      material: WHITE, color: MOVING, opacity: 1,
+      plainLeaf: true, sealFilm: true, magnet: true, matesWith: [o.wall],
+      memo: o.memo + ' · 문짝 4.8×7.4 + 투명 필름 6×8 · 왼쪽(-X)으로 열림 · 바깥면에 자석 Ø10'
+    }));
+    sidePlate(items, o.sill, o.name + ' 문턱', [o.x, fy + t / 2, d.z], [d.w, t, t], {
+      memo: '문 구멍 아래에만 두는 턱 · 지나는 자리 5×7.5'
+    });
+    put(items, 'servo_sf006c', o.servo, o.name + ' 서보 (SF006C)', [o.x - 1.07, fy + 9.95, d.z - 1.5], [3.25, 2.73, 1.63], {
+      rx: -180, ry: -90, rotOrder: 'XYZ', pin: o.pin,
+      memo: '문 구멍 위, 경첩 바로 위 · 축이 아래를 봄 · 클러치 서보'
+    });
+    sidePlate(items, o.reedBase, o.reedName.split(' ')[0] + ' KY-021 5T 받침', [outFace + t / 2, fy + 3.18, d.z + 3.45], [1.5, 1.9, t], {
+      color: '#dce4ee', memo: 'KY-021을 5mm 띄워 유리관과 자석 높이를 맞추는 받침 (내 CAD 보완)'
+    });
+    put(items, 'ky021', o.reed, o.reedName, [outFace + t + 0.3, fy + 3.18, d.z + 3.45], [1.9, 0.6, 1.5], {
+      category: 'sensor', color: '#17191e', rx: -180, rz: -90, rotOrder: 'XYZ', pin: o.reedPin,
+      memo: '문 구멍 옆, 유리관 높이 12.25 = 자석 높이 · 닫히면 LOW (INPUT_PULLUP) · v6.2보다 1.07cm 내리고 5mm 띄움 · ' + o.reedWire
     });
   }
 
@@ -208,13 +262,19 @@
   function pushCoreFilterStack(items, L, ids) {
     var s = L.spec;
     var p = ids.prefix || '';
-    items.push(C('floor_panel', {
-      id: ids.floorLedge, name: '바닥판 받침 틀',
-      x: L.W / 2, y: L.floorBot - L.t / 2, z: 0, sx: L.W, sy: L.t, sz: L.D,
-      material: 'formax_white_5t', color: '#c3ccd8',
-      cutouts: [{ id: 'c_ledge', shape: 'rect', u: 0, v: 0, w: L.hepaOpenW, h: L.hepaOpenD, label: '리턴 개구부' }],
-      memo: 'B 바닥판을 얹는 폭 10mm 턱 · 앞판 B를 떼면 바닥판 점검 가능'
-    }));
+    var lip = s.hepaLip, backZ = n2(L.zB + lip / 2), frontZ = n2(L.zF - lip / 2), rightX = n2(L.W - lip);
+    [
+      ['left', '왼쪽', 0, lip, 0, L.D],
+      ['right', '오른쪽', rightX, L.W, 0, L.D],
+      ['front_1', '앞 가운데', 8.05, 11.45, frontZ, lip],
+      ['front_2', '앞 오른쪽', 18.55, rightX, frontZ, lip],
+      ['back_1', '뒤 왼쪽', lip, 9.95, backZ, lip],
+      ['back_2', '뒤 오른쪽', 12.65, rightX, backZ, lip]
+    ].forEach(function (b) {
+      flatPlate(items, ids.floorLedge + '_' + b[0], '바닥판 받침 틀 ' + b[1], [mid(b[2], b[3]), L.floorBot - L.t / 2, b[4]], [n2(b[3] - b[2]), L.t, b[5]], {
+        color: '#c3ccd8', memo: 'B 바닥판을 얹는 폭 10mm 턱 · 플랩 문틀과 플랩 3 서보 자리는 비움'
+      });
+    });
     items.push(C('floor_panel', {
       id: ids.floor, name: 'B구역 바닥판 (리턴 플랩 3개 타공)',
       x: L.W / 2, y: mid(L.floorBot, L.floorTop), z: 0, sx: L.W, sy: s.perfT, sz: L.D,
@@ -224,27 +284,37 @@
         { id: 'c_flap_2', shape: 'rect', u: n2(15.0 - L.W / 2), v: -6.5, w: 6, h: 5, label: '리턴 플랩 2' },
         { id: 'c_flap_3', shape: 'rect', u: n2(10.5 - L.W / 2), v: 3.5, w: 6, h: 5, label: '리턴 플랩 3' }
       ],
-      memo: '동료 v5.3 리턴 플랩 3개 개구부 (6×5cm) · floor_panel v = panelZ - worldZ'
+      memo: '동료 v6.2 리턴 플랩 3개 개구부 (6×5cm) · floor_panel v = panelZ - worldZ'
     }));
     /* 리턴 플랩 ×3 + 하부 SG90 서보 ×3 (D27/D38/D39) */
     [
-      { idx: 1, name: '리턴 플랩 1 (닫힘)', fx: 4.5, fy: n2(L.floorBot - 0.7), fz: 6.5, rz: 0, sx: 5.3, sz: 1.71, pin: 'D27' },
-      { idx: 2, name: '리턴 플랩 2 (반 열림 45°)', fx: 15.09, fy: n2(L.floorBot - 0.49), fz: 6.5, rz: -45, sx: 15.8, sz: 1.71, pin: 'D38' },
-      { idx: 3, name: '리턴 플랩 3 (열림 70°)', fx: 10.7, fy: n2(L.floorBot - 0.42), fz: -3.5, rz: -70, sx: 11.3, sz: -8.29, pin: 'D39' }
+      { idx: 1, name: '리턴 플랩 1 (닫힘)', cx: 4.5, cz: 6.5, open: 0, pin: 'D27' },
+      { idx: 2, name: '리턴 플랩 2 (반 열림 45°)', cx: 15, cz: 6.5, open: 45, pin: 'D38' },
+      { idx: 3, name: '리턴 플랩 3 (열림 70°)', cx: 10.5, cz: -3.5, open: 70, pin: 'D39' }
     ].forEach(function (fl) {
-      items.push(C('floor_panel', {
-        id: p + 'flap_' + fl.idx, name: fl.name,
-        x: fl.fx, y: fl.fy, z: fl.fz, sx: 5.8, sy: 0.5, sz: 4.8,
-        rz: fl.rz, rotOrder: 'XYZ',
-        material: 'formax_white_5t', color: '#e8891c', opacity: 0.9,
-        memo: '동료 v5.3 리턴 플랩 · 서보 ' + fl.pin + ' 연동으로 차압(+10~15Pa) 조절'
-      }));
-      items.push(C('servo_sg90', {
-        id: p + 'srv_flap_' + fl.idx, name: '리턴 플랩 ' + fl.idx + ' 서보 (SG90)',
-        x: fl.sx, y: n2(L.floorBot - 0.7), z: fl.sz, sx: 2.3, sy: 2.9, sz: 1.2,
-        rx: -90, ry: 0, rz: -180, rotOrder: 'XYZ',
-        pin: fl.pin, memo: 'B 바닥 밑 리턴 플랩 ' + fl.idx + ' 구동 서보'
-      }));
+      var id = p + 'flap_' + fl.idx, tag = '플랩 ' + fl.idx;
+      var axisX = n2(fl.cx + 0.3), axisY = n2(L.floorBot - 0.7), a = fl.open * Math.PI / 180;
+      var frame = { color: '#c3ccd8', memo: '플랩이 닫히는 틀 · 바닥판 밑에 붙임 (v6.2)' };
+      var stop = { color: '#aab6c5', memo: '닫힐 때 플랩의 넓은 쪽이 닿는 턱 · 윗면에 스펀지 띠 2.5mm (v6.2)' };
+      flatPlate(items, id, fl.name, [axisX - 0.3 * Math.cos(a), axisY + 0.3 * Math.sin(a), fl.cz], [5.8, 0.5, 4.8], {
+        rz: -fl.open, rotOrder: 'XYZ', color: MOVING, opacity: 0.9,
+        memo: '동료 v6.2 리턴 플랩 · 축은 가운데에서 3mm 치우침 · 서보 ' + fl.pin + ' 연동으로 차압(+10~15Pa) 조절'
+      });
+      put(items, 'servo_sg90', p + 'srv_flap_' + fl.idx, '리턴 플랩 ' + fl.idx + ' 서보 (SG90)', [axisX + 0.5, axisY, fl.cz - 4.95], [2.3, 2.9, 1.2], {
+        rx: -90, rz: -180, rotOrder: 'XYZ', hornless: true,
+        pin: fl.pin, memo: 'B 바닥 밑 리턴 플랩 ' + fl.idx + ' 구동 서보 · 축이 플랩 축과 일직선 · 선은 P-C 구멍으로 나감'
+      });
+      skewer(items, p + 'flap_axis_' + fl.idx, '플랩 축 (꼬치 Ø3mm)', [axisX, axisY, fl.cz - 0.28], 6.56, {
+        rx: 90, matesWith: [id], memo: '플랩 속에 심어 서보 혼과 잇는 축 · 문틀의 축 구멍을 지남'
+      });
+      [[-1, '왼쪽', '뒤'], [1, '오른쪽', '앞']].forEach(function (k, i) {
+        sidePlate(items, id + '_side_' + (i + 1), tag + ' 문틀 ' + k[1], [fl.cx + k[0] * 3.25, L.floorBot - 0.6, fl.cz], [5, 1.2, 0.5], frame);
+        plate(items, id + '_end_' + (i + 1), tag + ' 문틀 ' + k[2], [fl.cx, L.floorBot - 0.6, fl.cz + k[0] * 2.75], [7, 1.2, 0.5], Object.assign({}, frame, {
+          cutouts: [{ id: 'c_axis', shape: 'circle', u: 0.3, v: -0.1, diameter: 0.4, label: '축 구멍' }]
+        }));
+        flatPlate(items, id + '_stop_' + (i + 1), tag + ' 스토퍼 ' + k[2], [fl.cx - 1.4, L.floorBot - 1.45, fl.cz + k[0] * 2.55], [2.4, 0.5, 0.9], stop);
+      });
+      flatPlate(items, id + '_stop_3', tag + ' 스토퍼 끝', [fl.cx - 3.05, L.floorBot - 1.45, fl.cz], [0.9, 0.5, 6], stop);
     });
     items.push(C('gasket_frame', {
       id: ids.gasketLow, name: 'HEPA 하부 폼 패킹',
@@ -252,9 +322,9 @@
       frameBar: 0.9, memo: '필터 둘레 우회 누설 방지 · 비실리콘 폼 사용 (MQ-135 보호)'
     }));
     items.push(C('hepa_filter', {
-      id: ids.hepa, name: 'HEPA H11 필터',
+      id: ids.hepa, name: 'HEPA 필터',
       x: L.W / 2, y: mid(L.hepaBot, L.hepaTop), z: 0, sx: L.hepaW, sy: s.hepaT, sz: L.hepaD,
-      memo: 'ISO Class 8 이하 청정 유지용 메인 필터 · 300×400×10mm 원판을 재단 · 실물 두께 확인 후 확정'
+      memo: 'ISO Class 8 이하 청정 유지용 메인 필터 · 300×400×10mm 원판을 재단 · 등급과 실물 두께는 확인 필요'
     }));
     items.push(C('gasket_frame', {
       id: ids.gasketTop, name: 'HEPA 상부 누름 패킹',
@@ -262,11 +332,11 @@
       frameBar: 0.9, memo: '필터 누름 틀 · 앞쪽 HEPA 점검판을 떼면 필터 교체 가능'
     }));
     items.push(C('floor_panel', {
-      id: ids.fanLedge, name: '팬 판 받침 틀',
-      x: L.W / 2, y: L.plateBot - L.t / 2, z: 0, sx: L.W, sy: L.t, sz: L.D,
+      id: ids.fanLedge, name: '팬 판 받침 틀 (5T 2겹)',
+      x: L.W / 2, y: n2(L.plateBot - s.fanLedgeT / 2), z: 0, sx: L.W, sy: s.fanLedgeT, sz: L.D,
       material: 'formax_white_5t', color: '#c3ccd8',
-      cutouts: [{ id: 'c_fan_ledge', shape: 'rect', u: 0, v: 0, w: L.W - 0.8, h: L.hepaOpenD, label: '송풍 개구부' }],
-      memo: '팬 판을 얹는 턱 · 팬 판과의 사이에 폼 패킹'
+      cutouts: [{ id: 'c_fan_ledge', shape: 'rect', u: 0, v: 0, w: L.W - 0.8, h: n2(L.D - s.fanLedgeD * 2), label: '송풍 개구부' }],
+      memo: '팬 판과 가습실 다리를 받치는 턱 · 앞뒤 폭 15mm · 팬 판과의 사이에 폼 패킹'
     }));
     items.push(C('floor_panel', {
       id: ids.fanPlate, name: 'FFU 팬 판 (12×12×2 타공)',
@@ -280,20 +350,340 @@
     }));
   }
 
+  function pushHumidifier(items, L, yA) {
+    var D = L.D, half = D / 2;
+
+    [
+      ['humid_leg_back', '가습실 다리판 뒤 (5T 2겹)', -1, [{ id: 'c_ffu_wire', shape: 'rect', u: 4, v: n2(-4.05), w: 2, h: 1, label: 'P12 Pro 선 홈' }]],
+      ['humid_leg_front', '가습실 다리판 앞 (5T 2겹)', 1, []]
+    ].forEach(function (g) {
+      plate(items, g[0], g[1], [8, yA(40.35), g[2] * (half - 1.3)], [14, 9.7, 1], {
+        color: '#e8d8b0', cutouts: g[3], memo: '팬 판 가운데가 아니라 받침 틀 위에 서서 가습실 무게를 받음'
+      });
+    });
+    sidePlate(items, 'humid_leg_brace', '가습실 다리 가로대 (5T 2겹)', [0.7, yA(42.7), 0], [D - 3.6, 5, 1], {
+      color: '#e8d8b0', memo: '다리판 흔들림 막이'
+    });
+
+    flatPlate(items, 'humid_drip_pan', '가습실 바깥 물받이 (5T 2겹 + 필름)', [8.1, yA(45.7), 0], [15.8, 1, D - 0.4], {
+      color: WET, memo: '안쪽 물받이가 샐 때를 위한 두 번째 겹 · 왼쪽 뒤에 S13'
+    });
+    [-1, 1].forEach(function (k) {
+      plate(items, 'humid_pan_rim_' + (k < 0 ? 'back' : 'front'), '바깥 물받이 턱 ' + (k < 0 ? '뒤' : '앞'), [8.1, yA(46.95), k * (half - 0.45)], [15.8, 1.5, 0.5], { color: WET, memo: '턱 높이 1.5' });
+    });
+    [['left', '왼쪽', 0.45], ['right', '오른쪽', 15.75]].forEach(function (r) {
+      sidePlate(items, 'humid_pan_rim_' + r[0], '바깥 물받이 턱 ' + r[1], [r[2], yA(46.95), 0], [D - 1.4, 1.5, 0.5], { color: WET, memo: '턱 높이 1.5' });
+    });
+    [-6, 6].forEach(function (z, i) {
+      skewer(items, 'humid_tray_skewer_' + (i + 1), '안쪽 물받이 굄대 (꼬치 Ø3mm)', [8.3, yA(46.35), z], 13.8, { rz: 90, memo: '안쪽 물받이를 3mm 띄움' });
+    });
+    flatPlate(items, 'humid_inner_tray', '가습실 안쪽 물받이 (5T + 필름)', [8.3, yA(46.75), 0], [14.2, 0.5, D - 1.6], {
+      color: WET, memo: '물통의 물을 혼자 다 받는 첫 번째 겹 · 약 370mL (v6.2 계산)'
+    });
+    [-1, 1].forEach(function (k) {
+      plate(items, 'humid_tray_rim_' + (k < 0 ? 'back' : 'front'), '안쪽 물받이 턱 ' + (k < 0 ? '뒤' : '앞'), [8.3, yA(47.95), k * (half - 1.05)], [14.2, 1.9, 0.5], { color: WET, memo: '턱 높이 1.9' });
+    });
+    [['left', '왼쪽', 1.45], ['right', '오른쪽', 15.15]].forEach(function (r) {
+      sidePlate(items, 'humid_tray_rim_' + r[0], '안쪽 물받이 턱 ' + r[1], [r[2], yA(47.95), 0], [D - 2.6, 1.9, 0.5], { color: WET, memo: '턱 높이 1.9' });
+    });
+    [3, 13].forEach(function (x, i) {
+      sidePlate(items, 'humid_foot_' + (i + 1), '가습실 받침 띠 ' + (i + 1) + ' (5T 2겹)', [x, yA(48), 0], [D - 3, 2, 1], { memo: '안쪽 물받이 안에서 가습실을 받침' });
+    });
+
+    var shell = { color: '#dbe9f5', opacity: 0.5 };
+    flatPlate(items, 'humid_box_bot', '가습실 바닥판', [8.25, yA(49.25), 0], [13.5, 0.5, 18], Object.assign({}, shell, {
+      cutouts: [[6, 7.9], [11, 7.9], [6, -7.9], [11, -7.9]].map(function (h, i) {
+        return { id: 'c_drain_' + (i + 1), shape: 'circle', u: n2(h[0] - 8.25), v: h[1], diameter: 1, label: '흘린 물 구멍 ' + (i + 1) };
+      }),
+      memo: '흘린 물이 안쪽 물받이로 내려가는 Ø1 구멍 4개'
+    }));
+    flatPlate(items, 'humid_box_top', '가습실 천장판', [8.25, yA(60.75), 0], [13.5, 0.5, 18], shell);
+    plate(items, 'humid_box_back', '가습실 뒷판', [8.25, yA(55), -8.75], [13.5, 11, 0.5], Object.assign({}, shell, {
+      cutouts: [{ id: 'c_humid_fan_wire', shape: 'circle', u: -3.5, v: 4.4, diameter: 0.8, label: '가습실 팬 선' }],
+      memo: '팬 선 구멍 Ø0.8은 v6.2 표에 없어 추가 · 선은 P-A 구멍으로 나감'
+    }));
+    put(items, 'acrylic_wall', 'humid_box_front', '가습실 앞판 (아크릴 3T)', [8.25, yA(55), 8.85], [13.5, 11, 0.3], {
+      material: 'acrylic_3t', color: '#9fd8ff', opacity: 0.18,
+      cutouts: [{ id: 'c_chute', shape: 'rect', u: 3.95, v: -0.9, w: 3.8, h: 3, label: '물길 구멍' }],
+      memo: '물통의 채움 선(빨간 테이프)이 앞에서 보임 · 투명이라 확인 창 7×10을 따로 내지 않음'
+    });
+    sidePlate(items, 'humid_box_left', '가습실 왼판 (팬 구멍)', [1.75, yA(55), 0.1], [17.2, 11, 0.5], Object.assign({}, shell, {
+      cutouts: [{ id: 'c_humid_fan', shape: 'circle', u: 0.1, v: 1, diameter: 7.2, label: '가습실 팬 구멍' }],
+      memo: '팬이 왼쪽 벽과의 틈에서 공기를 빨아들임'
+    }));
+    sidePlate(items, 'humid_box_right', '가습실 오른판 (문 구멍)', [14.75, yA(55), 0.1], [17.2, 11, 0.5], Object.assign({}, shell, {
+      cutouts: [{ id: 'c_humid_door', shape: 'rect', u: 0.1, v: -1, w: 10, h: 8, label: '가습실 문 구멍' }],
+      memo: '문 구멍 둘레에 스펀지 띠를 붙여 닫았을 때 습한 공기가 새지 않게 함'
+    }));
+
+    put(items, 'water_tub', 'humid_water_tray', '가습실 물통 (이음매 없는 통)', [9.3, yA(50.6), 0], [10.2, 2.2, 14.5], {
+      category: 'actuator', color: '#cfe8ff', fillH: 1.6, pin: '비전기 기구물',
+      memo: '빨간 채움 선까지 약 200mL · 물 채우는 구멍으로 손으로 부음'
+    });
+    [5.5, 3.8, 2.1, 0.4, -1.3, -3.0, -4.7, -6.4].forEach(function (wz, wi) {
+      put(items, 'humid_wick', 'humid_wick_' + (wi + 1), '가습 심지 ' + (wi + 1), [9.3, yA(54.7), wz], [9.6, 10, 0.8], {
+        matesWith: ['humid_water_tray'],
+        memo: '기화식 부직포+면필터 심지 8장 · 바람과 나란히 1.7cm 간격 · 맨 앞 1.1cm는 물이 떨어지는 자리'
+      });
+    });
+    put(items, 'fan_80_12v', 'fan_humid', '가습실 12V 팬 (80×80mm)', [3.06, yA(56), 0], [8, 2, 8], {
+      rx: 90, rz: 90, rotOrder: 'XYZ', flowArrow: false,
+      pin: 'D6 AOD4184 #3 (12V)', memo: '가습실 문이 열려 있을 때만 켬 · 심지 사이로 +X 방향 · 선은 P-A 구멍으로 140cm'
+    });
+    sidePlate(items, 'humid_door', '가습실 문 (열림 40°)', [18.71, yA(55.17), 0], [12, 10, 0.5], {
+      rx: -40, color: MOVING, opacity: 0.9,
+      memo: '위쪽 경첩, 바깥으로 열림 · 습한 공기를 아래 팬 쪽으로 돌리는 유도판 · 서보 D30'
+    });
+    put(items, 'servo_sg90', 'srv_humid_door', '가습실 문 서보 (SG90)', [15.6, yA(59.5), -7.58], [2.3, 2.9, 1.2], {
+      rx: 90, ry: -90, rotOrder: 'XYZ', pin: 'D30', memo: '가습실 오른판에 붙임 · 축이 문 경첩과 나란함 · 선은 P-A 구멍으로 135cm'
+    });
+
+    flatPlate(items, 'fill_chute', '물길 바닥 (얇게 깎은 판 + 필름)', [12.2, yA(52.53), 8.15], [3.6, 0.2, 3.74], {
+      rx: -27.94, color: WET, memo: '물 채우는 구멍 → 물통 · 28° 기울임 · 가습실 앞판에만 붙임 · v6.2보다 3mm 낮춰 앞판 구멍과 맞춤'
+    });
+    [-1.7, 1.7].forEach(function (dx, i) {
+      sidePlate(items, 'fill_chute_rim_' + (i + 1), '물길 옆 턱 ' + (i + 1), [12.2 + dx, yA(52.53) + 0.5 * Math.cos(27.94 * Math.PI / 180), 8.15 - 0.5 * Math.sin(27.94 * Math.PI / 180)], [3.74, 0.8, 0.2], {
+        rx: -27.94, rotOrder: 'XYZ', color: WET, memo: '물이 옆으로 넘치지 않게 함'
+      });
+    });
+    plate(items, 'fill_lid', '물 채우는 구멍 뚜껑', [12.2, yA(55), L.outF + 0.25], [5.4, 4.4, 0.5], {
+      color: MOVING, memo: '구멍 4×3을 덮음 · 안쪽 둘레에 스펀지 띠 · 물을 채울 때만 뺌'
+    });
+    put(items, 'basic_box', 'fill_lid_knob', '물 채우는 구멍 손잡이', [12.2, yA(55), L.outF + 0.9], [2.4, 0.6, 0.8], {
+      category: 'structure', color: '#2b303a', memo: '뚜껑 손잡이'
+    });
+  }
+
+  function pushKits(items, L, xA, yA) {
+    var s = L.spec;
+    var kit = [s.peltier.w, s.peltier.h, s.peltier.d];
+
+    put(items, 'peltier_kit_ch1', 'peltier_dehum', '제습 키트 (JK-A-CH1)', [xA(39.4), L.kitDryY, 0], kit, {
+      category: 'actuator', ry: -90, rotOrder: 'XYZ', color: '#4dabf7', pin: 'D3 (TEC) · D7 (작은 팬)',
+      matesWith: ['w_right_t', 'w_right_t_in', 'dehum_duct_1', 'dehum_duct_2', 'dehum_duct_3', 'dehum_eave', 'drip_tray_rim_2', 's_ntc1'],
+      memo: '차가운 작은 방열판이 안, 뜨거운 큰 방열판과 팬이 밖 · 핀이 세로라 물방울이 아래로 흐름'
+    });
+    [-2.35, 2.35].forEach(function (z, i) {
+      plate(items, 'dehum_duct_' + (i + 1), '제습 통로 ' + (i ? '앞' : '뒤') + ' 판', [xA(36.85), yA(62), z], [2.3, 7, 0.5], {
+        memo: '핀만 좁게 감싸는 굴뚝 · 위아래는 열어 둠'
+      });
+    });
+    sidePlate(items, 'dehum_duct_3', '제습 통로 왼쪽 판 (작은 팬 위)', [xA(35.45), yA(64.28), 0], [5.2, 2.45, 0.5], { memo: '작은 팬 바로 위를 막아 핀 사이로만 바람이 지나게 함' });
+    put(items, 'basic_box', 'dehum_eave', '필름 처마 (투명 필름)', [xA(37.25), yA(56.82), 0], [2, 0.1, 7.6], {
+      category: 'structure', color: '#bfe3ff', opacity: 0.6, rz: 37, matesWith: ['drip_tray_rim_2'],
+      memo: '벽 구멍을 타고 온 물을 물받이로 떨어뜨림 · v6.2의 2.2cm는 벽과 겹쳐 2.0cm로 줄이고 구멍 아래 모서리에 걸침'
+    });
+    flatPlate(items, 'dehum_shield', '더운 바람 가림판', [xA(42), yA(69.5), 0], [6, 0.5, 12], { memo: '제습 키트의 더운 바람이 외기 문으로 들어가지 않게 옆으로 돌림' });
+    [-5.75, 5.75].forEach(function (z, i) {
+      plate(items, 'dehum_shield_leg_' + (i + 1), '더운 바람 가림판 받침 ' + (i + 1), [xA(40.5), yA(68.5), z], [3, 1.5, 0.5], { memo: '오른벽 바깥면에 붙임' });
+    });
+
+    var rad = 5 * Math.PI / 180, cos5 = Math.cos(rad), sin5 = Math.sin(rad);
+    function onTray(lx, ly, lz) {
+      return [xA(30.8) + lx, yA(54.5) + ly * cos5 - lz * sin5, 2.06 + ly * sin5 + lz * cos5];
+    }
+    var tilt = { rx: 5, rotOrder: 'XYZ', color: WET };
+    flatPlate(items, 'w_drip_tray', '막이판 서랍 물받이 (5° 경사)', onTray(0, 0, 0), [13.6, 0.4, 16.5], Object.assign({}, tilt, {
+      memo: '제습 통로 아래 · 앞으로 5° 기울임 · 필름 한 장을 깖 · 앞 끝에는 턱이 없음'
+    }));
+    [-6.6, 6.6].forEach(function (lx, i) {
+      sidePlate(items, 'drip_tray_rim_' + (i + 1), '막이판 서랍 옆 턱 ' + (i + 1), onTray(lx, 0.8, -0.06), [16.38, 1.2, 0.4], Object.assign({}, tilt, { memo: '턱 높이 1.2' }));
+    });
+    plate(items, 'drip_tray_rim_3', '막이판 서랍 뒤 턱', onTray(0, 0.8, -8.05), [12.8, 1.2, 0.4], Object.assign({}, tilt, { memo: '턱 높이 1.2' }));
+    sidePlate(items, 'dehum_baffle', '제습 물방울 막이판', onTray(-5.8, 2.7, 0), [15.5, 5, 0.4], Object.assign({}, tilt, {
+      memo: '물방울이 FFU 팬 쪽으로 튀는 것을 막음 · 서랍에 붙어 함께 빠짐'
+    }));
+    put(items, 'acrylic_wall', 'drip_tray_front', '막이판 서랍 앞판 (아크릴 3T)', [xA(30.8), yA(56.18), L.outF + L.ta / 2], [14.6, 7.5, L.ta], {
+      material: 'acrylic_3t', color: '#9fd8ff', opacity: 0.3,
+      cutouts: [{ id: 'c_drain', shape: 'circle', u: 5.4, v: -2.3, diameter: 0.9, label: '배수 호스 구멍' }],
+      memo: 'v6.2의 높이 3.5로는 5cm 막이판이 못 빠져서 7.5로 키움 · 투명이라 통로가 보임'
+    });
+    [[24.6, '왼쪽'], [37.7, '오른쪽']].forEach(function (r, i) {
+      sidePlate(items, 'drip_rail_' + (i + 1), '막이판 서랍 레일 ' + r[1], onTray(r[0] - 30.8, -0.45, -0.15), [16, 0.5, 0.6], { rx: 5, rotOrder: 'XYZ', color: '#c3ccd8', memo: i ? '오른벽 안쪽에 붙임' : '받침 기둥 2개 위에 붙임' });
+    });
+    [[-5, 54.38], [7.5, 53.28]].forEach(function (g, i) {
+      plate(items, 'dehum_leg_' + (i + 1), '막이판 서랍 받침 기둥 ' + (i + 1), [xA(24.6), mid(L.plateTop, yA(g[1])), g[0]], [0.8, n2(yA(g[1]) - L.plateTop), 0.8], { color: '#c3ccd8', memo: '중단 칸막이(M5) 바로 오른쪽에 섬' });
+    });
+
+    hose(items, 'pipe_drain', '응결수 배수 호스 Ø9', [
+      [xA(36.2), yA(53.88), L.outF], [xA(36.2), yA(53.88), L.outF + 0.8], [xA(36.2), yA(53.88), L.outF + 1.9], [xA(50), 29, 15], [xA(50), 2.5, 15]
+    ], 0.9, 1.5, {
+      color: '#16a34a', opacity: 0.85, pin: '호스', matesWith: ['bottle_drain', 'w_drip_tray'],
+      memo: '서랍의 가장 낮은 앞 구석 → 응결수 병 · 계속 내리막 · 끝을 물에 1.2cm 담가 공기가 거꾸로 들어오지 않게 함'
+    });
+    put(items, 'water_bottle', 'bottle_drain', '응결수 병 500ml', [xA(50), 10.8, 15], [6.5, 21, 6.5], { memo: '처음에 물 3cm를 넣음 · 뚜껑에 호스 구멍과 공기 구멍' });
+    flatPlate(items, 'bottle_tray', '응결수 병 쟁반', [xA(50), 0.25, 15], [8, 0.5, 8], { color: WET, memo: '안쪽에 필름 한 장' });
+    [-1, 1].forEach(function (k, i) {
+      plate(items, 'bottle_tray_rim_' + (i + 1), '응결수 병 쟁반 턱 ' + (k < 0 ? '뒤' : '앞'), [xA(50), 1.25, 15 + k * 3.75], [8, 1.5, 0.5], { color: WET, memo: '턱 높이 1.5' });
+      sidePlate(items, 'bottle_tray_rim_' + (i + 3), '응결수 병 쟁반 턱 ' + (k < 0 ? '왼쪽' : '오른쪽'), [xA(50) + k * 3.75, 1.25, 15], [7, 1.5, 0.5], { color: WET, memo: '턱 높이 1.5' });
+    });
+
+    put(items, 'peltier_kit_ch1', 'peltier_heat', '재가열 키트 (JK-A-CH1)', [xA(37.6), L.kitHeatY, 0], kit, {
+      category: 'actuator', ry: 90, rz: 90, rotOrder: 'XYZ', color: '#f0907a', pin: 'D5 (TEC)',
+      matesWith: ['w_right_t', 'w_right_t_in', 'dew_tray', 'dew_tray_rim_1', 'dew_tray_rim_2', 'dew_tray_rim_3', 's_ntc2'],
+      memo: '뜨거운 큰 방열판이 안, 차가운 작은 방열판이 밖 · 90° 돌려 핀이 가로 · 더운 바람이 앞뒤로 나가 위의 물받이를 데우지 않음 · 최대 30%'
+    });
+    flatPlate(items, 'dew_tray', '재가열 키트 이슬 받이', [xA(41.25), yA(40.75), 0], [4.5, 0.5, 8], { color: WET, memo: '바깥 작은 방열판에 맺힌 이슬이 LCD #3과 RC522 #1로 떨어지지 않게 받음' });
+    [-1, 1].forEach(function (k, i) {
+      plate(items, 'dew_tray_rim_' + (i + 1), '이슬 받이 턱 ' + (k < 0 ? '뒤' : '앞'), [xA(41.25), yA(41.25), k * 3.75], [4.5, 0.5, 0.5], { color: WET, memo: '턱 높이 0.5' });
+      sidePlate(items, 'dew_tray_rim_' + (i + 3), '이슬 받이 턱 ' + (k < 0 ? '왼쪽' : '오른쪽'), [xA(41.25) + k * 2, yA(41.25), 0], [7, 0.5, 0.5], { color: WET, memo: '턱 높이 0.5' });
+    });
+
+    put(items, 'ntc_bead', 's_ntc1', 'S11 NTC (제습 방열판 온도 센서)', [xA(38.1), yA(59.4), 2.95], [0.6, 0.6, 0.6], {
+      category: 'sensor', color: '#1b1e23', pin: 'A0',
+      memo: '제습 키트 작은 방열판의 볼트 탭에 붙임 · 얼음과 팬 멈춤을 알아챔 · 선은 P-K4 구멍 110cm'
+    });
+    put(items, 'ntc_bead', 's_ntc2', 'S12 NTC (재가열 방열판 온도 센서)', [xA(37.65), yA(42), 4.95], [0.6, 0.6, 0.6], {
+      category: 'sensor', color: '#1b1e23', pin: 'A1',
+      memo: '재가열 키트 큰 방열판 옆면에 붙임 · 과열을 알아챔 · 선은 P-K7 구멍 100cm'
+    });
+  }
+
+  function pushAirShower(items, L) {
+    var s = L.spec, sh = s.shower, t = L.t, cx = L.dX, cy = L.showerY;
+    var outer = n2(sh.inner + t * 2), edge = n2(sh.inner / 2 + t / 2);
+
+    [
+      ['as_inner', '에어샤워 안쪽 통', L.showerInnerZ, sh.innerDepth, '바람이 노즐 벽 전체로 퍼지는 2cm 공간'],
+      ['as_frame', '에어샤워 필터 틀', L.showerFrameZ, sh.frameT, '마스크 필터를 끼우는 틀 · 앞뒤 이음매는 글루건으로 막음'],
+      ['as_outer', '에어샤워 바깥 통', L.showerOuterZ, sh.outerDepth, 'P12 Pro가 뒤에 들어가는 통 · 필터를 갈 때 뒤로 뺌']
+    ].forEach(function (b) {
+      flatPlate(items, b[0] + '_top', b[1] + ' 위', [cx, cy + edge, b[2]], [outer, t, b[3]], { opacity: 0.65, memo: b[4] });
+      flatPlate(items, b[0] + '_bot', b[1] + ' 아래', [cx, cy - edge, b[2]], [outer, t, b[3]], { opacity: 0.65, memo: b[4] });
+      sidePlate(items, b[0] + '_left', b[1] + ' 왼쪽', [cx - edge, cy, b[2]], [b[3], sh.inner, t], { opacity: 0.65, memo: b[4] });
+      sidePlate(items, b[0] + '_right', b[1] + ' 오른쪽', [cx + edge, cy, b[2]], [b[3], sh.inner, t], { opacity: 0.65, memo: b[4] });
+    });
+    var stopZ = n2(L.outB - sh.innerDepth - sh.frameT - 1), stopEdge = n2(sh.inner / 2 - t / 2);
+    [-1, 1].forEach(function (k) {
+      flatPlate(items, 'as_stop_' + (k < 0 ? 'bot' : 'top'), '팬 앞 받침 띠 ' + (k < 0 ? '아래' : '위'), [cx, cy + k * stopEdge, stopZ], [sh.inner, t, 2], { memo: '팬과 필터 사이를 2cm 벌림' });
+      sidePlate(items, 'as_stop_' + (k < 0 ? 'left' : 'right'), '팬 앞 받침 띠 ' + (k < 0 ? '왼쪽' : '오른쪽'), [cx + k * stopEdge, cy, stopZ], [2, n2(sh.inner - t * 2), t], { memo: '팬과 필터 사이를 2cm 벌림' });
+    });
+    put(items, 'mask_filter', 'hepa_airshower', '에어샤워 마스크 필터 (덴탈 마스크 한 장)', [cx, cy, L.showerMaskZ], [sh.inner, sh.maskT, sh.inner], {
+      category: 'actuator', color: '#eef6fb', rx: 90, pin: '패시브',
+      memo: '팬이 미는 쪽에 평평하게 끼움 · 구멍에서 약 1.6~1.9m/s (v6.2 계산)'
+    });
+    put(items, 'fan_120', 'fan_airshower', '에어샤워 팬 (P12 Pro #3)', [cx, cy, L.showerFanZ], [s.fan.w, s.fan.h, s.fan.d], {
+      rx: -90, flowArrow: false, cableStub: false, pin: 'D12 PWM', memo: '뒷벽 밖 상자 맨 바깥 · 팬 → 마스크 → 노즐 25개 → 서는 자리 · TACH D2'
+    });
+    [-3.5, 3.5].forEach(function (dy, i) {
+      skewer(items, 'as_guard_' + (i + 1), '팬 막음 꼬치 (Ø3mm)', [cx, cy + dy, n2(L.outB - L.showerDepth - 0.15)], 13.2, { rz: 90, memo: '팬이 뒤로 빠지지 않게 하고 손가락을 막음' });
+    });
+    var legH = n2(cy - edge - t / 2);
+    [-5.6, 5.6].forEach(function (dx, i) {
+      sidePlate(items, 'as_leg_' + (i + 1), '팬 상자 다리판 ' + (i ? '오른쪽' : '왼쪽') + ' (5T 2겹)', [cx + dx, legH / 2, L.showerOuterZ], [sh.outerDepth, legH, 1], { memo: '책상에서 팬 상자를 받침' });
+    });
+    plate(items, 'as_leg_brace', '팬 상자 다리 가로대 (5T 2겹)', [cx, 3, L.showerOuterZ], [10.2, 3, 1], { memo: '다리판 흔들림 막이' });
+
+    [[-1, '왼쪽', L.dL + 0.5], [1, '오른쪽', L.dR - 0.5]].forEach(function (b, i) {
+      sidePlate(items, 'd_floor_rail_' + (i + 1), 'D 바닥 받침 ' + b[1] + ' (5T 2겹)', [b[2], L.floorBot - 0.5, 0], [L.D - 0.4, 1, 1], { memo: '에어샤워실 바닥판을 양옆에서 받침' });
+    });
+    sidePlate(items, 'd_floor_rib', 'D 바닥 받침 가운데 (5T 2겹)', [cx, mid(L.baseTop, L.floorBot), -1.4], [L.D - 3.2, n2(L.floorBot - L.baseTop), 1], { memo: '바닥 처짐 막기 · 앞 3cm는 조작부 선이 지나는 자리' });
+
+    [
+      ['rear', '뒤', -7.4, 12.4, 4, 8, [-0.667, 0.667]],
+      ['front', '앞', 7.7, 11.9, 3.4, 7, [0]]
+    ].forEach(function (g) {
+      var gy = n2(L.floorTop + g[3] - 8);
+      g[6].forEach(function (dz, i) {
+        skewer(items, 'grille_' + g[0] + '_bar_' + (i + 1), '배기 그릴 살 ' + g[1] + ' (꼬치 Ø3mm)', [L.outR - t / 2, gy, g[2] + dz], g[5], { memo: '그릴 구멍에 세로로 끼움' });
+      });
+      put(items, 'mask_filter', 'grille_' + g[0] + '_mask', '배기 그릴 겉감 ' + g[1] + ' (마스크 겉감 한 겹)', [L.outR + 0.05, gy, g[2]], [g[5] + 0.6, 0.1, g[4] + 0.6], {
+        category: 'structure', color: '#cfe8ff', rz: -90, memo: '그릴보다 사방 0.3cm 넓게 바깥면에 붙임 · 가운데 필터와 안감은 뺌'
+      });
+    });
+    put(items, 'basic_box', 'd_stand_mark', '서는 자리 표시 (스티커)', [L.dL + 2.6, L.floorTop + 0.05, 0.5], [4, 0.1, 4.5], {
+      category: 'structure', color: '#ffd43b', memo: '사람 모형이 서는 4×4.5 자리 · S10이 보는 곳 · 바깥문이 닿지 않음'
+    });
+
+    flatPlate(items, 's_us_shelf', 'S10 선반', [L.dL + 2.9, L.floorTop + 2.75, L.zF - 0.925], [5.8, 0.5, 1.25], {
+      memo: '초음파 면 앞으로 나오지 않게 깊이를 1.7에서 1.25로 줄임 · 앞판과 3mm 벌려 핀과 커넥터가 내려감'
+    });
+    sidePlate(items, 's_us_post', 'S10 선반 받침', [L.dL + 5.55, L.floorTop + 1.25, L.zF - 0.925], [1.25, 2.5, 0.5], { memo: '선반을 오른쪽으로 늘린 만큼 바닥에서 받침' });
+    put(items, 'hcsr04', 's_us', 'S10 HC-SR04 (에어샤워 재실 센서)', [L.dL + 3.5, L.floorTop + 4, L.zF - 0.8], [4.5, 2, 1.5], {
+      ry: 180, rotOrder: 'XYZ', pin: 'D34/35', matesWith: ['s_us_shelf'],
+      memo: 'D 바닥 위 4cm · 초음파 면(-Z)이 서는 자리를 봄 · S15 기판 메아리를 줄이려고 v6.2보다 오른쪽으로 0.9cm · 선은 P-D 구멍 95cm'
+    });
+    put(items, 'estop_button', 'btn_estop_mock', '비상 정지 버튼 모형 (에어샤워실)', [L.dL + 0.63, L.floorTop + 10.2, L.zF - 2], [3, 1.5, 2.2], {
+      category: 'structure', rx: -180, rz: -90, rotOrder: 'XYZ', pin: '연결 안 함 (모형)',
+      memo: '안쪽 문 옆 칸막이 · 단추가 에어샤워실(+X)을 봄'
+    });
+  }
+
+  function pushDoorway(items, L) {
+    var zP = n2(L.zF + L.t), y = 4;
+    plate(items, 'w_ctrl_panel', '조작부 판 (에어샤워실 바닥 아래 정면)', [mid(L.partX, L.outR), L.seamFloor / 2, L.zF + L.t / 2], [L.outR - L.partX, L.seamFloor, L.t], {
+      color: '#f1f3f5',
+      cutouts: [
+        { id: 'c_rfid2', shape: 'rect', u: n2(L.dX - 1.15 - mid(L.partX, L.outR)), v: n2(y - L.seamFloor / 2), w: 0.5, h: 2.2, label: 'RC522 #2 선 구멍' },
+        { id: 'c_estop', shape: 'rect', u: n2(L.dX + 1.1 - mid(L.partX, L.outR)), v: n2(2.15 - L.seamFloor / 2), w: 1.2, h: 0.5, label: '비상 정지 버튼 선 구멍' },
+        { id: 'c_touch', shape: 'rect', u: n2(L.dX + 4.5 - mid(L.partX, L.outR)), v: n2(2.3 - L.seamFloor / 2), w: 1.0, h: 0.5, label: '터치 센서 선 구멍' }
+      ],
+      memo: '[L 하단] RC522 #2 · 비상 정지 버튼 · 터치 센서를 모으는 판 · 구멍은 실물을 대 보고 확정'
+    });
+    put(items, 'rc522', 's_rfid_2', 'RC522 #2 (나가기 RFID 리더)', [L.dX - 3.5, y, zP + 0.25], [6, 4, 0.5], {
+      rz: 90, rotOrder: 'XYZ', pin: '파이 GPIO7 (CE1)',
+      memo: '조작부 맨 왼쪽 · 안테나 면(+Z)이 앞 · 6가닥은 24-3 구멍으로 #1에서 이음 55cm, CE1은 24-2 구멍 65cm'
+    });
+    put(items, 'estop_button', 'btn_estop_out', '비상 정지 시연 버튼 (YFROBOT A2)', [L.dX + 1.1, y, zP + 0.63], [3, 1.5, 2.2], {
+      rx: 90, ry: 90, rotOrder: 'XYZ', pin: 'D33', memo: '조작부 두 번째 · 단추(+Z)가 앞 · LOW = 누름 · 선은 24-2 구멍 60cm'
+    });
+    put(items, 'touch_smartkit', 's_touch', '터치 SMARTKIT (황색등 전환 센서)', [L.dX + 4.5, y, zP + 0.45], [2.4, 0.9, 2], {
+      category: 'sensor', color: '#1c5fb0', rx: 90, ry: 90, rotOrder: 'XYZ', pin: 'D37', memo: '조작부 세 번째 · 손대면 황색등이 켜지고 꺼짐 · 선은 24-2 구멍 60cm'
+    });
+    put(items, 'rc522', 's_rfid', 'RC522 #1 (들어가기 RFID 리더)', [L.outR + 0.25, L.floorTop + 11.3, L.zF - 4], [6, 4, 0.5], {
+      rx: 90, ry: 90, rotOrder: 'XYZ', pin: '파이 SPI (CE0)',
+      memo: '바깥문 옆 바깥면 · 안테나 면(+X)이 밖 · LCD #3 바로 아래, 앞 배기 그릴 위 · 선 60cm'
+    });
+    put(items, 'lcd1602_i2c', 'lcd_enter', 'LCD1602 #3 (들어가기 안내)', [L.outR + 1, L.floorTop + 16.6, L.zF - 4], [8, 3.6, 1.9], {
+      ry: 90, rotOrder: 'XYZ', pin: 'D31/32', memo: '바깥문 옆 바깥면 · 화면이 밖(+X)을 봄 · 백팩 두께만큼 2×3.6 받침으로 띄움 · 선 65cm'
+    });
+  }
+
+  function pushControlBox(items, L) {
+    function X(v) { return n2(L.outR + v - 39); }
+    flatPlate(items, 'ctrl_shelf_bot', '제어부 아래층 판', [X(54), 0.25, -15], [20, 0.5, 12], { color: '#dfe6f0', memo: '오른쪽 뒤, 물과 떨어진 자리' });
+    flatPlate(items, 'ctrl_shelf_top', '제어부 위층 판', [X(54), 5.5, -15], [20, 0.5, 12], { color: '#dfe6f0', memo: '제어부 2층 선반' });
+    [
+      [44.3, -20.7], [63.7, -20.7], [44.3, -9.3], [63.7, -9.3]
+    ].forEach(function (cp, ci) {
+      plate(items, 'ctrl_post_' + (ci + 1), '제어부 기둥 ' + (ci + 1), [X(cp[0]), 2.875, cp[1]], [0.5, 4.75, 0.5], { color: '#c3ccd8', memo: '아래층과 위층 사이' });
+    });
+    put(items, 'control_box', 'ctrl_box', '제어부 외곽 (20×12×11)', [X(54), 5.5, -15], [20, 11, 12], {
+      opacity: 0.14, ignoreHit: true, memo: '제어부가 차지하는 자리 표시 (실물 상자 없음) · 물이 지나는 곳과 분리'
+    });
+    put(items, 'arduino_mega', 'ctrl_mega', 'Arduino Mega 2560', [X(49.6), 6.4, -12], [10.15, 1.26, 5.33], { pin: 'USB Serial', memo: '센서 수집과 제어 (제어부 위층)' });
+    put(items, 'mega_sensor_shield_v2', 'ctrl_mega_shield', 'Mega Sensor Shield V2.0', [X(49.6), 8.0, -12], [10, 2, 5.8], { pin: 'Mega 적층', memo: 'V·G·S 헤더 확장 쉴드' });
+    put(items, 'rpi4', 'ctrl_pi', 'Raspberry Pi 4 (관제)', [X(59.3), 6.73, -12], [8.5, 1.95, 5.6], { pin: '5V 3A', memo: '관제 화면, S1, RC522 #1·#2, 부저 (제어부 위층)' });
+    put(items, 'sensor_rail_5v', 'ctrl_sensor_rail', '5V 2A 센서 레일 (MB-102)', [X(53.25), 6.2, -17.8], [16.5, 0.9, 5.5], { pin: '5V 2A', memo: '센서와 LCD 2개의 5V' });
+    flatPlate(items, 'ctrl_bb_shelf', '미니 브레드보드 받침', [X(41.6), 5.5, -12], [4.8, 0.5, 5], { color: '#dfe6f0', memo: '위층 판 왼쪽에 덧댄 판' });
+    put(items, 'mini_breadboard_170', 'ctrl_mini_bb', '미니 브레드보드 170구 (NTC 10kΩ×2)', [X(41.6), 6.2, -12], [3.5, 0.9, 4.6], { pin: 'A0/A1', memo: 'S11·S12 분압 저항 자리' });
+    put(items, 'fan_board_12v', 'ctrl_fan_board', '12V 5A 팬 보드 (만능기판 #2)', [X(49.1), 1.25, -17.2], [9, 1.5, 7], { pin: '12V 5A', memo: 'FFU·에어샤워·가습실 팬 분배 보드' });
+    put(items, 'servo_board_5v', 'ctrl_servo_board', '5V 3A 서보 보드 (만능기판 #1)', [X(58.9), 1.25, -17.2], [9, 1.5, 7], { pin: '5V 3.1A', memo: '서보 7개 분배 보드' });
+    [
+      [1, 46.1, 'D3 제습 TEC'], [2, 49.4, 'D5 재가열 TEC'], [3, 52.7, 'D6 가습실 팬'], [4, 56.0, 'D7 제습 작은 팬']
+    ].forEach(function (mf) {
+      put(items, 'mosfet_hw532', 'ctrl_mosfet_' + mf[0], 'AOD4184 #' + mf[0] + ' (' + mf[2] + ')', [X(mf[1]), 1.1, -11.3], [3.4, 1.2, 1.7], {
+        ry: -90, pin: mf[2], memo: '90° 돌려 4개를 한 줄로 둠 · v6.2의 4번은 퓨즈 자리와 겹쳐 옮김'
+      });
+    });
+    put(items, 'fuse_block_12v', 'ctrl_fuse_block', '12V 10A 퓨즈·레버 분배', [X(60.8), 1.3, -11.4], [5.4, 1.6, 3.2], { pin: '12V 10A', memo: 'ATO 7.5A와 2A 퓨즈, PCT 레버 커넥터' });
+    plate(items, 'ctrl_led_plate', '상태 표시등 받침판', [X(62.6), 8.125, -8.75], [2.4, 5.75, 0.5], { memo: '위층 판 앞 모서리에 붙임 · 파이의 단자 자리를 피함' });
+    put(items, 'rgb_led', 'ctrl_led', '상태 표시등 (RGB LED)', [X(62.6), 9.9, -7.8], [2.4, 1.26, 2], { rx: 90, rotOrder: 'XYZ', pin: 'D41~D43', memo: '제어부 앞면 · 정상, 주의, 정지 색 표시' });
+  }
+
   function buildModularCleanroom() {
     var L = layout();
     var s = L.spec;
     var t = L.t;
     var W = L.W, D = L.D;
     var items = [];
-    var white = 'formax_white_5t';
-    var backCenterY = mid(L.baseTop, L.roofBot);
-    var backH = n2(L.roofBot - L.baseTop);
+    var white = WHITE;
     var rightX = n2(L.dR + t / 2);
-    var doorOpenW = n2(s.doorW - s.doorLap * 2);
-    var doorOpenH = n2(s.doorH - s.doorLap * 2);
+    function yA(v) { return n2(L.plateTop + v - 35.5); }
+    function xA(v) { return n2(L.aR + v - 38); }
+    function yB(v) { return n2(L.floorTop + v - 8); }
 
-    /* --- 1. 구조 · 벽체 (동료 v5.3 전폭 A 상류 챔버 구조 통일) --- */
+    /* --- 1. 구조 · 벽체 (동료 v6.2 배치 · 내 L/M/T 3단 외벽) --- */
     items.push(C('floor_panel', {
       id: 'w_floor_base', name: '하부 베이스 바닥판',
       x: L.outX, y: t / 2, z: L.shellZ, sx: L.outW, sy: t, sz: L.shellD,
@@ -303,7 +693,7 @@
       id: 'w_floor_d', name: 'D구역 에어샤워 바닥판',
       x: L.dX, y: L.floorTop - t / 2, z: 0, sx: s.airshowerW, sy: t, sz: D,
       material: white, color: '#dfe6f0',
-      memo: '에어샤워실 바닥 (B구역 바닥판 윗면과 같은 높이 Y=8.0)'
+      memo: '구멍 없는 평평한 바닥 (B구역 바닥판 윗면과 같은 높이 Y=8.0)'
     }));
     pushHepaLedge(items, L, 'w_');
     items.push(C('floor_panel', {
@@ -323,21 +713,29 @@
       x: L.outX, y: mid(L.roofBot, L.roofTop), z: L.shellZ, sx: L.outW, sy: t, sz: L.shellD,
       material: white, color: '#e6ebf2',
       cutouts: [
-        { id: 'c_intake', shape: 'rect', u: n2(L.dX - L.outX), v: L.shellZ, w: s.intake, h: s.intake, label: '외기 흡입구' }
+        { id: 'c_intake', shape: 'rect', u: n2(L.intakeX - L.outX), v: L.shellZ, w: s.intake, h: s.intake, label: '외기 흡입구' }
       ],
-      memo: '외기 필터 카세트 12×12cm 장착 천장'
+      memo: '외기 필터 카세트 12×12가 밑에서 받치는 10×10 흡입구'
     }));
 
     items.push(tierWall('L', L.baseTop, L.seamDeck, {
       id: 'w_back_l', name: 'L2 뒷벽 하단', x: L.outX, z: L.backZ, sx: L.outW, sz: t,
       cutouts: function (y) {
-        return [
-          { id: 'c_cable_back', shape: 'circle', u: n2(12.0 - L.outX), v: n2(22.0 - y), diameter: 1.6, label: '카메라/센서 그로밋' },
-          { id: 'c_as_fan', shape: 'circle', u: n2(L.dX - L.outX), v: n2(L.showerY - y), diameter: s.fan.bore, label: '에어샤워 P12 Pro 측면 송풍구' },
-          sdpBackCutout(L, L.outX, y)
+        var list = [
+          grommetCutout(L, L.outX, y),
+          sdpBackCutout(L, L.outX, y),
+          { id: 'c_cable_24_2', shape: 'rect', u: n2(L.dX + 3 - L.outX), v: n2(2.5 - y), w: 3, h: 2, label: '24-2번 조작부 선 구멍' },
+          { id: 'c_cable_pd', shape: 'rect', u: n2(L.dX + 4 - L.outX), v: n2(yB(22) - y), w: 2, h: 1, label: 'P-D 선 구멍' },
+          { id: 'c_cable_pc', shape: 'rect', u: n2(W / 2 - L.outX), v: n2(4 - y), w: 2, h: 1, label: 'P-C 선 구멍' }
         ];
+        for (var j = 0; j < 5; j++) {
+          for (var i = 0; i < 5; i++) {
+            list.push({ id: 'c_nozzle_' + (j * 5 + i + 1), shape: 'circle', u: n2(L.dX - 5.1 + i * 1.8 - L.outX), v: n2(L.showerY - 5 + j * 2.5 - y), diameter: 1, label: '노즐 ' + (j * 5 + i + 1) });
+          }
+        }
+        return list;
       },
-      memo: 'B 청정 구역 + D 에어샤워 + C 리턴 뒷벽 · 선 구멍 P-D, P-C는 배선할 때 실물에 맞춰 뚫음'
+      memo: 'B 청정 구역 + D 에어샤워 + C 리턴 뒷벽 · 에어샤워 노즐 Ø1 25개(가로 1.8, 세로 2.5 간격)'
     }));
     items.push(tierWall('L', L.baseTop, L.seamDeck, {
       id: 'w_left_l', name: 'L3 왼벽 하단', x: -t / 2, z: 0, sx: D, sz: t, ry: 90,
@@ -352,18 +750,19 @@
       id: 'w_right_l', name: 'L4 오른벽 하단 (에어샤워 외문)', x: rightX, z: 0, sx: D, sz: t, ry: 90,
       cutouts: function (y) {
         return [
-          { id: 'c_out_door', shape: 'rect', u: 0, v: n2(L.doorY - y), w: doorOpenW, h: doorOpenH, label: '외부 출입문' },
-          { id: 'c_exhaust_1', shape: 'rect', u: 7.4, v: n2(L.floorTop + 4.4 - y), w: 4.0, h: 8.0, label: '에어샤워 배기 그릴 뒤' },
-          { id: 'c_exhaust_2', shape: 'rect', u: -7.7, v: n2(L.floorTop + 2.4 - y), w: 3.4, h: 4.0, label: '에어샤워 배기 그릴 앞' }
+          { id: 'c_out_door', shape: 'rect', u: -s.door.z, v: n2(L.doorY - y), w: s.door.w, h: s.door.h, label: '바깥문' },
+          { id: 'c_exhaust_1', shape: 'rect', u: 7.4, v: n2(yB(12.4) - y), w: 4.0, h: 8.0, label: '에어샤워 배기 그릴 뒤' },
+          { id: 'c_exhaust_2', shape: 'rect', u: -7.7, v: n2(yB(11.9) - y), w: 3.4, h: 7.0, label: '에어샤워 배기 그릴 앞' },
+          { id: 'c_cable_24_3', shape: 'rect', u: -5.2, v: n2(4 - y), w: 2, h: 1, label: '24-3번 RC522 이음 선 구멍' }
         ];
       },
-      memo: '에어샤워실 외부 출입문 개구부 · 문 양옆 배기 그릴로 분사 공기 배출'
+      memo: '바깥문 구멍 5×8과 문 양옆 배기 그릴 · 24-3번은 바닥 아래 공간으로 이어짐'
     }));
     items.push(tierWall('L', L.baseTop, L.seamDeck, {
       id: 'w_partition_bd', name: 'L5 B↔D 내부 칸막이 (에어샤워 내문)', x: L.partX, z: 0, sx: D, sz: t, ry: 90,
       cutouts: function (y) {
         return [
-          { id: 'c_in_door', shape: 'rect', u: 0, v: n2(L.doorY - y), w: doorOpenW, h: doorOpenH, label: '내부 출입문' }
+          { id: 'c_in_door', shape: 'rect', u: -s.door.z, v: n2(L.doorY - y), w: s.door.w, h: s.door.h, label: '안쪽 문' }
         ];
       },
       memo: '청정 구역과 에어샤워실 분리 칸막이 · 위 끝은 M5와 맞닿음'
@@ -371,7 +770,7 @@
 
     items.push(tierWall('M', L.seamDeck, L.seamPlate, {
       id: 'w_back_m', name: 'M2 뒷벽 중단', x: L.outX, z: L.backZ, sx: L.outW, sz: t,
-      memo: 'HEPA·분배 공간 뒷벽 · 선 구멍 P-M(팬 판 위)은 배선할 때 실물에 맞춰 뚫음'
+      memo: 'HEPA·분배 공간 뒷벽 (구멍 없음) · P-M 선 구멍은 이음선 위 T2에 있음'
     }));
     items.push(tierWall('M', L.seamDeck, L.seamPlate, {
       id: 'w_left_m', name: 'M3 왼벽 중단', x: -t / 2, z: 0, sx: D, sz: t, ry: 90,
@@ -388,29 +787,40 @@
 
     items.push(tierWall('T', L.seamPlate, L.roofBot, {
       id: 'w_back_t', name: 'T2 뒷벽 상단', x: L.outX, z: L.backZ, sx: L.outW, sz: t,
-      memo: 'A 상류 챔버 뒷벽 · 선 구멍 P-A(가습실 뒤)는 배선할 때 실물에 맞춰 뚫음'
-    }));
-    items.push(tierWall('T', L.seamPlate, L.roofBot, {
-      id: 'w_left_t', name: 'T3 왼벽 상단 (덕트·가습 배관 타공)', x: -t / 2, z: 0, sx: D, sz: t, ry: 90,
       cutouts: function (y) {
         return [
-          { id: 'c_duct_hi', shape: 'rect', u: -L.ductZ, v: n2(L.ductHighY - y), w: s.ductW, h: 2.8, label: '리턴 통로 상' },
-          { id: 'c_humid_feed', shape: 'circle', u: 4.5, v: n2(51.0 - y), diameter: 1.2, label: '가습 급수관' },
-          { id: 'c_humid_over', shape: 'circle', u: -5.8, v: n2(48.0 - y), diameter: 1.0, label: '가습 넘침 호스' }
+          { id: 'c_cable_pa', shape: 'rect', u: n2(8 - L.outX), v: n2(yA(52) - y), w: 2, h: 1, label: 'P-A 선 구멍 (가습실 뒤)' },
+          { id: 'c_cable_pm', shape: 'rect', u: n2(W / 2 - L.outX), v: n2(yA(36.3) - y), w: 2, h: 1, label: 'P-M 선 구멍 (팬 판 위)' }
         ];
       },
-      memo: '재순환 통로 상부 연결 및 급수·넘침 배관 벽'
+      memo: 'A 상류 챔버 뒷벽 · P-A는 D6·D30·S13, P-M은 P12 Pro 2개의 선'
     }));
     items.push(tierWall('T', L.seamPlate, L.roofBot, {
-      id: 'w_right_t', name: 'T4 오른벽 상단 (제습·재가열 타공)', x: rightX, z: 0, sx: D, sz: t, ry: 90,
+      id: 'w_left_t', name: 'T3 왼벽 상단', x: -t / 2, z: 0, sx: D, sz: t, ry: 90,
       cutouts: function (y) {
         return [
-          { id: 'c_kit_dry', shape: 'rect', u: 0, v: n2(L.kitDryY - y), w: s.peltier.openW, h: s.peltier.openH, label: '제습 키트 JK-A-CH1 관통' },
-          { id: 'c_kit_heat', shape: 'rect', u: 0, v: n2(L.kitHeatY - y), w: s.peltier.openW, h: s.peltier.openH, label: '재가열 키트 JK-A-CH1 관통' }
+          { id: 'c_duct_hi', shape: 'rect', u: -L.ductZ, v: n2(L.ductHighY - y), w: s.ductW, h: s.ductTopHoleH, label: '리턴 통로 상' }
         ];
       },
-      memo: '동료 v5.3 우측 벽 제습(Y=60)·재가열(Y=45) 펠티어 장착 벽'
+      memo: '재순환 통로 위쪽 연결 벽 · 급수관과 넘침 호스 구멍은 v6.2에서 없어짐'
     }));
+    [
+      ['w_right_t', 'T4 오른벽 상단 (키트 벽 바깥 겹)', rightX, L.seamPlate],
+      ['w_right_t_in', 'T4 오른벽 상단 (키트 벽 안쪽 겹)', n2(L.aR + t / 2), L.plateTop]
+    ].forEach(function (k) {
+      items.push(tierWall('T', k[3], L.roofBot, {
+        id: k[0], name: k[1], x: k[2], z: 0, sx: D, sz: t, ry: 90,
+        cutouts: function (y) {
+          return [
+            { id: 'c_kit_dry', shape: 'rect', u: 0, v: n2(L.kitDryY - y), w: s.peltier.holeLong, h: s.peltier.holeShort, label: '제습 키트 구멍' },
+            { id: 'c_kit_heat', shape: 'rect', u: 0, v: n2(L.kitHeatY - y), w: s.peltier.holeShort, h: s.peltier.holeLong, label: '재가열 키트 구멍 (90° 돌림)' },
+            { id: 'c_cable_pk4', shape: 'rect', u: 7, v: n2(L.kitDryY - y), w: 2, h: 1, label: 'P-K4 선 구멍' },
+            { id: 'c_cable_pk7', shape: 'rect', u: 6, v: n2(L.kitHeatY - y), w: 2, h: 1, label: 'P-K7 선 구멍' }
+          ];
+        },
+        memo: '키트 2개의 무게를 받는 5T 두 겹 벽 · 두 장을 겹쳐 한 번에 뚫음 · 구멍은 스펀지 실물을 재고 확정'
+      }));
+    });
 
     pushCoreFilterStack(items, L, {
       prefix: 'w_',
@@ -425,45 +835,37 @@
         material: 'acrylic_3t', color: color, opacity: 0.18, memo: memo, cutouts: cutouts || []
       }));
     }
-    frontPanel('w_front_c', '앞판 C 하부 리턴 (아크릴 3T)', L.outL, L.outR, 0, L.seamFloor, '#9fd8ff', '하부 챔버 전면 기밀판');
+    frontPanel('w_front_c', '앞판 C 하부 리턴 (아크릴 3T)', L.outL, L.partX, 0, L.seamFloor, '#9fd8ff', '하부 챔버 전면 기밀판 · 오른쪽 끝에서 조작부 판과 맞닿음');
     frontPanel('w_front_b', '앞판 B 청정 구역 (아크릴 3T)', L.outL, L.partX, L.seamFloor, L.seamDeck, '#a5d8ff', '청정 구역 전면 관찰용 아크릴 (내부 센서 편집 시 눈 아이콘으로 숨김 가능)');
     frontPanel('w_front_d', '앞판 D 에어샤워 (아크릴 3T)', L.partX, L.outR, L.seamFloor, L.seamDeck, '#ffd8a8', '에어샤워실 전면 관찰용 아크릴');
     frontPanel('w_front_hepa', '앞판 HEPA 점검판 (아크릴 3T)', L.outL, L.outR, L.seamDeck, L.seamPlate, '#9fd8ff', '전폭 HEPA·분배 공간 점검판 · 떼어 내고 필터 교체');
-    frontPanel('w_front_a', '앞판 A 상류 챔버 (아크릴 3T)', L.outL, L.outR, L.seamPlate, L.roofTop, '#9fd8ff', '전폭 상류 챔버 투명 아크릴 (가습실·제습·재가열·프리필터 관찰)');
-
-    items.push(C('hinge_door', {
-      id: 'door_outer', name: '에어샤워 바깥문 (경첩)',
-      x: n2(L.outR + 0.25), y: L.doorY, z: 0, sx: s.doorW, sy: s.doorH, sz: L.ta, ry: -90,
-      openAngle: 25, color: '#e8891c', opacity: 0.65,
-      memo: '외부 출입문 · 서보 SF006C D29 연동 · 문틀과 사방 3mm 겹침'
-    }));
-    items.push(C('hinge_door', {
-      id: 'door_inner', name: '에어샤워 안쪽문 (경첩)',
-      x: n2(L.dL + 0.25), y: L.doorY, z: 0, sx: s.doorW, sy: s.doorH, sz: L.ta, ry: -90,
-      openAngle: 15, color: '#f59f00', opacity: 0.65,
-      memo: '청정실 연결문 · 서보 SF006C D28 연동 (이중문 인터록) · 문틀과 사방 3mm 겹침'
-    }));
+    var aY = mid(L.seamPlate, L.roofTop);
+    frontPanel('w_front_a', '앞판 A 상류 챔버 (아크릴 3T)', L.outL, L.outR, L.seamPlate, L.roofTop, '#9fd8ff', '전폭 상류 챔버 투명 아크릴 · 프리필터 서랍, 막이판 서랍, 물 채우는 구멍을 앞에서 씀', [
+      { id: 'c_prefilter', shape: 'rect', u: n2(L.inX - L.outX), v: n2(L.prefilterY - aY), w: n2(L.aR - 0.8), h: 2.2, label: '프리필터 서랍 구멍' },
+      { id: 'c_drip_drawer', shape: 'rect', u: n2(xA(30.8) - L.outX), v: n2(yA(56.2) - aY), w: 13.8, h: 6.6, label: '막이판 서랍 구멍' },
+      { id: 'c_fill', shape: 'rect', u: n2(12.2 - L.outX), v: n2(yA(55) - aY), w: 4, h: 3, label: '물 채우는 구멍' }
+    ]);
 
     /* 재순환 통로 */
-    var ductH = backH;
+    var ductMidY = n2(L.ductTop / 2);
     items.push(C('wall', {
       id: 'duct_outer', name: '재순환 통로 바깥판',
-      x: L.ductOutX, y: backCenterY, z: L.ductZ, sx: n2(s.ductW + t * 2), sy: ductH, sz: t, ry: 90,
+      x: L.ductOutX, y: ductMidY, z: L.ductZ, sx: n2(s.ductW + t * 2), sy: L.ductTop, sz: t, ry: 90,
       material: white, color: '#cfe3f7', opacity: 0.55,
-      memo: '하부 C리턴 → 상류 프리필터 위 · 안쪽 단면 ' + s.ductW + '×' + s.ductD + 'cm'
+      memo: '하부 C리턴 → 상류 프리필터 위 · 안쪽 단면 ' + s.ductW + '×' + s.ductD + 'cm · 책상에서 바로 섬'
     }));
     [
       ['duct_back', '재순환 통로 뒤 옆판', n2(L.ductZ - s.ductW / 2 - t / 2)],
       ['duct_front', '재순환 통로 앞 옆판', n2(L.ductZ + s.ductW / 2 + t / 2)]
     ].forEach(function (d) {
       items.push(C('wall', {
-        id: d[0], name: d[1], x: L.ductX, y: backCenterY, z: d[2], sx: s.ductD, sy: ductH, sz: t,
+        id: d[0], name: d[1], x: L.ductX, y: ductMidY, z: d[2], sx: s.ductD, sy: L.ductTop, sz: t,
         material: white, color: '#cfe3f7', opacity: 0.75, memo: '왼벽에 폼 패킹으로 밀착'
       }));
     });
     [
-      ['duct_bottom', '재순환 통로 아래 막음판', n2(L.baseTop + t / 2)],
-      ['duct_top', '재순환 통로 위 막음판', n2(L.roofBot - t / 2)]
+      ['duct_bottom', '재순환 통로 아래 막음판', n2(t / 2)],
+      ['duct_top', '재순환 통로 위 막음판', n2(L.ductTop - t / 2)]
     ].forEach(function (d) {
       items.push(C('floor_panel', {
         id: d[0], name: d[1], x: L.ductX, y: d[2], z: L.ductZ, sx: s.ductD, sy: t, sz: s.ductW,
@@ -478,15 +880,22 @@
         sx: n2(x1 - x0), sy: n2(y1 - y0), sz: n2(z1 - z0), color: color, opacity: 0.08, visible: false
       }, extra || {})));
     }
-    var midZ = n2(L.zB + D * 0.33);
-    zone('z_a', 'A 상류 챔버 구역', 0, L.dR, L.plateTop, L.roofBot, L.zB, L.zF, '#74c0fc', {
+    zone('z_a', 'A 상류 챔버 구역', 0, L.aR, L.plateTop, L.roofBot, L.zB, L.zF, '#74c0fc', {
       memo: '전폭 상류 챔버 (프리필터 + 왼쪽 기화식 가습실 + 오른쪽 제습·재가열 키트)',
       flows: [
-        flow(1.5, L.ductHighY, L.ductZ, 1, 0, 0, L.dR * 0.65, '#60a5fa'),
-        flow(L.dX, L.roofTop + 5, 0, 0, -1, 0, 5.0, '#34d399'),
-        flow(L.inX, L.prefilterY - 1.5, midZ, 0, -1, 0, 6, '#60a5fa'),
-        flow(15.5, L.humidY, 0, 1, 0, 0, 6, '#38bdf8'),
-        flow(L.dX - 2, L.kitHeatY, 0, -1, 0, 0, 10, '#f0907a'),
+        flow(-0.8, L.ductHighY, L.ductZ, 1, 0, 0, L.aR * 0.6, '#60a5fa'),
+        flow(L.intakeX + 6.5, L.roofTop + 2.6, 0, -0.82, -0.57, 0, 4.6, '#34d399'),
+        flow(L.intakeX, L.roofTop, 0, 0, -1, 0, 3.2, '#34d399'),
+        flow(20.5, L.prefilterY - 1.6, 3, 0, -1, 0, 9, '#60a5fa'),
+        flow(30, L.prefilterY - 1.6, -4, 0, -1, 0, 7, '#60a5fa'),
+        flow(4.2, yA(56), 0, 1, 0, 0, 9.5, '#38bdf8'),
+        flow(15.2, yA(53.5), 0, 0.77, -0.64, 0, 5.5, '#38bdf8'),
+        flow(xA(30.5), L.kitDryY, 0, 1, 0, 0, 4, '#74c0fc'),
+        flow(xA(36.85), yA(65.7), 0, 0, 1, 0, 1.2, '#74c0fc'),
+        flow(xA(36.85), yA(58.3), 0, 0, -1, 0, 2.6, '#74c0fc'),
+        flow(xA(27), L.kitHeatY, 0, 1, 0, 0, 5.6, '#f0907a'),
+        flow(xA(36.4), L.kitHeatY, 4.9, 0, 0, 1, 4, '#f0907a'),
+        flow(xA(36.4), L.kitHeatY, -4.9, 0, 0, -1, 4, '#f0907a'),
         flow(L.fanX2, L.fanTop + 5, 0, 0, -1, 0, 4.4, '#22d3ee'),
         flow(L.fanX1, L.fanTop + 5, 0, 0, -1, 0, 4.4, '#22d3ee')
       ]
@@ -498,15 +907,18 @@
     });
     zone('z_c', 'C 하부 리턴 구역', 0, W, L.baseTop, L.floorBot, L.zB, L.zF, '#74c0fc', { memo: '리턴 플랩 아래 공기 회수 공간' });
     zone('z_d', 'D 에어샤워 구역', L.dL, L.dR, L.floorTop, L.cleanTop, L.zB, L.zF, '#ffd43b', {
-      flows: [-4, 0, 4].reduce(function (acc, dy) {
-        [-3, 3].forEach(function (dx) {
-          acc.push(flow(L.dX + dx, L.showerY + dy, L.zB + 0.4, 0, 0, 1, D * 0.8, '#fbbf24'));
+      flows: [-5, 0, 5].reduce(function (acc, dy) {
+        [-3.3, 0.3].forEach(function (dx) {
+          acc.push(flow(L.dX + dx, L.showerY + dy, L.zB + 0.4, 0, 0, 1, D * 0.75, '#fbbf24'));
         });
         return acc;
-      }, [])
+      }, []).concat([
+        flow(L.dR - 1, yB(12.4), -7.4, 1, 0, 0, 5.5, '#fbbf24'),
+        flow(L.dR - 1, yB(11.9), 7.7, 1, 0, 0, 5.5, '#fbbf24')
+      ])
     });
     var upLen = n2((L.ductHighY - L.ductLowY - 6) / 3);
-    zone('z_r', 'R 재순환 통로 구역', n2(L.ductX - s.ductD / 2), L.outL, n2(L.baseTop + t), n2(L.roofBot - t), n2(L.ductZ - s.ductW / 2), n2(L.ductZ + s.ductW / 2), '#4dabf7', {
+    zone('z_r', 'R 재순환 통로 구역', n2(L.ductX - s.ductD / 2), L.outL, t, n2(L.ductTop - t), n2(L.ductZ - s.ductW / 2), n2(L.ductZ + s.ductW / 2), '#4dabf7', {
       outerT: t,
       flows: [0, 1, 2].map(function (i) {
         return flow(L.ductX, L.ductLowY + 2 + i * (upLen + 1), L.ductZ, 0, 1, 0, upLen, '#60a5fa');
@@ -514,444 +926,61 @@
     });
     zone('z_out', '본체 외곽 기준', L.outL, L.outR, 0, L.roofTop, L.outB, L.outF, '#adb5bd', { opacity: 0.03, memo: '재순환 통로·팬 상자·제어부를 뺀 본체 바깥 치수' });
 
-    /* --- 2. 공조 · 구동 (동료 v5.3 전폭 A 상류 챔버 배치 통일) --- */
-    items.push(C('fan_120', {
-      id: 'fan_ffu_1', name: 'FFU 주 송풍팬 #1 (12×12cm)',
-      x: L.fanX1, y: L.fanY, z: 0, sx: s.fan.w, sy: s.fan.h, sz: s.fan.d,
-      pin: 'D11 PWM', memo: '12×12cm 정압 팬 #1 (좌) · TACH D18 · 2개 밀착 배치'
-    }));
-    items.push(C('fan_120', {
-      id: 'fan_ffu_2', name: 'FFU 주 송풍팬 #2 (12×12cm)',
-      x: L.fanX2, y: L.fanY, z: 0, sx: s.fan.w, sy: s.fan.h, sz: s.fan.d,
-      pin: 'D12 PWM', memo: '12×12cm 정압 팬 #2 (우) · TACH D19 · 2개 밀착 배치'
-    }));
-    items.push(C('fan_120', {
-      id: 'fan_airshower', name: '에어샤워 측면 팬 (P12 Pro · 전신 분사)',
-      x: L.dX, y: L.showerY, z: L.showerFanZ, sx: s.fan.w, sy: s.fan.h, sz: s.fan.d, rx: -90,
-      pin: 'D12 PWM', memo: '에어샤워실 측면(뒷벽) 부착 P12 Pro — 필터를 거쳐 서 있는 사람 전신(상·중·하체)에 수평 분사 · TACH D2'
-    }));
-    items.push(C('hepa_filter', {
-      id: 'hepa_airshower', name: '에어샤워 측면 HEPA 필터',
-      x: L.dX, y: L.showerY, z: L.showerFilterZ, sx: 12, sy: s.shower.filterT, sz: 12, rx: -90,
-      memo: '에어샤워 측면 P12 Pro 팬 앞 12×12cm 필터 (팬 → 필터 → 전신 수평 분사)'
-    }));
-    var boxHalf = s.shower.inner / 2 + t / 2;
-    [
-      ['as_plenum_top', '에어샤워 팬 상자 상판', n2(L.showerY + boxHalf)],
-      ['as_plenum_bot', '에어샤워 팬 상자 하판', n2(L.showerY - boxHalf)]
-    ].forEach(function (p) {
-      items.push(C('floor_panel', {
-        id: p[0], name: p[1], x: L.dX, y: p[2], z: L.showerBoxZ, sx: n2(s.shower.inner + t * 2), sy: t, sz: L.showerDepth,
-        material: white, color: '#e6ebf2', opacity: 0.65, memo: '측면 에어샤워 P12 Pro + 필터 수납 상자'
-      }));
+    /* --- 2. 공조 · 구동 (동료 v6.2 배치) --- */
+    [[1, L.fanX1, 'D18'], [2, L.fanX2, 'D19']].forEach(function (f) {
+      put(items, 'fan_120', 'fan_ffu_' + f[0], 'FFU 주 송풍팬 #' + f[0] + ' (P12 Pro)', [f[1], L.fanY, 0], [s.fan.w, s.fan.h, s.fan.d], {
+        pin: 'D11 PWM', matesWith: ['w_fan_ledge', 'w_ffu_deck'],
+        memo: '두 팬이 D11 하나로 함께 돎 · TACH ' + f[2] + ' · 선은 P-M 구멍으로 100cm'
+      });
     });
-    [
-      ['as_plenum_left', '에어샤워 팬 상자 좌측판', n2(L.dX - boxHalf)],
-      ['as_plenum_right', '에어샤워 팬 상자 우측판', n2(L.dX + boxHalf)]
-    ].forEach(function (p) {
-      items.push(C('wall', {
-        id: p[0], name: p[1], x: p[2], y: L.showerY, z: L.showerBoxZ, sx: L.showerDepth, sy: s.shower.inner, sz: t, ry: 90,
-        material: white, color: '#e6ebf2', opacity: 0.65, memo: '측면 에어샤워 P12 Pro + 필터 수납 상자'
-      }));
+    pushAirShower(items, L);
+
+    put(items, 'prefilter', 'intake_filter', '외기 흡입 필터 카세트', [L.intakeX, L.roofBot - 1, 0], [12, 2, 12], { memo: '천장 10×10 구멍을 밑에서 덮는 1차 필터 카세트' });
+    flatPlate(items, 'door_intake', '외기 문 (바깥으로 열림)', [L.intakeX - 0.8, L.roofTop + 3.25, 0], [12, 0.5, 12], {
+      rz: 30, rotOrder: 'XYZ', color: MOVING, opacity: 0.9, memo: '외기 흡입구를 덮는 12×12 문 · 서보 D26으로 여는 만큼 외기 양이 바뀜'
+    });
+    put(items, 'servo_sg90', 'srv_intake', '외기 문 서보 (SG90)', [L.intakeX, L.roofTop + 0.6, L.zB + 1.5], [2.3, 2.9, 1.2], {
+      rx: 90, rotOrder: 'XYZ', pin: 'D26', memo: '천장 위 뒤쪽 · 선 115cm'
     });
 
-    /* ① 외기 흡입구 필터 + 외기 문 + 서보 D26 */
-    items.push(C('prefilter', {
-      id: 'intake_filter', name: '외기 흡입 필터 카세트',
-      x: L.dX, y: 71.5, z: 0, sx: 12, sy: 1.5, sz: 12,
-      memo: '천장 외기 흡입구 1차 필터 카세트'
-    }));
-    items.push(C('wall', {
-      id: 'door_intake', name: '외기 문 (바깥으로 열림)',
-      x: n2(L.dX - 0.8), y: 75.5, z: 0, sx: 12, sy: 0.5, sz: 12, rz: 30, rotOrder: 'XYZ',
-      material: white, color: '#f59f00', opacity: 0.85,
-      memo: '외기 흡입구 덮개 문 · 서보 SG90 D26 연동'
-    }));
-    items.push(C('servo_sg90', {
-      id: 'srv_intake', name: '외기 댐퍼 서보 (SG90)',
-      x: L.dX, y: 73.1, z: -8.5, sx: 2.3, sy: 2.9, sz: 1.2, rx: 90, rotOrder: 'XYZ',
-      pin: 'D26', memo: '외기 흡입구 개폐 서보'
-    }));
-
-    /* ③ 프리필터 서랍 (전폭 37cm) */
-    items.push(C('prefilter', {
-      id: 'prefilter_top', name: '상류 프리필터 서랍 (전폭)',
-      x: L.inX, y: L.prefilterY, z: 0, sx: n2(L.dR - 1.0), sy: s.prefilterT, sz: n2(D - 1.0),
-      memo: '동료 v5.3 전폭 1차 부직포 여과 서랍 · 리턴 공기와 외기가 모두 통과 · 앞으로 빼서 교체'
-    }));
-    items.push(C('wall', {
-      id: 'prefilter_handle', name: '프리필터 서랍 손잡이',
-      x: L.inX, y: L.prefilterY, z: n2(L.outF + 0.5), sx: 6.0, sy: 0.8, sz: 0.8,
-      material: 'formax_dark_5t', color: '#2b303a',
-      memo: '전면 프리필터 서랍 손잡이'
-    }));
-
-    /* ⑨ 기화식 가습실 (A 상류 챔버 왼쪽 X: 1.5~15.0, Y: 49~61) */
-    items.push(C('wall', {
-      id: 'humid_leg_back', name: '가습실 다리판 뒤',
-      x: 8.0, y: 41.0, z: -8.7, sx: 14.0, sy: 11.0, sz: 1.0,
-      material: white, color: '#e8d8b0', memo: '가습실 물받이 지지 다리 (뒤)'
-    }));
-    items.push(C('wall', {
-      id: 'humid_leg_front', name: '가습실 다리판 앞',
-      x: 8.0, y: 41.0, z: 8.7, sx: 14.0, sy: 11.0, sz: 1.0,
-      material: white, color: '#e8d8b0', memo: '가습실 물받이 지지 다리 (앞)'
-    }));
-    items.push(C('floor_panel', {
-      id: 'humid_drip_pan', name: '가습실 물받이 판',
-      x: 8.1, y: n2(L.humidFloorY - 0.5), z: 0, sx: 15.8, sy: 1.0, sz: 19.6,
-      material: white, color: '#8fd0ff', opacity: 0.85,
-      memo: '가습실 밑 물받이 (S13 누수 감지선 배치)'
-    }));
-    /* 가습실 투명 인클로저 (우측 X=15.0 개방 → 가습실 문) */
-    items.push(C('acrylic_wall', {
-      id: 'humid_box_bot', name: '가습실 바닥판',
-      x: 8.25, y: 49.0, z: 0, sx: 13.5, sy: 0.3, sz: 18.0,
-      panelPlane: 'xz', material: 'acrylic_3t', color: '#9fd8ff', opacity: 0.22
-    }));
-    items.push(C('acrylic_wall', {
-      id: 'humid_box_top', name: '가습실 천장판',
-      x: 8.25, y: 61.0, z: 0, sx: 13.5, sy: 0.3, sz: 18.0,
-      panelPlane: 'xz', material: 'acrylic_3t', color: '#9fd8ff', opacity: 0.22
-    }));
-    items.push(C('acrylic_wall', {
-      id: 'humid_box_back', name: '가습실 뒷벽',
-      x: 8.25, y: L.humidY, z: -9.0, sx: 13.5, sy: 12.0, sz: 0.3,
-      material: 'acrylic_3t', color: '#9fd8ff', opacity: 0.16
-    }));
-    items.push(C('acrylic_wall', {
-      id: 'humid_box_front', name: '가습실 앞벽',
-      x: 8.25, y: L.humidY, z: 9.0, sx: 13.5, sy: 12.0, sz: 0.3,
-      material: 'acrylic_3t', color: '#9fd8ff', opacity: 0.16
-    }));
-    items.push(C('acrylic_wall', {
-      id: 'humid_box_left', name: '가습실 왼벽 (80mm 팬홀)',
-      x: 1.5, y: L.humidY, z: 0, sx: 18.0, sy: 12.0, sz: 0.3, ry: 90,
-      material: 'acrylic_3t', color: '#9fd8ff', opacity: 0.22,
-      cutouts: [{ id: 'c_humid_fan', shape: 'circle', u: 0, v: 1.0, diameter: 7.6, label: '가습실 80mm 팬 홀' }]
-    }));
-    items.push(C('floor_panel', {
-      id: 'humid_water_tray', name: '가습실 물 트레이 (수위 유지)',
-      x: 9.3, y: 50.1, z: 0, sx: 10.2, sy: 1.8, sz: 14.5,
-      material: 'acrylic_3t', color: '#67b7f7', opacity: 0.65,
-      memo: '이음매 없는 플라스틱 물통 (기화식 심지 8장 침수)'
-    }));
-    [6.3, 4.5, 2.7, 0.9, -0.9, -2.7, -4.5, -6.3].forEach(function (wz, wi) {
-      items.push(C('humid_wick', {
-        id: 'humid_wick_' + (wi + 1), name: '가습 심지 ' + (wi + 1),
-        x: 9.3, y: 54.7, z: wz, sx: 9.6, sy: 10.0, sz: 0.8,
-        memo: '기화식 부직포+면필터 심지 (총 8장)'
-      }));
+    put(items, 'prefilter', 'prefilter_top', '상류 프리필터 서랍 (전폭)', [L.inX, L.prefilterY, mid(L.zB + 0.5, L.outF)], [n2(L.aR - 1), s.prefilterT, n2(L.outF - L.zB - 0.5)], {
+      memo: '1차 부직포 여과 · 리턴 공기와 외기가 모두 지남 · 앞으로 빼서 교체'
     });
-    /* ⑩ 가습실 12V 80mm 팬 */
-    items.push(C('fan_80_12v', {
-      id: 'fan_humid', name: '가습실 12V 팬 (80×80mm)',
-      x: 2.5, y: 56.0, z: 0, sx: 8.0, sy: 2.0, sz: 8.0, rx: 90, ry: 0, rz: 90, rotOrder: 'XYZ',
-      pin: 'D6 MOSFET (12V)', memo: '기화식 가습실 문이 열릴 때만 가동 (12V 2선)'
-    }));
-    /* ⑧ 가습실 문(40° 열림) + 서보 D30 */
-    items.push(C('wall', {
-      id: 'humid_door', name: '가습실 문 (열림 40°)',
-      x: 18.7, y: 55.2, z: 0, sx: 0.5, sy: 10.0, sz: 12.0, rz: 40, rotOrder: 'XYZ',
-      material: white, color: '#f59f00', opacity: 0.85,
-      memo: '위쪽 경첩 바깥 열림 · 공기 유도판 · 서보 D30 연동'
-    }));
-    items.push(C('servo_sg90', {
-      id: 'srv_humid_door', name: '가습실 문 서보 (SG90)',
-      x: 15.5, y: 59.5, z: -7.45, sx: 2.3, sy: 2.9, sz: 1.2, rx: 90, ry: -90, rz: 0, rotOrder: 'XYZ',
-      pin: 'D30', memo: '가습실 문 개폐 서보'
-    }));
-    /* ⑪ 급수병 500ml + 선반 기둥 + 급수관 + 넘침 병 + 넘침 호스 */
-    items.push(C('wall', {
-      id: 'feed_stand', name: '급수병 선반 기둥',
-      x: -10.0, y: 23.85, z: -4.5, sx: 8.5, sy: 47.7, sz: 8.5,
-      material: white, color: '#e8d8b0', opacity: 0.85,
-      memo: '책상~급수병 높이 지지 기둥'
-    }));
-    items.push(C('water_bottle', {
-      id: 'bottle_feed', name: '급수병 500ml (수위 유지)',
-      x: -10.0, y: 58.6, z: -4.5, sx: 6.5, sy: 21.0, sz: 6.5,
-      memo: '가습실 자동 수위 유지용 급수병 (공기 빨대 원리)'
-    }));
-    items.push({
-      id: 'pipe_feed', kind: 'pipe_path', name: '가습 급수관',
-      category: 'control', x: 0, y: 0, z: 0, sx: 0.6, sy: 0.6, sz: 0.6, rx: 0, ry: 0, rz: 0,
-      diameter: 0.6, smooth: true, color: '#38bdf8', opacity: 0.85, pin: '호스',
-      memo: '급수병 → 가습실 물 트레이',
-      points: [[-10.0, 49.5, -4.5], [-0.5, 51.0, -4.5], [4.5, 50.8, -4.5]],
-      visible: true, locked: false
+    put(items, 'basic_box', 'prefilter_handle', '프리필터 서랍 손잡이', [L.inX, L.prefilterY, L.outF + 0.4], [6, 0.8, 0.8], { category: 'structure', color: '#2b303a', memo: '프리필터 서랍 손잡이' });
+    var railY = n2(L.prefilterY - s.prefilterT / 2 - t / 2);
+    [[0.6, '왼쪽'], [n2(L.aR - 0.6), '오른쪽']].forEach(function (r, i) {
+      flatPlate(items, 'prefilter_rail_' + (i + 1), '프리필터 받침 띠 ' + r[1], [r[0], railY, 0], [1.2, t, D], { color: '#c3ccd8', memo: '서랍을 받치고 옆 틈 0.5cm를 막음 (내 CAD 보완) · 윗면에 스펀지 띠' });
     });
-    items.push(C('water_bottle', {
-      id: 'bottle_overflow', name: '넘침 병 500ml (빈 병)',
-      x: -9.3, y: 10.5, z: 5.8, sx: 6.5, sy: 21.0, sz: 6.5,
-      memo: '가습실 물받이 넘침 대비 빈 병'
-    }));
-    items.push({
-      id: 'pipe_overflow', kind: 'pipe_path', name: '가습 넘침 호스',
-      category: 'control', x: 0, y: 0, z: 0, sx: 0.6, sy: 0.6, sz: 0.6, rx: 0, ry: 0, rz: 0,
-      diameter: 0.6, smooth: true, color: '#60a5fa', opacity: 0.85, pin: '호스',
-      memo: '가습실 물받이 → 넘침 병',
-      points: [[0.5, 48.0, 5.8], [-2.6, 48.0, 5.8], [-2.6, 23.0, 5.8], [-9.3, 20.5, 5.8]],
-      visible: true, locked: false
+    flatPlate(items, 'prefilter_rail_3', '프리필터 받침 띠 뒤', [L.inX, railY, L.zB + 0.6], [n2(L.aR - 2.4), t, 1.2], { color: '#c3ccd8', memo: '서랍 뒤 틈 0.5cm를 막음 (내 CAD 보완) · 윗면에 스펀지 띠' });
+
+    pushHumidifier(items, L, yA);
+    pushKits(items, L, xA, yA);
+
+    /* --- 3. 센서 · 문 · 표시 (동료 v6.2 자리와 핀 · 일부 위치 보완) --- */
+    pushCleanZoneParts(items, L, 's_');
+    pushDoorSet(items, L, {
+      x: rightX, wall: 'w_right_l', door: 'door_outer', name: '에어샤워 바깥문', sill: 'door_outer_sill', angle: 25,
+      servo: 'srv_door_out', pin: 'D29', memo: '들어가기 쪽 문 · 한 번에 한 문만 열리는 상태로 표시',
+      reedBase: 's_door_out_base', reed: 's_door_out', reedName: 'S14 KY-021 (바깥문 닫힘 센서)', reedPin: 'D22', reedWire: '선 65cm'
+    });
+    pushDoorSet(items, L, {
+      x: L.partX, wall: 'w_partition_bd', door: 'door_inner', name: '에어샤워 안쪽 문', sill: 'door_inner_sill', angle: 0,
+      servo: 'srv_door_in', pin: 'D28', memo: '청정 구역 연결문 · 바깥문이 열려 있는 동안 닫힘',
+      reedBase: 's_door_in_base', reed: 's_door_in', reedName: 'S15 KY-021 (안쪽 문 닫힘 센서)', reedPin: 'D24', reedWire: '선은 P-D 구멍 90cm'
+    });
+    pushDoorway(items, L);
+    put(items, 'mq135', 's_mq_out', 'S5 MQ-135 (외기 유해가스 센서)', [20, L.roofTop + 1.24, L.zB + 2], [2, 2.36, 3.2], {
+      ry: 90, rotOrder: 'XYZ', pin: 'A2', memo: '윗면 외기 흡입구 옆 · 금속망(+Y)이 위를 봄 · 선 130cm · 실리콘 금지'
+    });
+    put(items, 'ppd42ns', 's_ppd', 'S8 PPD42NS (외기 먼지 센서)', [8, L.roofTop + 3.01, L.zB + 2], [4.4, 5.9, 1.6], {
+      rotOrder: 'XYZ', pin: 'D25', memo: '윗면 외기 흡입구 옆 · 히터가 공기를 올리므로 세워서 둠 · 위아래 구멍은 열고 앞(+Z)의 바깥빛은 가림 · 선 145cm'
+    });
+    put(items, 'water_sensor', 's_leak', 'S13 Water Sensor (가습실 누수 센서)', [0.92, yA(49.25), -7], [2, 6, 0.4], {
+      category: 'sensor', color: '#c2182b', ry: 90, rotOrder: 'XYZ', pin: 'A3', memo: '바깥 물받이 왼쪽 뒤에 세움 · 줄무늬 끝이 바닥에 닿음 · 젖으면 안쪽 물받이가 샌 것 · 선은 P-A 구멍 130cm'
     });
 
-    /* ④ 제습 쿨링 키트 + 제습 통로 + ⑤ 막이판 서랍(5°) + ⑥ 응결수 병 (오른쪽 상단) */
-    items.push(C('peltier_kit', {
-      id: 'peltier_dehum', name: '제습 펠티어 키트 (JK-A-CH1)',
-      x: n2(L.outR + 0.9), y: L.kitDryY, z: 0, sx: s.peltier.w, sy: s.peltier.h, sz: s.peltier.d,
-      rx: 0, ry: -90, rz: 0, rotOrder: 'XYZ',
-      color: '#4dabf7', pin: 'D3 MOSFET',
-      memo: '작은 냉각 방열판은 안쪽(-X), 큰 방열판+팬은 오른벽 바깥(+X)'
-    }));
-    items.push(C('acrylic_wall', {
-      id: 'dehum_duct', name: '제습 통로 (아크릴 관찰)',
-      x: 35.2, y: 61.2, z: 0, sx: 6.4, sy: 8.6, sz: 10.0,
-      material: 'acrylic_3t', color: '#cfe3f7', opacity: 0.18,
-      memo: '공기 일부만 천천히 제습 냉각핀으로 통과'
-    }));
-    items.push(C('floor_panel', {
-      id: 'w_drip_tray', name: '제습 막이판 서랍 (5° 경사)',
-      x: 31.3, y: L.dehumTrayY, z: 1.75, sx: 13.6, sy: 0.5, sz: 16.5,
-      rx: 5, rotOrder: 'XYZ',
-      material: white, color: '#e6ebf2',
-      memo: '5° 앞쪽 경사 응결수 물받이 서랍'
-    }));
-    items.push(C('wall', {
-      id: 'dehum_baffle', name: '제습 물방울 막이판',
-      x: 25.2, y: 57.5, z: 1.75, sx: 0.5, sy: 5.0, sz: 15.5,
-      rx: 5, rotOrder: 'XYZ',
-      material: white, color: '#d7e0ea',
-      memo: '물방울이 팬·HEPA 쪽으로 튀는 것 방지'
-    }));
-    items.push(C('wall', {
-      id: 'dehum_leg_1', name: '제습 서랍 받침 기둥 1',
-      x: 24.8, y: 45.0, z: -6.0, sx: 0.6, sy: 19.0, sz: 0.6,
-      material: white, color: '#c3ccd8'
-    }));
-    items.push(C('wall', {
-      id: 'dehum_leg_2', name: '제습 서랍 받침 기둥 2',
-      x: 24.8, y: 45.0, z: 9.0, sx: 0.6, sy: 19.0, sz: 0.6,
-      material: white, color: '#c3ccd8'
-    }));
-    items.push(C('water_bottle', {
-      id: 'bottle_drain', name: '응결수 병 500ml',
-      x: 50.0, y: 10.5, z: 15.0, sx: 6.5, sy: 21.0, sz: 6.5,
-      memo: '제습 응결수 수집 병 (물 막음 3cm)'
-    }));
-    items.push({
-      id: 'pipe_drain', kind: 'pipe_path', name: '응결수 배수 호스 Ø8',
-      category: 'control', x: 0, y: 0, z: 0, sx: 0.8, sy: 0.8, sz: 0.8, rx: 0, ry: 0, rz: 0,
-      diameter: 0.8, smooth: true, color: '#16a34a', opacity: 0.85, pin: '호스',
-      memo: '막이판 서랍 앞 니플 → 응결수 병 · 계속 내리막 경사',
-      points: [[36.7, 53.9, 10.0], [36.7, 53.5, 11.5], [50.0, 29.0, 15.0], [50.0, 20.5, 15.0]],
-      visible: true, locked: false
-    });
-
-    /* ⑦ 재가열 쿨링 키트 (오른쪽 하단) */
-    items.push(C('peltier_kit', {
-      id: 'peltier_heat', name: '재가열 펠티어 키트 (JK-A-CH1)',
-      x: n2(L.dR - 0.9), y: L.kitHeatY, z: 0, sx: s.peltier.w, sy: s.peltier.h, sz: s.peltier.d,
-      rx: 0, ry: 90, rz: 0, rotOrder: 'XYZ',
-      color: '#f0907a', pin: 'D5 MOSFET',
-      memo: '큰 가열 방열판+팬은 안쪽(-X), 작은 냉각 방열판은 오른벽 바깥(+X) · 최대 30%'
-    }));
-
-    /* 에어샤워 이중문 서보 · 안내 LCD ×2 · 비상정지 버튼 · 황색등 ×2 */
-    items.push(C('servo_sf006c', {
-      id: 'srv_door_in', name: '안쪽 문 서보 (SF006C)',
-      x: 22.8, y: 23.75, z: -3.5, sx: 3.25, sy: 2.73, sz: 1.63,
-      rx: -180, ry: -90, rz: 0, rotOrder: 'XYZ',
-      pin: 'D28', memo: '안쪽 자동문 클러치 서보'
-    }));
-    items.push(C('servo_sf006c', {
-      id: 'srv_door_out', name: '바깥문 서보 (SF006C)',
-      x: 37.3, y: 23.75, z: -3.5, sx: 3.25, sy: 2.73, sz: 1.63,
-      rx: -180, ry: -90, rz: 0, rotOrder: 'XYZ',
-      pin: 'D29', memo: '바깥문 클러치 서보'
-    }));
-    items.push(C('lcd1602_i2c', {
-      id: 'lcd_exit', name: 'LCD1602 #2 (나가기 안내 · 안쪽)',
-      x: 19.8, y: 22.8, z: 8.65, sx: 8.0, sy: 3.6, sz: 1.9, rotOrder: 'XYZ',
-      pin: 'D47/48', memo: '나가기 모형 RFID 위 안내 LCD'
-    }));
-    items.push(C('lcd1602_i2c', {
-      id: 'lcd_enter', name: 'LCD1602 #3 (들어가기 안내 · 바깥)',
-      x: n2(L.outR + 0.95), y: 24.6, z: 6.0, sx: 8.0, sy: 3.6, sz: 1.9, ry: 90, rotOrder: 'XYZ',
-      pin: 'D31/32', memo: '들어가기 RFID #1 위 안내 LCD'
-    }));
-    items.push(C('estop_button', {
-      id: 'btn_estop_out', name: '비상 정지 시연 버튼 (YFROBOT A2)',
-      x: n2(L.outR + 0.35), y: 18.2, z: -7.4, sx: 3.0, sy: 1.5, sz: 2.2,
-      rx: -90, ry: 0, rz: -90, rotOrder: 'XYZ',
-      pin: 'D33', memo: 'LOW=누름 · 비상 정지 시연 버튼'
-    }));
-    items.push(C('rgb_led', {
-      id: 'led_yellow_1', name: '황색등 1 (RGB LED)',
-      x: 7.0, y: 26.8, z: 9.07, sx: 2.4, sy: 1.26, sz: 2.0,
-      rx: 90, ry: 0, rz: 180, rotOrder: 'XYZ',
-      pin: '센서 레일 5V', memo: '청정 구역 천장 앞쪽 황색등 1'
-    }));
-    items.push(C('rgb_led', {
-      id: 'led_yellow_2', name: '황색등 2 (RGB LED)',
-      x: 17.0, y: 26.8, z: 9.07, sx: 2.4, sy: 1.26, sz: 2.0,
-      rx: 90, ry: 0, rz: 180, rotOrder: 'XYZ',
-      pin: '센서 레일 5V', memo: '청정 구역 천장 앞쪽 황색등 2'
-    }));
-
-    /* --- 3. 센서 (동료분 v5.3 자리·방향·핀 동기화) --- */
-    pushColleagueCleanSensors(items, L, 's_');
-    items.push(C('dht11', {
-      id: 's_dht_a', name: 'S3 DHT11 (HEPA 앞 온습도)',
-      x: 20.0, y: n2(L.plateTop + 2.9), z: n2(L.zF - 1.5), sx: 3.2, sy: 1.4, sz: 0.8,
-      rx: 0, ry: 180, rz: 0, rotOrder: 'XYZ',
-      pin: 'D36', memo: 'A 상류 챔버 바닥(팬 판 위) · 청색 통기창(-Z) HEPA 앞 기류 내부 방향'
-    }));
-    items.push(C('dht11', {
-      id: 's_dht_out', name: 'S4 DHT11 (외기 비교 온습도)',
-      x: 21.0, y: n2(L.roofTop + 0.4), z: 7.5, sx: 3.2, sy: 1.4, sz: 0.8,
-      rx: -90, ry: 0, rz: 0, rotOrder: 'XYZ',
-      pin: 'D40', memo: '윗면 외기 흡입구 옆 · 청색 통기창(+Y) 상단 외기 상향'
-    }));
-    items.push(C('mq135', {
-      id: 's_mq_out', name: 'S5 MQ-135 (외기 기준 유해가스)',
-      x: 20.0, y: n2(L.roofTop + 1.18), z: -8.0, sx: 2.0, sy: 2.36, sz: 3.2,
-      rx: 0, ry: 90, rz: 0, rotOrder: 'XYZ',
-      pin: 'A2', memo: '윗면 외기 흡입구 옆 · 원형 금속망(+Y) 상단 외기 상향 (실리콘 금지)'
-    }));
-    items.push(C('ppd42ns', {
-      id: 's_ppd', name: 'S8 PPD42NS (외기 광학 먼지)',
-      x: 8.0, y: n2(L.roofTop + 2.95), z: -8.0, sx: 4.4, sy: 5.9, sz: 1.6,
-      rx: 0, ry: 0, rz: 0, rotOrder: 'XYZ',
-      pin: 'D25', memo: '윗면 외기 흡입구 옆 · 열대류 히터 수직 설치 · 전면 광학부(+Z)'
-    }));
-    items.push(C('hcsr04', {
-      id: 's_us', name: 'S10 HC-SR04 (에어샤워 재실 감지)',
-      x: n2(L.dL + 2.6), y: n2(L.floorTop + 7.0), z: n2(L.zF - 0.8), sx: 4.5, sy: 2.0, sz: 1.5,
-      rx: 0, ry: 180, rz: 0, rotOrder: 'XYZ',
-      pin: 'D34/35', memo: '에어샤워실 정면 벽 · 안쪽 문 옆 · 초음파 캔(-Z) 사람 서는 자리 지향'
-    }));
-    items.push(C('ntc10k', {
-      id: 's_ntc1', name: 'S11 NTC 10k (제습 방열판 온도)',
-      x: n2(L.dR - 0.6), y: n2(L.kitDryY - 1.6), z: 3.5, sx: 3.2, sy: 0.8, sz: 1.4,
-      rx: 0, ry: -90, rz: 0, rotOrder: 'XYZ',
-      pin: 'A0', memo: '제습 키트 작은(냉각) 방열판 · 얼음/팬 멈춤 감지'
-    }));
-    items.push(C('ntc10k', {
-      id: 's_ntc2', name: 'S12 NTC 10k (재가열 방열판 온도)',
-      x: n2(L.dR - 0.6), y: n2(L.kitHeatY - 3.0), z: 5.5, sx: 3.2, sy: 0.8, sz: 1.4,
-      rx: 0, ry: -90, rz: 0, rotOrder: 'XYZ',
-      pin: 'A1', memo: '재가열 키트 큰 방열판 · 과열 보호 감지'
-    }));
-    items.push(C('leak_copper', {
-      id: 's_leak', name: 'S13 누수 감지 (가습실 물받이)',
-      x: 5.2, y: n2(L.humidFloorY + 0.15), z: -4.0, sx: 3.0, sy: 0.25, sz: 1.4,
-      pin: 'A3', memo: '가습실 밑 물받이 바닥 맨 구리선 2가닥 1cm 간격 · 1초당 1ms INPUT_PULLUP'
-    }));
-    items.push(C('door_foil_contact', {
-      id: 's_door_out', name: 'S14 문 닫힘 접점 (바깥문)',
-      x: n2(L.dR + 0.2), y: n2(L.floorTop + 7.0), z: 5.2, sx: 0.25, sy: 2.5, sz: 1.0,
-      pin: 'D22', memo: '바깥문 문틀 턱 은박지 접점 (INPUT_PULLUP · LOW=닫힘)'
-    }));
-    items.push(C('door_foil_contact', {
-      id: 's_door_in', name: 'S15 문 닫힘 접점 (안쪽 문)',
-      x: n2(L.partX + 0.2), y: n2(L.floorTop + 7.0), z: 5.2, sx: 0.25, sy: 2.5, sz: 1.0,
-      pin: 'D24', memo: '안쪽 문 문틀 턱 은박지 접점 (INPUT_PULLUP · LOW=닫힘)'
-    }));
-    items.push(C('rc522', {
-      id: 's_rfid', name: 'RC522 #1 (입실 RFID 리더)',
-      x: n2(L.outR + 0.25), y: n2(L.floorTop + 8.0), z: 8.0, sx: 6.0, sy: 4.0, sz: 0.5,
-      rx: 90, ry: 90, rz: 0, rotOrder: 'XYZ',
-      pin: 'Pi SPI CE0', memo: '바깥문 옆 외부 세로 부착 · 입실 인증'
-    }));
-    items.push(C('rc522', {
-      id: 's_rfid_2', name: 'RC522 #2 (퇴실 RFID 리더)',
-      x: 20.5, y: 4.0, z: n2(L.outF + 0.25), sx: 6.0, sy: 4.0, sz: 0.5,
-      rx: 0, ry: 0, rz: 0, rotOrder: 'XYZ',
-      pin: 'Pi SPI CE1', memo: '앞판 외부 하단 부착 · 퇴실 인증'
-    }));
-    items.push(C('ov5647', {
-      id: 's_cam', name: 'OV5647 (청정 구역 카메라)',
-      x: 1.55, y: n2(L.floorTop + 17.5), z: -8.4, sx: 2.5, sy: 2.4, sz: 0.9,
-      rx: 0, ry: 90, rz: 0, rotOrder: 'XYZ',
-      pin: 'Pi CSI', memo: 'B 좌상단 뒷모서리 · 청정 구역 내부 영상 모니터링'
-    }));
-
-    /* --- 4. 제어부 2층 (오른쪽 뒤 · 왼쪽 물과 분리 · 동료 v5.3 통일) --- */
-    items.push(C('floor_panel', {
-      id: 'ctrl_shelf_bot', name: '제어부 아래층 판',
-      x: 54.0, y: 0.25, z: -15.0, sx: 20.0, sy: 0.5, sz: 12.0,
-      material: white, color: '#dfe6f0', memo: '동료 v5.3 제어부 2층 선반 하판 (오른쪽 뒤 · 물과 분리)'
-    }));
-    items.push(C('floor_panel', {
-      id: 'ctrl_shelf_top', name: '제어부 위층 판',
-      x: 54.0, y: 5.5, z: -15.0, sx: 20.0, sy: 0.5, sz: 12.0,
-      material: white, color: '#dfe6f0', memo: '동료 v5.3 제어부 2층 선반 상판'
-    }));
-    [
-      [44.3, -20.7], [63.7, -20.7], [44.3, -9.3], [63.7, -9.3]
-    ].forEach(function (cp, ci) {
-      items.push(C('wall', {
-        id: 'ctrl_post_' + (ci + 1), name: '제어부 기둥 ' + (ci + 1),
-        x: cp[0], y: 2.85, z: cp[1], sx: 0.5, sy: 5.1, sz: 0.5,
-        material: white, color: '#c3ccd8'
-      }));
-    });
-    items.push(C('control_box', {
-      id: 'ctrl_box', name: '제어부 외곽 (20×12×11)',
-      x: 54.0, y: 5.5, z: -15.0, sx: 20.0, sy: 11.0, sz: 12.0, opacity: 0.14,
-      memo: '동료 v5.3 오른쪽 뒤 2층 제어부 외곽 · 왼쪽 급수/넘침 물통과 분리'
-    }));
-    /* 위층: Mega + Shield V2.0 + Pi4 + 센서 레일 + 미니 브레드보드 */
-    items.push(C('arduino_mega', {
-      id: 'ctrl_mega', name: 'Arduino Mega 2560',
-      x: 49.6, y: 6.4, z: -12.0, sx: 10.15, sy: 1.26, sz: 5.33,
-      pin: 'USB Serial', memo: '메인 센서 수집·제어 (제어부 위층)'
-    }));
-    items.push(C('mega_sensor_shield_v2', {
-      id: 'ctrl_mega_shield', name: 'Mega Sensor Shield V2.0',
-      x: 49.6, y: 8.0, z: -12.0, sx: 10.0, sy: 2.0, sz: 5.8,
-      pin: 'Mega 적층', memo: 'G·V·S 헤더 확장 쉴드'
-    }));
-    items.push(C('rpi4', {
-      id: 'ctrl_pi', name: 'Raspberry Pi 4 (관제)',
-      x: 59.3, y: 6.7, z: -12.0, sx: 8.5, sy: 1.95, sz: 5.6,
-      pin: '5V 3A', memo: '중앙 관제·웹 대시보드 (제어부 위층)'
-    }));
-    items.push(C('sensor_rail_5v', {
-      id: 'ctrl_sensor_rail', name: '5V 2A 센서 레일 (MB-102)',
-      x: 53.25, y: 6.2, z: -17.8, sx: 16.5, sy: 0.9, sz: 5.5,
-      pin: '5V 2A', memo: '동료 v5.3 센서 레일'
-    }));
-    items.push(C('mini_breadboard_170', {
-      id: 'ctrl_mini_bb', name: '미니 브레드보드 170구 (NTC 10kΩ×2)',
-      x: 41.6, y: 6.2, z: -12.0, sx: 3.5, sy: 0.9, sz: 4.6,
-      pin: 'A0/A1', memo: 'S11/S12 NTC 10kΩ 분압 저항용'
-    }));
-    /* 아래층: 팬 보드 #2 + 서보 보드 #1 + MOSFET ×3 + 퓨즈·레버 블록 */
-    items.push(C('fan_board_12v', {
-      id: 'ctrl_fan_board', name: '12V 5A 팬 보드 (만능기판 #2)',
-      x: 49.0, y: 1.4, z: -17.2, sx: 9.0, sy: 1.5, sz: 7.0,
-      pin: '12V 5A', memo: 'FFU·에어샤워·가습실 팬 분배 보드'
-    }));
-    items.push(C('servo_board_5v', {
-      id: 'ctrl_servo_board', name: '5V 3A 서보 보드 (만능기판 #1)',
-      x: 59.0, y: 1.4, z: -17.2, sx: 9.0, sy: 1.5, sz: 7.0,
-      pin: '5V 3.1A', memo: '서보 7개 분배 보드'
-    }));
-    [
-      [1, 46.4, 'D3 제습'], [2, 50.6, 'D5 재가열'], [3, 54.8, 'D6 가습 팬']
-    ].forEach(function (mf) {
-      items.push(C('mosfet_hw532', {
-        id: 'ctrl_mosfet_' + mf[0], name: 'AOD4184 MOSFET #' + mf[0] + ' (' + mf[2] + ')',
-        x: mf[1], y: 1.1, z: -11.4, sx: 3.4, sy: 1.2, sz: 1.7,
-        pin: mf[2], memo: 'PWM 스위칭 모듈'
-      }));
-    });
-    items.push(C('fuse_block_12v', {
-      id: 'ctrl_fuse_block', name: '12V 10A 퓨즈·레버 분배',
-      x: 60.8, y: 1.3, z: -11.4, sx: 5.4, sy: 1.6, sz: 3.2,
-      pin: '12V 10A', memo: 'ATO 7.5A/2A 퓨즈·PCT 레버 커넥터'
-    }));
+    /* --- 4. 제어부 2층 (오른쪽 뒤 · 물과 분리) --- */
+    pushControlBox(items, L);
 
     return items;
   }
@@ -974,8 +1003,14 @@
     });
     items.push(tierWall('L', L.baseTop, L.seamDeck, {
       id: 'cw_back_l', name: 'L2 뒷벽 하단', x: W / 2, z: L.backZ, sx: outW, sz: t,
-      cutouts: function (y) { return [sdpBackCutout(L, W / 2, y)]; },
-      memo: 'B 청정 구역 + C 리턴 뒷벽'
+      cutouts: function (y) {
+        return [
+          grommetCutout(L, W / 2, y),
+          sdpBackCutout(L, W / 2, y),
+          { id: 'c_cable_pc', shape: 'rect', u: 0, v: n2(4 - y), w: 2, h: 1, label: 'P-C 선 구멍' }
+        ];
+      },
+      memo: 'B 청정 구역 + C 리턴 뒷벽 · 센서 선은 24번, 플랩 서보 선은 P-C로 나감'
     }));
     items.push(tierWall('M', L.seamDeck, L.plateTop, {
       id: 'cw_back_m', name: 'M2 뒷벽 중단', x: W / 2, z: L.backZ, sx: outW, sz: t,
@@ -984,14 +1019,13 @@
     items.push(C('acrylic_wall', { id: 'cw_front', name: '앞벽 (투명 아크릴 3T)', x: W / 2, y: L.seamDeck / 2, z: L.frontZ, sx: frontW, sy: L.seamDeck, sz: L.ta, material: 'acrylic_3t', opacity: 0.2 }));
     items.push(C('acrylic_wall', { id: 'cw_front_hepa', name: 'HEPA 점검판 (투명 아크릴 3T)', x: W / 2, y: mid(L.seamDeck, L.plateTop), z: L.frontZ, sx: frontW, sy: n2(L.plateTop - L.seamDeck), sz: L.ta, material: 'acrylic_3t', opacity: 0.2 }));
     items.push(tierWall('L', L.baseTop, L.seamDeck, {
-      id: 'cw_left_l', name: 'L3 왼벽 하단 (케이블홀 타공)', x: -t / 2, z: 0, sx: D, sz: t, ry: 90,
+      id: 'cw_left_l', name: 'L3 왼벽 하단', x: -t / 2, z: 0, sx: D, sz: t, ry: 90,
       cutouts: function (y) {
         return [
-          { id: 'cc_grom', shape: 'circle', u: n2(D * 0.35), v: n2(L.senseY - y), diameter: 1.6, label: '케이블 그로밋' },
           { id: 'cc_return', shape: 'rect', u: -L.ductZ, v: n2(L.ductLowY - y), w: s.ductW, h: s.ductD, label: '리턴 통로 연결구' }
         ];
       },
-      memo: 'B 청정 구역 + C 리턴 왼벽'
+      memo: 'B 청정 구역 + C 리턴 왼벽 · 선 구멍은 뒷벽 24번으로 옮김'
     }));
     items.push(tierWall('M', L.seamDeck, L.plateTop, {
       id: 'cw_left_m', name: 'M3 왼벽 중단', x: -t / 2, z: 0, sx: D, sz: t, ry: 90,
@@ -1001,7 +1035,7 @@
       id: 'cw_right_l', name: 'L5 오른벽 하단 (출입문 개구부)', x: L.partX, z: 0, sx: D, sz: t, ry: 90,
       cutouts: function (y) {
         return [
-          { id: 'cc_door', shape: 'rect', u: 0, v: n2(L.doorY - y), w: n2(s.doorW - s.doorLap * 2), h: n2(s.doorH - s.doorLap * 2), label: '출입문' }
+          { id: 'cc_door', shape: 'rect', u: -s.door.z, v: n2(L.doorY - y), w: s.door.w, h: s.door.h, label: '출입문' }
         ];
       },
       memo: 'B 청정 구역 + C 리턴 오른벽'
@@ -1010,19 +1044,23 @@
       id: 'cw_right_m', name: 'M5 오른벽 중단', x: L.partX, z: 0, sx: D, sz: t, ry: 90,
       memo: 'HEPA·분배 공간 오른벽 (구멍 없음)'
     }));
-    items.push(C('hinge_door', { id: 'cw_door', name: '출입문 (경첩)', x: n2(L.dL + 0.25), y: L.doorY, z: 0, sx: s.doorW, sy: s.doorH, sz: L.ta, ry: -90, openAngle: 20 }));
 
     items.push(C('zone', { id: 'cw_z_b', name: 'B 청정 구역', x: W / 2, y: mid(L.floorTop, L.cleanTop), z: 0, sx: W, sy: L.H, sz: D, color: '#4dabf7', opacity: 0.08, visible: false, flows: cleanFlows(L), memo: '순수 내부 유효 공간 ' + W * 10 + '×' + D * 10 + '×' + L.H * 10 + 'mm · ' + L.volumeL + 'L' }));
     items.push(C('zone', { id: 'cw_z_c', name: 'C 하부 리턴 구역', x: W / 2, y: mid(L.baseTop, L.floorBot), z: 0, sx: W, sy: s.returnH, sz: D, color: '#74c0fc', opacity: 0.08, visible: false }));
     items.push(C('zone', { id: 'cw_z_p', name: 'P 분배·HEPA 구역', x: W / 2, y: mid(L.deckTop, L.plateBot), z: 0, sx: W, sy: n2(L.plateBot - L.deckTop), sz: D, color: '#91a7ff', opacity: 0.08, visible: false }));
     items.push(C('zone', { id: 'cw_z_out', name: '본체 외곽 기준', x: W / 2, y: L.fanTop / 2, z: mid(L.outB, L.outF), sx: outW, sy: L.fanTop, sz: L.outD, color: '#adb5bd', opacity: 0.03, visible: false }));
 
-    items.push(C('fan_120', { id: 'cw_fan_1', name: 'FFU 팬 #1 (12×12cm)', x: L.fanX1, y: L.fanY, z: 0, sx: 12, sy: 2.5, sz: 12, pin: 'D11 PWM' }));
-    items.push(C('fan_120', { id: 'cw_fan_2', name: 'FFU 팬 #2 (12×12cm)', x: L.fanX2, y: L.fanY, z: 0, sx: 12, sy: 2.5, sz: 12, pin: 'D12 PWM' }));
+    items.push(C('fan_120', { id: 'cw_fan_1', name: 'FFU 팬 #1 (12×12cm)', x: L.fanX1, y: L.fanY, z: 0, sx: 12, sy: 2.5, sz: 12, pin: 'D11 PWM', matesWith: ['cw_fan_ledge', 'cw_roof'], memo: 'TACH D18' }));
+    items.push(C('fan_120', { id: 'cw_fan_2', name: 'FFU 팬 #2 (12×12cm)', x: L.fanX2, y: L.fanY, z: 0, sx: 12, sy: 2.5, sz: 12, pin: 'D11 PWM', matesWith: ['cw_fan_ledge', 'cw_roof'], memo: 'TACH D19 · 두 팬이 D11 하나로 함께 돎' }));
 
-    pushColleagueCleanSensors(items, L, 'cw_');
-    items.push(C('arduino_mega', { id: 'cw_mega', name: 'Arduino Mega 2560', x: n2(L.dL + 16), y: 1, z: 0 }));
-    items.push(C('rpi4', { id: 'cw_pi', name: 'Raspberry Pi 4', x: n2(L.dL + 16), y: 1.2, z: -7 }));
+    pushCleanZoneParts(items, L, 'cw_');
+    pushDoorSet(items, L, {
+      x: L.partX, wall: 'cw_right_l', door: 'cw_door', name: '출입문', sill: 'cw_door_sill', angle: 0,
+      servo: 'cw_srv_door', pin: 'D28', memo: '에어샤워실과 이어지는 안쪽 문',
+      reedBase: 'cw_door_in_base', reed: 'cw_door_in', reedName: 'S15 KY-021 (안쪽 문 닫힘 센서)', reedPin: 'D24', reedWire: '에어샤워실 쪽 면'
+    });
+    items.push(C('arduino_mega', { id: 'cw_mega', name: 'Arduino Mega 2560', x: n2(L.dL + 16), y: 0.63, z: 0 }));
+    items.push(C('rpi4', { id: 'cw_pi', name: 'Raspberry Pi 4', x: n2(L.dL + 16), y: 0.975, z: -7 }));
 
     return items;
   }
